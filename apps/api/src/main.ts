@@ -1,3 +1,4 @@
+import { SmartImportModule } from "./imports/module";
 import { StudioModule } from "./themes/module";
 import { ComplianceModule } from "./compliance/module";
 import { WebsiteModule } from "./websites/module";
@@ -23,6 +24,7 @@ import { configure } from "./common/http";
     ComplianceModule,
     WebsiteModule,
     StudioModule,
+    SmartImportModule,
     CatalogueModule,
     InventoryModule,
     DashboardModule,

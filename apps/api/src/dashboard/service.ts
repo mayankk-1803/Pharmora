@@ -16,6 +16,14 @@ const legacy: Record<string, string> = {
 
 const events: Record<string, string> = {
   ...legacy,
+  IMPORT_UPLOADED: "Inventory import uploaded",
+  IMPORT_REVISED: "Import review edited",
+  IMPORT_APPROVED: "Inventory import approved",
+  IMPORT_APPLYING: "Inventory import started",
+  IMPORT_CANCELLED: "Inventory import cancelled",
+  IMPORT_COMPLETED: "Inventory import completed",
+  IMPORT_PARTIALLY_COMPLETED: "Inventory import partially applied",
+  IMPORT_FAILED: "Inventory import failed",
   THEME_DRAFT_SAVED: "Website draft saved",
   THEME_DRAFT_RESET: "Website draft reset",
   READINESS_ASSESSED: "Readiness assessment saved",

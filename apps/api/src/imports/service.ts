@@ -1,0 +1,328 @@
+import {
+  Injectable,
+  NotFoundException,
+  OnModuleDestroy,
+  OnModuleInit,
+} from "@nestjs/common";
+import { InjectQueue } from "@nestjs/bullmq";
+import { Queue } from "bullmq";
+import { createHash } from "node:crypto";
+import { Store } from "../auth/store";
+import {
+  audit,
+  InputError,
+  objectId,
+  parse,
+  stale,
+  type Owner,
+  type Scope,
+} from "../management/scope";
+import { paging } from "../inventory/rules";
+import { inventoryTransaction } from "../inventory/service";
+import type { Upload } from "../media/files";
+import { format } from "./extract";
+import {
+  action,
+  approval,
+  edit,
+  fields,
+  mapping,
+  modes,
+  remap,
+} from "./mapping";
+import type { Review } from "../../../../packages/types/imports";
+
+export interface Task extends Scope {
+  id: string;
+  revision: number;
+}
+export const queue = "smart-import";
+export const key = (scope: Scope, id: string) => ({
+  tenantId: scope.tenantId,
+  pharmacyId: scope.pharmacyId,
+  _id: objectId(id),
+});
+export const stage = (scope: Scope, id: string) => ({
+  tenantId: scope.tenantId,
+  pharmacyId: scope.pharmacyId,
+  importId: objectId(id),
+});
+export const active = ["UPLOADED", "PROCESSING", "APPLYING"];
+export const expired = () =>
+  new InputError("file", "Staging expired. Upload a new file.");
+@Injectable()
+export class Imports implements OnModuleInit, OnModuleDestroy {
+  constructor(
+    private db: Store,
+    @InjectQueue(queue) private jobs: Queue<Task>,
+  ) {}
+  private timer?: NodeJS.Timeout;
+  onModuleInit() {
+    this.timer = setInterval(
+      () => void this.recover().catch(() => undefined),
+      60000,
+    );
+    this.timer.unref();
+  }
+  onModuleDestroy() {
+    clearInterval(this.timer);
+  }
+  private async recover() {
+    const rows = await this.db.imports
+      .find({
+        status: { $in: active },
+        updatedAt: { $lt: new Date(Date.now() - 120000) },
+      })
+      .sort({ updatedAt: 1 })
+      .limit(50)
+      .lean();
+    for (const row of rows)
+      await this.enqueue(
+        { tenantId: String(row.tenantId), pharmacyId: String(row.pharmacyId) },
+        String(row._id),
+        row.revision,
+      );
+    const staleRows = await this.db.imports
+      .find({
+        status: { $in: ["REVIEW_REQUIRED", "APPROVED"] },
+        updatedAt: { $lt: new Date(Date.now() - 86400000) },
+      })
+      .limit(50)
+      .lean();
+    for (const row of staleRows) {
+      const scope = {
+        tenantId: String(row.tenantId),
+        pharmacyId: String(row.pharmacyId),
+      };
+      if (
+        !(await this.db.staging.exists({
+          ...stage(scope, String(row._id)),
+          expiresAt: { $gt: new Date() },
+        }))
+      )
+        await this.db.imports.updateOne(
+          {
+            ...scope,
+            _id: row._id,
+            status: row.status,
+            revision: row.revision,
+          },
+          {
+            $set: { status: "FAILED", failure: "Staging expired." },
+            $unset: { claim: 1 },
+          },
+        );
+    }
+  }
+  private async enqueue(scope: Scope, id: string, revision: number) {
+    await this.jobs.add(
+      "run",
+      { ...scope, id, revision },
+      {
+        jobId: id + "-" + revision,
+        attempts: 3,
+        backoff: { type: "exponential", delay: 3000 },
+        removeOnComplete: true,
+        removeOnFail: true,
+      },
+    );
+  }
+  async upload(o: Owner, mode: string, file: Upload) {
+    const fileType = format(file),
+      importMode = parse(modes, mode);
+    const claim = createHash("sha256").update(file.buffer).digest("hex");
+    try {
+      const id = await inventoryTransaction(this.db, async () => {
+        const job = await this.db.imports.create({
+          ...o.scope,
+          fileType,
+          importMode,
+          uploadedBy: o.userId,
+          status: "UPLOADED",
+          claim,
+        });
+        const id = String(job._id);
+        await this.db.staging.create({
+          ...stage(o.scope, id),
+          source: file.buffer,
+          expiresAt: new Date(Date.now() + 86400000),
+        });
+        await audit(this.db, o, "IMPORT_UPLOADED", "import", id);
+        return id;
+      });
+      void this.enqueue(o.scope, id, 0).catch(() => undefined);
+      return { id };
+    } catch (e) {
+      if (e instanceof Error && "code" in e && e.code === 11000)
+        throw new InputError(
+          "file",
+          "This file already has an active or applied import. Check history.",
+          409,
+        );
+      throw e;
+    }
+  }
+  history(o: Owner, q: unknown) {
+    const { page, limit } = parse(paging, q);
+    return this.db.imports
+      .find(o.scope)
+      .select("-claim -__v")
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .then((rows) =>
+        rows.map((r) => ({ ...r.toObject(), id: String(r._id) })),
+      );
+  }
+  async get(o: Owner, id: string) {
+    const row = await this.db.imports
+      .findOne(key(o.scope, id))
+      .select("-claim -__v")
+      .lean();
+    if (!row) throw new NotFoundException();
+    return { ...row, id };
+  }
+  async review(o: Owner, id: string) {
+    const job = await this.get(o, id);
+    if (!["REVIEW_REQUIRED", "APPROVED"].includes(job.status)) throw stale();
+    const data = await this.db.staging
+      .findOne({ ...stage(o.scope, id), expiresAt: { $gt: new Date() } })
+      .select("review")
+      .lean();
+    if (!data?.review) throw expired();
+    const review = JSON.parse(data.review) as Review;
+    return { ...review, fields, revision: job.revision };
+  }
+  async change(o: Owner, id: string, input: unknown, index?: number) {
+    const next = await inventoryTransaction(this.db, async () => {
+      const review = await this.review(o, id);
+      const dto =
+        index === undefined ? parse(mapping, input) : parse(edit, input);
+      if (dto.revision !== review.revision) throw stale();
+      if ("mapping" in dto) remap(review, dto.mapping);
+      else {
+        const row = review.rows[index!];
+        if (!row) throw new NotFoundException();
+        row.values = dto.values;
+        row.skip = dto.skip;
+      }
+      const text = JSON.stringify(review);
+      if (Buffer.byteLength(text) > 4000000)
+        throw new InputError("rows", "Split into smaller imports.");
+      const changed = await this.db.imports.updateOne(
+        {
+          ...key(o.scope, id),
+          status: "REVIEW_REQUIRED",
+          revision: dto.revision,
+        },
+        { $set: { status: "PROCESSING", progress: 5 }, $inc: { revision: 1 } },
+      );
+      if (!changed.matchedCount) throw stale();
+      await this.db.staging.updateOne(stage(o.scope, id), {
+        $set: { review: text },
+      });
+      await audit(this.db, o, "IMPORT_REVISED", "import", id);
+      return dto.revision + 1;
+    });
+    void this.enqueue(o.scope, id, next).catch(() => undefined);
+    return { id };
+  }
+  async transition(
+    o: Owner,
+    id: string,
+    input: unknown,
+    operation: "approve" | "apply" | "cancel",
+  ) {
+    const result = await inventoryTransaction(this.db, async () => {
+      const job = await this.get(o, id);
+      const { revision } =
+        operation === "approve" ? parse(approval, input) : parse(action, input);
+      if (job.revision !== revision) throw stale();
+      const status =
+        operation === "approve"
+          ? "APPROVED"
+          : operation === "apply"
+            ? "APPLYING"
+            : "CANCELLED";
+      if (operation === "cancel") {
+        if (
+          !["UPLOADED", "PROCESSING", "REVIEW_REQUIRED", "APPROVED"].includes(
+            job.status,
+          )
+        )
+          throw stale();
+        await this.db.staging.deleteOne(stage(o.scope, id));
+      } else {
+        if (
+          !(await this.db.staging.exists({
+            ...stage(o.scope, id),
+            expiresAt: { $gt: new Date() },
+          }))
+        )
+          throw expired();
+        if (operation === "approve") {
+          const dto = parse(approval, input);
+          if (
+            job.status !== "REVIEW_REQUIRED" ||
+            job.invalidRows ||
+            !job.validRows ||
+            dto.reconcile !== (job.importMode === "RECONCILE")
+          )
+            throw new InputError(
+              "approval",
+              "Review all rows and confirm the correct mode.",
+            );
+        } else if (
+          job.status !== "APPROVED" ||
+          String(job.approvedBy) !== o.userId
+        )
+          throw new InputError(
+            "approval",
+            "Only the approving owner can apply this revision.",
+            403,
+          );
+      }
+      const changed = await this.db.imports.updateOne(
+        { ...key(o.scope, id), revision, status: job.status },
+        {
+          $inc: { revision: 1 },
+          $set: {
+            status,
+            progress: operation === "apply" ? 0 : job.progress,
+            ...(operation === "approve" ? { approvedBy: o.userId } : {}),
+          },
+          ...(operation === "cancel" ? { $unset: { claim: 1 } } : {}),
+        },
+      );
+      if (!changed.matchedCount) throw stale();
+      await audit(this.db, o, "IMPORT_" + status, "import", id);
+      return revision + 1;
+    });
+    if (operation === "apply")
+      void this.enqueue(o.scope, id, result).catch(() => undefined);
+    return { id };
+  }
+  async report(o: Owner, id: string) {
+    await this.get(o, id);
+    const rows = await this.db.importErrors
+      .find(stage(o.scope, id))
+      .sort({ rowNumber: 1 })
+      .lean();
+    const escape = (v: unknown) =>
+      '"' +
+      String(v)
+        .replace(/^[\s]*[=+@-]/, "'$&")
+        .replaceAll('"', '""') +
+      '"';
+    return Buffer.from(
+      [
+        "Row,Field,Error,Resolution",
+        ...rows.map((r) =>
+          [r.rowNumber, r.field, r.errorMessage, r.resolutionStatus]
+            .map(escape)
+            .join(","),
+        ),
+      ].join("\r\n"),
+    );
+  }
+}

@@ -15,12 +15,13 @@ const record = {
   archivedAt: { type: Date, default: null },
 };
 const balances = { onHand: count, damaged: count, quarantined: count };
-const prices = { mrp: Number, purchase: Number };
+const prices = { ptr: Number, ptc: Number, mrp: Number, purchase: Number };
 const options = { timestamps: true, strict: "throw" } as const;
 export const medicineSchema = new Schema(
   {
     ...record,
     name: String,
+    brand: String,
     normalizedName: String,
     identity: String,
     search: String,

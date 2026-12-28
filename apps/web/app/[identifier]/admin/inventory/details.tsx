@@ -86,6 +86,7 @@ export function ProductDetails({ med, open }: { med: Medicine; open: Open }) {
           {med.generic} · {med.form} · {med.category}
         </p>
         <p className="whitespace-pre-line">{med.composition}</p>
+        {med.brand && <p>Brand · {med.brand}</p>}
         <p>{pack(med)}</p>
         <p>
           Made by {med.manufacturer}{" "}
@@ -282,7 +283,9 @@ function Batches({
                 <p className="text-secondary">
                   Received {b.received} · Made {b.manufactured || "—"} ·
                   Supplier {b.supplier || "—"} · MRP {price(b.mrp)} · Purchase{" "}
-                  {price(b.purchase)}
+                  {price(b.purchase)}{" "}
+                  {b.ptr != null && " · PTR " + price(b.ptr)}{" "}
+                  {b.ptc != null && " · PTC " + price(b.ptc)}
                 </p>
                 {!item.archivedAt && <Actions {...{ item, batch: b, open }} />}
                 <div className="flex flex-wrap">
@@ -349,7 +352,9 @@ export function Details({ id, open }: { id: string; open: Open }) {
           </p>
           <p>
             MRP {price(item.mrp)} · Purchase {price(item.purchase)} · Hospital{" "}
-            {price(item.hospital)}
+            {price(item.hospital)}{" "}
+            {item.ptr != null && " · PTR " + price(item.ptr)}{" "}
+            {item.ptc != null && " · PTC " + price(item.ptc)}
           </p>
           <p>Stock updated · {when(item.lastStockUpdatedAt)}</p>
           {!item.archivedAt && !item.tracked && (

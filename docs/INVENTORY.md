@@ -21,4 +21,4 @@ Relative to `/api/v1/pharmacies/:adminCode`. Requests use the existing session a
 
 Lists accept page and limit (default 15, maximum 50). Catalogue and inventory support q, form, archived and sort. Inventory adds stock and visibility filters. History accepts type and batchId. Responses contain items, page, limit and total. Field errors identify invalid inputs. Conflicts include duplicate identities, stale versions and insufficient stock.
 
-Future imports must use the same owner scope and validated services, including stable movement keys. Direct database writes bypass application controls and are unsupported.
+Use [Smart Import](MODULE_11_REPORT.md) at `/[identifier]/admin/imports` for private stock sheets and scanned inventory. Review mapped values and quantity conversions before approving. Application is a separate owner action. The same catalogue, batch and movement services handle approved rows. Optional PTR and PTC prices use INR per base unit alongside the existing price fields.

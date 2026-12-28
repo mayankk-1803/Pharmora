@@ -1,3 +1,17 @@
+# Module 11 — Pharmora Smart Import
+
+**Implemented in source · Verification deferred**
+
+11 of 19 main modules implemented (57.9%). Including Module 02.1, 12 stages are implemented. Eight main modules remain.
+
+Smart Import adds private Excel, CSV, photo and scanned PDF intake, local OCR, manual mapping, editable review, owner approval, queued inventory application, history and reports. The existing stock ledger handles movements. New inventory starts hidden.
+
+[Implementation evidence, API, collections, file inventory and limitations](docs/MODULE_11_REPORT.md)
+
+Modules 07–11 remain unverified. Module 11 dependencies were installed and source formatted. No tests were generated or executed. Runtime and final verification are deferred. No known implementation blocker. Module 12 — Website Publishing Engine awaits explicit approval.
+
+---
+
 # Module 10 — Pharmora Website Studio
 
 **Implemented in source · Verification deferred**

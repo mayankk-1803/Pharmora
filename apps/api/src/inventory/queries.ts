@@ -19,7 +19,7 @@ export const scopeIds = (s: Scope) => ({
 const projection = (keys: string) =>
   Object.fromEntries(keys.split(" ").map((k) => [k, 1]));
 const base = "createdAt updatedAt version";
-const price = "onHand available damaged quarantined purchase mrp";
+const price = "onHand available damaged quarantined purchase mrp ptr ptc";
 export const batchFields =
   base + " " + price + " number manufactured received expiry supplier end";
 export const movementFields =
@@ -29,7 +29,7 @@ const medicineFields = {
   ...safeId,
   ...projection(
     base +
-      " archivedAt name generic composition manufacturer marketer category form packaging baseUnit stripSize boxSize content barcode productId sku classification description",
+      " archivedAt name brand generic composition manufacturer marketer category form packaging baseUnit stripSize boxSize content barcode productId sku classification description",
   ),
   linked: { $ifNull: ["$linked", false] },
 };

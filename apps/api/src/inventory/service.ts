@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { Store } from "../auth/store";
 import {
@@ -46,9 +47,18 @@ function dto<T extends { _id: unknown }>({ _id, ...fields }: T) {
 }
 const duplicate = (e: unknown) =>
   e instanceof Error && "code" in e && e.code === 11000;
+// Join an import row transaction so ledger writes and its checkpoint commit together.
+const inventoryScope = new AsyncLocalStorage<Store>();
+export function inventoryTransaction<T>(
+  db: Store,
+  fn: () => Promise<T>,
+): Promise<T> {
+  if (inventoryScope.getStore() === db) return fn();
+  return db.connection.transaction(() => inventoryScope.run(db, fn));
+}
 async function unique<T>(db: Store, field: string, fn: () => Promise<T>) {
   try {
-    return await db.connection.transaction(fn);
+    return await inventoryTransaction(db, fn);
   } catch (e) {
     if (duplicate(e))
       throw new InputError(
@@ -148,6 +158,14 @@ export class InventoryService {
   }
   async read(o: Owner, id: string) {
     return (await browse(this.db, o.scope, false, {}, id)).items[0];
+  }
+  // Pin private visibility while an approved catalogue import edits a linked product.
+  async reservePrivate(o: Owner, id: string, version: number) {
+    const result = await this.db.inventory.updateOne(
+      { ...key(o, id), version, archivedAt: null, visible: { $ne: true } },
+      { $inc: { version: 1 } },
+    );
+    if (!result.matchedCount) throw stale();
   }
   private async link(o: Owner, medicineId: string) {
     if (
@@ -354,7 +372,7 @@ export class InventoryService {
     const d = parse(movement, b);
     const fingerprint = hash([o.userId, objectId(id), d]);
     try {
-      return await this.db.connection.transaction(async () => {
+      return await inventoryTransaction(this.db, async () => {
         const prior = await this.replay(o, d, fingerprint);
         if (prior) return prior;
         const where = { ...key(o, id), archivedAt: null };

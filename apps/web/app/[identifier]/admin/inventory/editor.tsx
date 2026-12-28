@@ -50,7 +50,8 @@ export const moves = [
   "QUARANTINE_REMOVAL",
 ];
 const product: Spec[] = [
-  ["name", "Brand name *"],
+  ["name", "Medicine name *"],
+  ["brand", "Brand name"],
   ["generic", "Generic name *"],
   [
     "composition",
@@ -75,6 +76,8 @@ const product: Spec[] = [
 const prices: Spec[] = [
   ["mrp", "MRP (₹)"],
   ["purchase", "Purchase price (₹)"],
+  ["ptr", "PTR (₹)"],
+  ["ptc", "PTC (₹)"],
 ];
 const settings: Spec[] = [
   ["threshold", "Low-stock threshold *", "number"],
@@ -92,7 +95,7 @@ const batchSpec: Spec[] = [
   ["supplier", "Supplier reference"],
   ...prices,
 ];
-const money = ["mrp", "purchase", "hospital"];
+const money = ["mrp", "purchase", "hospital", "ptr", "ptc"];
 type Target = InventoryItem | Medicine;
 export type Edit =
   | { kind: "medicine"; med?: Medicine }

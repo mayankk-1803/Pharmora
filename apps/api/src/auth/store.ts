@@ -1,3 +1,4 @@
+import { imports, errors, staging } from "../imports/schema";
 import { reportSchema, ruleSchema } from "../compliance/schema";
 import {
   medicineSchema,
@@ -78,6 +79,21 @@ export class Store {
     oneTime,
     "email_verification_tokens",
   );
+  readonly imports = this.connection.model(
+    "InventoryImport",
+    imports,
+    "inventory_imports",
+  );
+  readonly importErrors = this.connection.model(
+    "ImportError",
+    errors,
+    "import_errors",
+  );
+  readonly staging = this.connection.model(
+    "ImportStage",
+    staging,
+    "inventory_import_staging",
+  );
   readonly medicines = this.connection.model(
     "Medicine",
     medicineSchema,
@@ -149,6 +165,9 @@ export class Store {
             store.resets,
             store.verifications,
             store.logs,
+            store.imports,
+            store.importErrors,
+            store.staging,
             store.medicines,
             store.inventory,
             store.batches,

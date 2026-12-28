@@ -24,6 +24,7 @@ type RecordInfo = {
 export type Medicine = RecordInfo & {
   archivedAt: string | null;
   name: string;
+  brand?: string;
   generic: string;
   composition: string;
   manufacturer: string;
@@ -49,6 +50,8 @@ type Balance = RecordInfo & {
   damaged: number;
   quarantined: number;
   purchase: number | null;
+  ptr?: number | null;
+  ptc?: number | null;
   mrp: number | null;
 };
 export type InventoryItem = Balance & {

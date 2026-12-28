@@ -1,0 +1,283 @@
+import { Processor, WorkerHost } from "@nestjs/bullmq";
+import type { Job } from "bullmq";
+import { Store } from "../auth/store";
+import {
+  audit,
+  InputError,
+  pharmacy,
+  stale,
+  type Owner,
+} from "../management/scope";
+import { inventoryTransaction } from "../inventory/service";
+import { extract } from "./extract";
+import { detect, modes } from "./mapping";
+import { Planner } from "./planner";
+import { active, expired, key, stage, queue, type Task } from "./service";
+import type { Mode, Review } from "../../../../packages/types/imports";
+
+const where = (t: Task) => ({ ...key(t, t.id), revision: t.revision });
+@Processor(queue, { concurrency: 1 })
+export class ImportWorker extends WorkerHost {
+  constructor(
+    private db: Store,
+    private planner: Planner,
+  ) {
+    super();
+  }
+  private async authorize(o: Owner) {
+    const { tenantId } = o.scope;
+    if (
+      !(await this.db.users.exists({
+        _id: o.userId,
+        status: "ACTIVE",
+        emailVerifiedAt: { $ne: null },
+      })) ||
+      !(await this.db.tenants.exists({ _id: tenantId, status: "ACTIVE" })) ||
+      !(await this.db.pharmacies.exists(pharmacy(o))) ||
+      !(await this.db.memberships.exists({
+        tenantId,
+        userId: o.userId,
+        status: "ACTIVE",
+        role: "PHARMACY_OWNER",
+      }))
+    )
+      throw new InputError("owner", "Active owner authorization required.");
+  }
+  async process(job: Job<Task>) {
+    const t = job.data;
+    const row = await this.db.imports
+      .findOne({ ...where(t), status: { $in: active } })
+      .lean();
+    if (!row) return;
+    const applying = row.status === "APPLYING";
+    const o = {
+      scope: { tenantId: t.tenantId, pharmacyId: t.pharmacyId },
+      userId: String(applying ? row.approvedBy : row.uploadedBy),
+    };
+    try {
+      await this.authorize(o);
+      if (!applying)
+        await this.db.imports.updateOne(
+          { ...where(t), status: "UPLOADED" },
+          { $set: { status: "PROCESSING", progress: 5 } },
+        );
+      const data = await this.db.staging.findOne({
+        ...stage(t, t.id),
+        expiresAt: { $gt: new Date() },
+      });
+      if (!data) throw expired();
+      const mode = modes.parse(row.importMode);
+      if (applying) {
+        if (!data.review) throw expired();
+        await this.apply(
+          o,
+          t,
+          mode,
+          JSON.parse(data.review),
+          row.processedRows,
+        );
+      } else {
+        const progress = async (progress: number) => {
+          if (
+            !(
+              await this.db.imports.updateOne(
+                { ...where(t), status: "PROCESSING" },
+                { $set: { progress } },
+              )
+            ).matchedCount
+          )
+            throw stale();
+        };
+        const review: Review = data.review
+          ? JSON.parse(data.review)
+          : detect(
+              await extract(Buffer.from(data.source!), row.fileType, progress),
+              !["xlsx", "csv"].includes(row.fileType),
+            );
+        await this.validate(o, t, mode, review, progress);
+      }
+    } catch (e) {
+      if (
+        !(e instanceof InputError) &&
+        job.attemptsMade + 1 < (job.opts.attempts ?? 3)
+      )
+        throw Error("Import processing interrupted");
+      await this.finish(
+        o,
+        t,
+        e instanceof InputError
+          ? e.detail
+          : "Could not complete processing. Review history before retrying.",
+      );
+    }
+  }
+  private async validate(
+    o: Owner,
+    t: Task,
+    mode: Mode,
+    review: Review,
+    progress: (p: number) => Promise<void>,
+  ) {
+    const seen = new Map<string, number>();
+    for (const [index, row] of review.rows.entries()) {
+      delete row.field;
+      delete row.error;
+      delete row.snapshot;
+      delete row.proposal;
+      if (row.skip) continue;
+      try {
+        const plan = await this.planner.plan(o, mode, row.values);
+        row.snapshot = plan.snapshot;
+        row.proposal = plan.proposal;
+        for (const k of plan.keys) {
+          const first = seen.get(k);
+          if (first !== undefined) {
+            for (const r of [review.rows[first], row]) {
+              r.error = "Duplicate target in file. Keep one row.";
+              r.field = "duplicate";
+            }
+          } else seen.set(k, index);
+        }
+      } catch (e) {
+        if (!(e instanceof InputError)) throw e;
+        row.error = e.detail;
+        row.field = e.field;
+      }
+      if (index % 5 === 0)
+        await progress(
+          55 + Math.floor(((index + 1) * 40) / review.rows.length),
+        );
+    }
+    const errors = review.rows.flatMap((r, i) =>
+      r.error
+        ? [
+            {
+              rowNumber: i + 1,
+              errorMessage: r.error,
+              field: r.field,
+              resolutionStatus: "OPEN",
+            },
+          ]
+        : [],
+    );
+    const validRows = review.rows.filter((r) => !r.skip && !r.error).length;
+    const filter = stage(t, t.id);
+    await inventoryTransaction(this.db, async () => {
+      const changed = await this.db.imports.updateOne(
+        { ...where(t), status: "PROCESSING" },
+        {
+          $set: {
+            status: "REVIEW_REQUIRED",
+            totalRows: review.rows.length,
+            invalidRows: errors.length,
+            validRows,
+            progress: 100,
+          },
+          $inc: { revision: 1 },
+        },
+      );
+      if (!changed.matchedCount) throw stale();
+      const saved = await this.db.staging.updateOne(filter, {
+        $set: { review: JSON.stringify(review) },
+        $unset: { source: 1 },
+      });
+      if (!saved.matchedCount) throw expired();
+      await this.db.importErrors.updateMany(filter, {
+        $set: { resolutionStatus: "RESOLVED" },
+      });
+      if (errors.length)
+        await this.db.importErrors.bulkWrite(
+          errors.map((error) => ({
+            updateOne: {
+              filter: { ...filter, rowNumber: error.rowNumber },
+              update: { $set: error },
+              upsert: true,
+            },
+          })),
+        );
+    });
+  }
+  private async apply(
+    o: Owner,
+    t: Task,
+    mode: Mode,
+    review: Review,
+    start: number,
+  ) {
+    for (let i = start; i < review.rows.length; i++) {
+      const row = review.rows[i];
+      const checkpoint = {
+        ...where(t),
+        status: "APPLYING",
+        processedRows: i,
+        approvedBy: o.userId,
+      };
+      const advance = async (success: boolean) => {
+        const changed = await this.db.imports.updateOne(checkpoint, {
+          $inc: { processedRows: 1, applied: success ? 1 : 0 },
+          $set: { progress: Math.floor(((i + 1) * 100) / review.rows.length) },
+        });
+        if (!changed.matchedCount) throw stale();
+      };
+      try {
+        await inventoryTransaction(this.db, async () => {
+          await this.authorize(o);
+          if (!row.skip) {
+            if (row.error || !row.snapshot) throw stale();
+            const plan = await this.planner.plan(o, mode, row.values);
+            if (plan.snapshot !== row.snapshot)
+              throw new InputError(
+                "version",
+                "Inventory changed after review. Row was not applied.",
+              );
+            await plan.run("import_" + t.id + "_" + (i + 1));
+          }
+          await advance(!row.skip);
+        });
+      } catch (e) {
+        if (!(e instanceof InputError) || e.field === "owner") throw e;
+        await inventoryTransaction(this.db, async () => {
+          await advance(false);
+          await this.db.importErrors.updateOne(
+            { ...stage(t, t.id), rowNumber: i + 1 },
+            {
+              $set: {
+                field: e.field,
+                errorMessage: e.detail,
+                resolutionStatus: "FAILED",
+              },
+            },
+            { upsert: true },
+          );
+        });
+      }
+    }
+    await this.finish(o, t);
+  }
+  private async finish(o: Owner, t: Task, failure?: string) {
+    await inventoryTransaction(this.db, async () => {
+      const filter = { ...where(t), status: { $in: active } };
+      const job = await this.db.imports.findOne(filter).lean();
+      if (!job) return;
+      const status = !job.applied
+        ? "FAILED"
+        : job.applied === job.validRows
+          ? "COMPLETED"
+          : "PARTIALLY_COMPLETED";
+      await this.db.imports.updateOne(filter, {
+        $set: {
+          status,
+          progress: 100,
+          failure:
+            failure ??
+            (status === "FAILED"
+              ? "No rows applied. Download the error report."
+              : ""),
+        },
+        ...(!job.applied ? { $unset: { claim: 1 } } : {}),
+      });
+      await this.db.staging.deleteOne(stage(t, t.id));
+      await audit(this.db, o, "IMPORT_" + status, "import", t.id);
+    });
+  }
+}

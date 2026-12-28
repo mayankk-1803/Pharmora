@@ -11,6 +11,7 @@ const required = text()
   .regex(/^[^\r\n\t]+$/, "Enter a single line.");
 const size = z.int().positive().max(100000).nullable().default(null);
 export const medicine = z.strictObject({
+  brand: text().optional(),
   name: required,
   generic: required,
   composition: text(600)
@@ -102,6 +103,7 @@ export function identify(d: z.infer<typeof medicine>) {
       [
         d.name,
         d.generic,
+        d.brand,
         d.manufacturer,
         d.sku,
         d.barcode,
@@ -123,7 +125,12 @@ export function identify(d: z.infer<typeof medicine>) {
   };
 }
 const price = z.int().nonnegative().max(1e10).nullable().default(null);
-const prices = { purchase: price, mrp: price };
+const prices = {
+  ptr: price.optional(),
+  ptc: price.optional(),
+  purchase: price,
+  mrp: price,
+};
 const oid = z.string().regex(/^[a-f0-9]{24}$/);
 export const settings = z.strictObject({
   ...prices,

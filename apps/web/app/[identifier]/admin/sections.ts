@@ -49,7 +49,7 @@ export const sections = [
   },
   {
     path: "imports",
-    label: "Smart Imports",
+    label: "Smart Import",
     icon: ScanLine,
     plan: "Prepare inventory updates. Import files and review extracted medicine details.",
   },
