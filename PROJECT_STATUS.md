@@ -1,13 +1,21 @@
 # Module 02.1 — EmailJS integration
 
-INCOMPLETE — EmailJS accepted the authorized verification resend. Inbox receipt confirmed by the operator. Activation confirmed in pharmora_dev. Live password recovery and login remain pending. Module 03 has not started.
+COMPLETE — EmailJS accepted both template types. The operator confirmed receipt, verification, password reset and sign-in. Atlas confirmed activation, reset and a new login in pharmora_dev. Module 03 has not started.
 
 - Installed @emailjs/nodejs 5.0.2 only in the API. Removed nodemailer and its types after replacing the local JSON transport. Nest injects the official SDK and applies a shared Redis send gate.
 - Mail uses saved account addresses, fixed template IDs and trusted FRONTEND_URL fragments. Registration and resend share a verification template. Recovery uses a reset template. These are the only two templates. Completed resets and authenticated password changes send no email. Session revocation, reset-link invalidation and audit events remain enabled.
 - The development API uses MAIL_PROVIDER=emailjs. All five settings passed startup validation. The verification and reset templates receive to_email, to_name, expiry_minutes and the corresponding action URL. Production rejects local delivery. Automated authentication tests select the in-memory provider. See [EmailJS setup](docs/AUTHENTICATION.md#emailjs-setup).
 - Two-template regression verification passed all 73 individual cases. Jest passed 47 and the Atlas suite passed 26 scenarios plus its parent test. Two obsolete third-template cases were removed. Registration, verification, resend, recovery, password changes, revocation and audits passed. Tests confirmed no additional email after reset or password change. EmailJS responses were simulated, including invalid credentials, temporary failures and rate limiting.
 - Verified both local JSON messages include HTML and text. Verified real Redis slot exclusion and expiry, Atlas test collection read/write and cleanup, BullMQ readiness, and all six direct and proxied health checks at HTTP 200. Lint, both type checks and both production builds passed.
-- One authorized live registration in pharmora_dev returned HTTP 202. After an initial 403, the operator enabled server-side requests. The single authorized resend returned HTTP 202 and the EmailJS SDK returned HTTP 200. The operator confirmed inbox receipt and verification. The earlier status update at 06:48 UTC preceded the successful transaction. On 2026-12-28 at 06:49:06 UTC the matching token was consumed, the unique development account was verified and EMAIL_VERIFIED was recorded. No manual account update or further email was needed. The frontend now requires a direct HTTP 204 to show verification success. The original random password was process-local and is unavailable. A live reset and subsequent login, replay and session checks remain outstanding.
+- One authorized live registration in pharmora_dev returned HTTP 202. After an initial 403, the operator enabled server-side requests. The single authorized resend returned HTTP 202 and the EmailJS SDK returned HTTP 200. The operator confirmed inbox receipt and verification. The earlier status update at 06:48 UTC preceded the successful transaction. On 2026-12-28 at 06:49:06 UTC the matching token was consumed, the unique development account was verified and EMAIL_VERIFIED was recorded. No manual account update or further email was needed. The frontend now requires a direct HTTP 204 to show verification success.
+
+## Live recovery — 2026-12-28
+
+- NestJS forgot-password returned HTTP 202. The official SDK made one reset request and EmailJS returned HTTP 200. The operator confirmed receipt and used the frontend. No verification or password-change message was sent during this check.
+- At 08:41:28 UTC, Atlas persisted a different Argon2id hash and passwordChangedAt for the approved development account. The matching single-use reset record was consumed. Replaying it before expiry returned HTTP 400 and the new hash remained unchanged.
+- Confirmed PASSWORD_RESET and SESSIONS_REVOKED audit events. The account had zero sessions before reset and no pre-reset sessions remained active. In pharmora_test the strengthened authenticated recovery test verified 401 for both the old access cookie and refresh cookie and zero unrevoked sessions.
+- At 08:43:04 UTC, the LOGIN audit event, lastLoginAt and one new active session confirmed sign-in after the password update. The operator reached the expected Onboarding pending page.
+- All 73 individual regression cases passed. Lint, both type checks and forced production builds passed. Atlas isolation and read/write cleanup, Redis, BullMQ, Swagger and direct and proxied health checks passed.
 
 ---
 

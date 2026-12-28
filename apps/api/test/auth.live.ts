@@ -248,6 +248,14 @@ test("Pharmora authentication", async (t) => {
       await post("reset-password", body).expect(204);
       await post("reset-password", body).expect(400);
       await get("me", before).expect(401);
+      await post("refresh", {}, before).expect(401);
+      assert.equal(
+        await db.sessions.countDocuments({ userId: u._id, revokedAt: null }),
+        0,
+      );
+      assert.ok(
+        await db.logs.exists({ userId: u._id, event: "SESSIONS_REVOKED" }),
+      );
       assert.equal(mail.inbox.has(email), false);
       assert.ok(
         await db.logs.exists({ userId: u._id, event: "PASSWORD_RESET" }),
