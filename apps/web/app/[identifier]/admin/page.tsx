@@ -378,6 +378,7 @@ export default function Overview() {
                           "inventory",
                           "compliance",
                           "appearance",
+                          "qr",
                         ].includes(path)
                           ? "Open →"
                           : "Coming soon"}

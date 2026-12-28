@@ -1,3 +1,17 @@
+# Module 13 — Pharmora QR Studio
+
+**Implemented in source · Verification deferred**
+
+13 of 19 main modules implemented (68.4%). Including Module 02.1, 14 stages are implemented. Six main modules remain.
+
+QR Studio adds owner-only canonical website codes, private previews, saved appearance settings, three A4 templates, English or Hindi instructions, print controls and PNG, SVG and PDF exports. Generation requires a currently eligible publication and reuses approved logo thumbnails and existing slug redirects.
+
+[Implementation evidence, API, storage, files and limitations](docs/MODULE_13_REPORT.md)
+
+Modules 07–13 remain unverified. Module 13 dependencies were installed and source formatted. No test cases were generated or run. Device scanning, print quality and runtime integration remain deferred. No deployment or analytics work was performed. Module 14 — Hindi & English Localization awaits explicit approval.
+
+---
+
 # Module 12 — Website Publishing Engine
 
 **Implemented in source · Verification deferred**

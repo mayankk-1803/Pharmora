@@ -219,7 +219,7 @@ export class WebsiteService {
               }),
         })
         .select(
-          "themeId currentVersionId status services facilities aboutVersion whatsappVersion",
+          "themeId currentVersionId publicationRevision status services facilities aboutVersion whatsappVersion",
         )
         .lean(),
     ]);

@@ -161,6 +161,7 @@ function Frame({
                 "compliance",
                 "appearance",
                 "publishing",
+                "qr",
                 "imports",
               ].includes(s.path);
             const label = s.label + (soon ? " · Coming soon" : "");

@@ -1,3 +1,4 @@
+import { QrModule } from "./qr/module";
 import { PublishingModule } from "./publishing/module";
 import { SmartImportModule } from "./imports/module";
 import { StudioModule } from "./themes/module";
@@ -26,6 +27,7 @@ import { configure } from "./common/http";
     WebsiteModule,
     StudioModule,
     PublishingModule,
+    QrModule,
     SmartImportModule,
     CatalogueModule,
     InventoryModule,

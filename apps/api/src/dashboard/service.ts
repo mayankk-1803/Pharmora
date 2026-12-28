@@ -16,6 +16,7 @@ const legacy: Record<string, string> = {
 
 const events: Record<string, string> = {
   ...legacy,
+  QR_SETTINGS_SAVED: "QR preferences saved",
   WEBSITE_PUBLISHED: "Website published",
   WEBSITE_UPDATED: "Website updates published",
   WEBSITE_UNPUBLISHED: "Website unpublished",
