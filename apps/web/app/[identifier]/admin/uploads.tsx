@@ -63,11 +63,13 @@ export function Uploads({
   name: string;
   readonly?: boolean;
 }) {
-  const slots = path.startsWith("profile")
-    ? ["logo"]
-    : path.startsWith("licences")
-      ? ["certificate", "renewal", "support"]
-      : ["photo", "registration", "qualification", "renewal", "support"];
+  const slots = path.startsWith("medicines")
+    ? ["photo"]
+    : path.startsWith("profile")
+      ? ["logo"]
+      : path.startsWith("licences")
+        ? ["certificate", "renewal", "support"]
+        : ["photo", "registration", "qualification", "renewal", "support"];
   const [files, set] = useState(initial);
   return (
     <section className="grid gap-3">

@@ -1,0 +1,24 @@
+# Owner inventory
+
+Open `/[identifier]/admin/inventory` as an active pharmacy owner. Add a [catalogue medicine](MEDICINE_CATALOG.md), link it to inventory and choose a permanent tracking mode. Set thresholds in base units and enter optional INR prices per unit. The API uses integer paise. For tracked medicines register an empty batch before recording [stock movements](STOCK_MANAGEMENT.md). Batch number and expiry lock after the first movement.
+
+Use summary cards to filter stock. Search by name, ingredient, manufacturer, category or identifier. Details includes settings, stock states, batch actions and history. Archive requires zero physical units. Visibility only controls future eligibility for display. The internal public projection omits quantities, prices, identifiers, assets, supplier data and history. No public handler exists.
+
+## Owner API
+
+Relative to `/api/v1/pharmacies/:adminCode`. Requests use the existing session and origin protections. Writes return the resource ID. Edits submit complete editable fields and the current version. Archive and restore submit the version.
+
+| Path                                               | Methods                |
+| -------------------------------------------------- | ---------------------- |
+| `medicines`, `inventory`                           | GET list, POST create  |
+| `medicines/:id`, `inventory/:id`                   | GET detail, PATCH edit |
+| Each detail path plus `/archive` or `/restore`     | POST                   |
+| `medicines/:id/media/photo`                        | POST private image     |
+| `medicines/:id/media/:mediaId`                     | GET, DELETE            |
+| `inventory/summary`, `inventory/movements`         | GET                    |
+| `inventory/:id/batches`, `inventory/:id/movements` | GET list, POST create  |
+| `inventory/:id/batches/:batchId`                   | PATCH metadata         |
+
+Lists accept page and limit (default 15, maximum 50). Catalogue and inventory support q, form, archived and sort. Inventory adds stock and visibility filters. History accepts type and batchId. Responses contain items, page, limit and total. Field errors identify invalid inputs. Conflicts include duplicate identities, stale versions and insufficient stock.
+
+Future imports must use the same owner scope and validated services, including stable movement keys. Direct database writes bypass application controls and are unsupported.

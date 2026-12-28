@@ -8,6 +8,8 @@ A multi-tenant pharmacy information, inventory display and compliance platform. 
 
 Module 06 adds [profile and hours](docs/PHARMACY_PROFILE.md), [drug licences](docs/DRUG_LICENCES.md), [pharmacist records](docs/PHARMACISTS.md) and [private Cloudinary storage](docs/MEDIA_STORAGE.md). Configure storage only in the API environment. Documents and photos stay private.
 
+Module 07 adds private [inventory management](docs/INVENTORY.md), the [medicine catalogue](docs/MEDICINE_CATALOG.md) and [stock ledger](docs/STOCK_MANAGEMENT.md). Open Medicine Inventory from the owner dashboard. Implementation is complete. Testing and verification are deferred. See the [implementation report](docs/MODULE_07_REPORT.md).
+
 ## Local setup
 
 Use Node 24.12 or newer within 24, pnpm 11.25.0, Git, Docker Desktop with Compose and access to the existing Atlas cluster. Run from the repository root in PowerShell.

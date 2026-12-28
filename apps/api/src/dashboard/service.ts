@@ -1,3 +1,4 @@
+import { InventoryService } from "../inventory/service";
 import { Records } from "../management/records";
 import { completion } from "../management/profile";
 import { ForbiddenException, Injectable } from "@nestjs/common";
@@ -14,6 +15,18 @@ const legacy: Record<string, string> = {
 
 const events: Record<string, string> = {
   ...legacy,
+  VISIBILITY_UPDATED: "Inventory visibility updated",
+  MEDICINE_CREATED: "Medicine added",
+  MEDICINE_UPDATED: "Medicine updated",
+  MEDICINE_ARCHIVED: "Medicine archived",
+  MEDICINE_RESTORED: "Medicine restored",
+  INVENTORY_CREATED: "Inventory item added",
+  INVENTORY_UPDATED: "Inventory settings updated",
+  INVENTORY_ARCHIVED: "Inventory item archived",
+  INVENTORY_RESTORED: "Inventory item restored",
+  BATCH_CREATED: "Batch added",
+  BATCH_UPDATED: "Batch updated",
+  STOCK_MOVED: "Stock movement recorded",
   PROFILE_UPDATED: "Pharmacy profile updated",
   CONTACT_UPDATED: "Business contacts updated",
   ADDRESS_UPDATED: "Business address updated",
@@ -51,11 +64,10 @@ export function setup(
     },
     { label: "Drug licence record", state: licence ? "Completed" : "Pending" },
     { label: "Active pharmacist", state: pharmacist ? "Completed" : "Pending" },
-    ...[
-      "Medicine inventory",
-      "Website customization",
-      "Website publication",
-    ].map((label) => ({ label, state: "Unavailable" as const })),
+    ...["Website customization", "Website publication"].map((label) => ({
+      label,
+      state: "Unavailable" as const,
+    })),
   ];
   const total = items.filter((i) => i.state !== "Unavailable").length;
   const completed = items.filter((i) => i.state === "Completed").length;
@@ -72,6 +84,7 @@ export class DashboardService {
   constructor(
     private db: Store,
     private records: Records,
+    private inventory: InventoryService,
   ) {}
   async read(
     tenantId: string,
@@ -89,7 +102,7 @@ export class DashboardService {
     ]);
     if (!p || !ready) throw new ForbiddenException();
     const scope = { tenantId, pharmacyId: p._id };
-    const [site, theme, logs, summary, logo] = await Promise.all([
+    const [site, theme, logs, summary, inventory, logo] = await Promise.all([
       this.db.websites
         .findOne(scope)
         .select("themeId status updatedAt publishedAt -_id")
@@ -115,6 +128,7 @@ export class DashboardService {
         p.timezone ?? "Asia/Kolkata",
         p.primaryPharmacist?.toString(),
       ),
+      this.inventory.summary({ tenantId, pharmacyId: String(p._id) }),
       this.db.assets
         .findOne({
           ...scope,
@@ -172,7 +186,7 @@ export class DashboardService {
         summary.pharmacists.active > 0,
       ),
       metrics: {
-        inventory: { available: false, count: null },
+        inventory,
         compliance: { available: false, score: null },
       },
       recentActivity: logs.map((l) => ({

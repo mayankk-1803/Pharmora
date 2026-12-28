@@ -1,3 +1,4 @@
+import { InventoryModule } from "../inventory/module";
 import { ManagementModule } from "../management/module";
 import {
   Controller,
@@ -69,7 +70,16 @@ class DashboardDto implements Dashboard {
   @ApiProperty({
     type: Object,
     example: {
-      inventory: { available: false, count: null },
+      inventory: {
+        available: true,
+        count: 0,
+        inStock: 0,
+        low: 0,
+        out: 0,
+        soon: 0,
+        expired: 0,
+        lastUpdate: null,
+      },
       compliance: { available: false, score: null },
     },
   })
@@ -96,7 +106,7 @@ class DashboardController {
   }
 }
 @Module({
-  imports: [StoreModule, ManagementModule],
+  imports: [StoreModule, InventoryModule, ManagementModule],
   controllers: [DashboardController],
   providers: [DashboardService],
 })

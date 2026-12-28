@@ -18,14 +18,20 @@ import {
   type Scope,
 } from "../management/scope";
 import type { FileInfo, Kind } from "../../../../packages/types/management";
-export type Parent = Kind | "profile";
+export type Parent = Kind | "profile" | "medicines";
 const slots = {
   profile: ["logo"],
+  medicines: ["photo"],
   licences: ["certificate", "renewal", "support"],
   pharmacists: ["photo", "registration", "qualification", "renewal", "support"],
 };
 export function parent(kind: string): Parent {
-  if (kind !== "profile" && kind !== "licences" && kind !== "pharmacists")
+  if (
+    kind !== "profile" &&
+    kind !== "licences" &&
+    kind !== "pharmacists" &&
+    kind !== "medicines"
+  )
     throw new NotFoundException();
   return kind;
 }
@@ -133,9 +139,13 @@ export class Media implements OnModuleInit, OnModuleDestroy {
           ? (await this.db.pharmacies.updateOne(pharmacy(o), mutation))
               .matchedCount
           : await this.db.pharmacies.exists(pharmacy(o))
-        : write
-          ? (await this.db[kind].updateOne(query, mutation)).matchedCount
-          : await this.db[kind].exists(query);
+        : kind === "medicines"
+          ? write
+            ? (await this.db.medicines.updateOne(query, mutation)).matchedCount
+            : await this.db.medicines.exists(query)
+          : write
+            ? (await this.db[kind].updateOne(query, mutation)).matchedCount
+            : await this.db[kind].exists(query);
     if (!found) throw new NotFoundException();
     return { ...o.scope, kind, owner };
   }

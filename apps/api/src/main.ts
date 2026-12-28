@@ -1,3 +1,4 @@
+import { CatalogueModule, InventoryModule } from "./inventory/module";
 import { MediaModule } from "./media/module";
 import { DashboardModule } from "./dashboard/module";
 import "reflect-metadata";
@@ -16,6 +17,8 @@ import { configure } from "./common/http";
     EnvironmentModule,
     AuthModule,
     OnboardingModule,
+    CatalogueModule,
+    InventoryModule,
     DashboardModule,
     MediaModule,
     HealthModule,

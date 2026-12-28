@@ -28,7 +28,7 @@ export interface Dashboard {
     items: { label: string; state: "Completed" | "Pending" | "Unavailable" }[];
   };
   metrics: {
-    inventory: { available: false; count: null };
+    inventory: import("./inventory").StockSummary;
     compliance: { available: false; score: null };
   };
   recentActivity: { description: string; at: string }[];

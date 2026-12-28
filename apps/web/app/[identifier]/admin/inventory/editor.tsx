@@ -1,0 +1,400 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "@pharmora/ui";
+import type { Medicine, InventoryItem, StockBatch } from "@pharmora/types";
+import {
+  Fields,
+  type Spec,
+  type Values,
+  message,
+  useOwner,
+  useDirty,
+} from "../controls";
+
+export const forms = [
+  "Tablet",
+  "Capsule",
+  "Syrup",
+  "Injection",
+  "Cream",
+  "Ointment",
+  "Drops",
+  "Inhaler",
+  "Other",
+];
+const units = [
+  "TABLET",
+  "CAPSULE",
+  "BOTTLE",
+  "TUBE",
+  "VIAL",
+  "AMPOULE",
+  "INHALER",
+  "SACHET",
+  "SYRINGE",
+  "PIECE",
+];
+export const moves = [
+  "STOCK_IN",
+  "OPENING_STOCK",
+  "STOCK_OUT",
+  "ADJUSTMENT_IN",
+  "ADJUSTMENT_OUT",
+  "RETURN_IN",
+  "RETURN_OUT",
+  "DAMAGED",
+  "QUARANTINED",
+  "RELEASED_FROM_QUARANTINE",
+  "EXPIRED_REMOVAL",
+  "DAMAGED_REMOVAL",
+  "QUARANTINE_REMOVAL",
+];
+const product: Spec[] = [
+  ["name", "Brand name *"],
+  ["generic", "Generic name *"],
+  [
+    "composition",
+    "Composition · ingredient | strength | unit per line *",
+    "textarea",
+  ],
+  ["manufacturer", "Manufacturer *"],
+  ["marketer", "Marketer"],
+  ["category", "Category *"],
+  ["form", "Dosage form *", forms],
+  ["packaging", "Packaging type *"],
+  ["baseUnit", "Base stock unit *", units],
+  ["content", "Sealed contents (e.g. 100 ml or 20 g)"],
+  ["stripSize", "Units per strip", "number"],
+  ["boxSize", "Strips per box, or units if no strip", "number"],
+  ["barcode", "Barcode"],
+  ["sku", "SKU"],
+  ["productId", "Product identifier"],
+  ["classification", "Prescription class (owner supplied)"],
+  ["description", "Description", "textarea"],
+];
+const prices: Spec[] = [
+  ["mrp", "MRP (₹)"],
+  ["purchase", "Purchase price (₹)"],
+];
+const settings: Spec[] = [
+  ["threshold", "Low-stock threshold *", "number"],
+  ["warningDays", "Expiry warning in days *", ["30", "60", "90"]],
+  ["location", "Storage location"],
+  ["visible", "Future public availability", ["Hidden", "Show"]],
+  ...prices,
+  ["hospital", "Hospital price (₹)"],
+];
+const batchSpec: Spec[] = [
+  ["number", "Batch number *"],
+  ["received", "Received *", "date"],
+  ["manufactured", "Manufactured", "date"],
+  ["expiry", "Expiry · YYYY-MM or YYYY-MM-DD *"],
+  ["supplier", "Supplier reference"],
+  ...prices,
+];
+const money = ["mrp", "purchase", "hospital"];
+type Target = InventoryItem | Medicine;
+export type Edit =
+  | { kind: "medicine"; med?: Medicine }
+  | { kind: "attach"; med: Medicine }
+  | { kind: "settings"; item: InventoryItem }
+  | { kind: "batch"; item: InventoryItem; batch?: StockBatch }
+  | { kind: "move"; item: InventoryItem; batch?: StockBatch; type: string }
+  | { kind: "state"; row: Target };
+export type Open = (edit: Edit) => void;
+function describe(e: Edit): {
+  title: string;
+  path: string;
+  spec: Spec[];
+  record?: Target | StockBatch;
+  note: string;
+  extra?: object;
+} {
+  if (e.kind === "state") {
+    const action = e.row.archivedAt ? "restore" : "archive";
+    return {
+      title: action === "archive" ? "Archive record?" : "Restore record?",
+      path:
+        ("medicine" in e.row ? "inventory/" : "medicines/") +
+        e.row.id +
+        "/" +
+        action,
+      note:
+        "This will " +
+        action +
+        " " +
+        ("medicine" in e.row ? e.row.medicine.name : e.row.name) +
+        ". All stock history will be retained.",
+      spec: [],
+      extra: { version: e.row.version },
+    };
+  }
+  if (e.kind === "medicine")
+    return {
+      title: e.med ? "Edit medicine" : "Add Medicine",
+      path: e.med ? "medicines/" + e.med.id : "medicines",
+      record: e.med,
+      spec: product,
+      note: e.med?.linked
+        ? "Identity and conversions are locked for linked medicines."
+        : "Use whole sealed units. Leave unused pack levels blank. Attach a private photo from the catalogue after saving.",
+    };
+  if (e.kind === "attach")
+    return {
+      title: "Add to inventory",
+      path: "inventory",
+      spec: [
+        ["tracked", "Tracking mode *", ["By batch", "Untracked"]],
+        ...settings,
+      ],
+      note:
+        e.med.name +
+        " · Tracking mode is permanent. Start at zero and record opening stock separately.",
+      extra: { medicineId: e.med.id },
+    };
+  const path = "inventory/" + e.item.id;
+  if (e.kind === "settings")
+    return {
+      title: "Inventory settings",
+      path,
+      spec: settings,
+      record: e.item,
+      note: e.item.medicine.name + " · Prices are in INR per base unit.",
+    };
+  if (e.kind === "batch")
+    return {
+      title: e.batch ? "Edit batch" : "Add batch",
+      path: path + "/batches" + (e.batch ? "/" + e.batch.id : ""),
+      spec: batchSpec,
+      record: e.batch,
+      note: "Batch number and expiry lock after the first movement. Month-only expiry includes the entire month in India.",
+    };
+  const m = e.item.medicine;
+  return {
+    title:
+      e.type === "STOCK_IN"
+        ? "Add Stock"
+        : e.type === "STOCK_OUT"
+          ? "Deduct stock"
+          : "Record movement",
+    path: path + "/movements",
+    spec: [
+      ["type", "Movement *", moves],
+      ["quantity", "Whole quantity *", "number"],
+      [
+        "unit",
+        "Entered unit *",
+        [
+          m.baseUnit,
+          ...(m.stripSize ? ["STRIP"] : []),
+          ...(m.boxSize ? ["BOX"] : []),
+        ],
+      ],
+      ["reason", "Reason or reference *", "textarea"],
+    ],
+    extra: e.batch ? { batchId: e.batch.id } : {},
+    note: [
+      m.name,
+      e.batch && "Batch " + e.batch.number,
+      e.item.fefo && "FEFO recommendation " + e.item.fefo,
+      (e.batch ?? e.item).available + " available",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  };
+}
+function initial(spec: Spec[], record: object = {}, type?: string): Values {
+  const source = new Map<string, unknown>(Object.entries(record));
+  return Object.fromEntries(
+    spec.map(([key, , options]) => {
+      const v = source.get(key);
+      if (key === "visible") return [key, v ? "Show" : "Hidden"];
+      if (key === "type") return [key, type ?? "STOCK_IN"];
+      if (money.includes(key) && typeof v === "number")
+        return [key, (v / 100).toFixed(2)];
+      return [
+        key,
+        String(
+          v ??
+            (Array.isArray(options)
+              ? options[0]
+              : key === "threshold"
+                ? "0"
+                : ""),
+        ),
+      ];
+    }),
+  );
+}
+function payload(values: Values) {
+  return Object.fromEntries(
+    Object.entries(values).map(([k, v]) => {
+      if (money.includes(k)) {
+        if (!v.trim()) return [k, null];
+        if (!/^\d+(\.\d{1,2})?$/.test(v.trim()))
+          throw Error(
+            "Enter a positive INR amount with up to two decimal places.",
+          );
+        const [rupees, paise = ""] = v.trim().split(".");
+        return [k, Number(rupees + paise.padEnd(2, "0"))];
+      }
+      if (
+        [
+          "stripSize",
+          "boxSize",
+          "threshold",
+          "quantity",
+          "warningDays",
+        ].includes(k)
+      )
+        return [k, v ? Number(v) : null];
+      if (k === "visible") return [k, v === "Show"];
+      if (k === "tracked") return [k, v === "By batch"];
+      return [k, v];
+    }),
+  );
+}
+export function Editor({
+  edit,
+  close,
+  saved,
+}: {
+  edit: Edit;
+  close: () => void;
+  saved: (id: string) => void;
+}) {
+  const { request } = useOwner();
+  const ref = useRef<HTMLDialogElement>(null);
+  const { spec, title, path, note, record, extra } = describe(edit);
+  const [values, set] = useState(() =>
+    initial(spec, record, edit.kind === "move" ? edit.type : undefined),
+  );
+  const [dirty, mark] = useState(false),
+    [busy, lock] = useState(false),
+    [error, fail] = useState<unknown>();
+  const retry = useRef<{ body: string; key: string } | null>(null);
+  useDirty(dirty);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  function cancel() {
+    if (!busy && (!dirty || confirm("Discard changes?"))) close();
+  }
+  async function submit() {
+    if (busy) return;
+    lock(true);
+    fail(undefined);
+    try {
+      const data: Record<string, unknown> = { ...payload(values), ...extra };
+      if (record) data.version = record.version;
+      if (edit.kind === "move") {
+        const body = JSON.stringify(data);
+        if (retry.current?.body !== body)
+          retry.current = { body, key: crypto.randomUUID() };
+        data.idempotencyKey = retry.current.key;
+      }
+      const r = await request<{ id: string }>(
+        path,
+        record ? "PATCH" : "POST",
+        data,
+      );
+      saved(r.id);
+    } catch (e) {
+      fail(e);
+      lock(false);
+    }
+  }
+  const m = edit.kind === "move" ? edit.item.medicine : null;
+  const factor =
+    values.unit === "BOX"
+      ? (m?.boxSize ?? 1) * (m?.stripSize ?? 1)
+      : values.unit === "STRIP"
+        ? (m?.stripSize ?? 1)
+        : 1;
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby="edit-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        cancel();
+      }}
+      className="m-auto max-h-[90dvh] w-[min(94vw,44rem)] rounded-2xl bg-card text-foreground backdrop:bg-slate-950/55"
+    >
+      <form
+        className="grid gap-5 p-4 sm:p-7 text-sm wrap-anywhere"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <h2 id="edit-title" className="font-bold text-xl">
+          {title}
+        </h2>
+        <p className="text-secondary">{note}</p>
+        <Fields
+          spec={spec.filter(
+            ([key]) =>
+              !(
+                edit.kind === "medicine" &&
+                edit.med?.linked &&
+                [
+                  "name",
+                  "composition",
+                  "manufacturer",
+                  "form",
+                  "baseUnit",
+                  "stripSize",
+                  "boxSize",
+                  "content",
+                ].includes(key)
+              ),
+          )}
+          values={values}
+          error={error}
+          change={(key, v) => {
+            mark(true);
+            set({ ...values, [key]: v });
+          }}
+        />
+        {m && (
+          <div className="rounded-xl p-3 bg-muted" aria-live="polite">
+            {Number(values.quantity) * factor} {m.baseUnit} · This creates a
+            permanent entry.{" "}
+            {values.type === "RETURN_IN"
+              ? "Returns enter quarantine until inspected."
+              : values.type === "RELEASED_FROM_QUARANTINE"
+                ? "Release only after inspecting condition and expiry."
+                : ""}
+          </div>
+        )}
+        {!!error && (
+          <p role="alert" className="text-red-700 dark:text-red-300">
+            {message(error)}
+          </p>
+        )}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button
+            variant="ghost"
+            type="button"
+            disabled={busy}
+            onClick={cancel}
+          >
+            Cancel
+          </Button>
+          <Button disabled={busy}>
+            {busy
+              ? "Saving…"
+              : edit.kind === "state"
+                ? "Confirm"
+                : edit.kind === "move"
+                  ? "Confirm movement"
+                  : "Save"}
+          </Button>
+        </div>
+      </form>
+    </dialog>
+  );
+}

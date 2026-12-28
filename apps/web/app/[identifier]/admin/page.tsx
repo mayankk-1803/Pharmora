@@ -219,11 +219,7 @@ export default function Overview() {
         <Stat
           icon={Pill}
           label="Medicine Inventory"
-          value={
-            metrics.inventory.available
-              ? String(metrics.inventory.count)
-              : "Coming soon"
-          }
+          value={String(metrics.inventory.count)}
         />
         <Stat
           icon={ShieldCheck}
@@ -235,6 +231,26 @@ export default function Overview() {
           }
         />
       </div>
+      <section className="grid gap-3">
+        <h2 className="font-bold text-lg">
+          <Link href={base + "/inventory"}>Medicine Inventory ↗</Link>
+        </h2>
+        <Stats
+          items={[
+            ["In stock", metrics.inventory.inStock],
+            ["Low stock", metrics.inventory.low],
+            ["Out of stock", metrics.inventory.out],
+            ["Expiring batches", metrics.inventory.soon],
+            ["Expired batches", metrics.inventory.expired],
+          ]}
+        />
+        <p>
+          Last inventory update ·{" "}
+          {metrics.inventory.lastUpdate
+            ? new Date(metrics.inventory.lastUpdate).toLocaleString("en-IN")
+            : "No updates yet"}
+        </p>
+      </section>
       {data.completion.missing.length > 0 && (
         <p>
           Required profile details missing ·{" "}
@@ -310,7 +326,12 @@ export default function Overview() {
                     <span>
                       {label}
                       <span className="block text-xs text-secondary">
-                        {["profile", "licences", "pharmacists"].includes(path)
+                        {[
+                          "profile",
+                          "licences",
+                          "pharmacists",
+                          "inventory",
+                        ].includes(path)
                           ? "Open →"
                           : "Coming soon"}
                       </span>

@@ -1,3 +1,9 @@
+import {
+  medicineSchema,
+  inventorySchema,
+  batchSchema,
+  movementSchema,
+} from "../inventory/schema";
 import { licence, pharmacist, asset } from "../management/schema";
 import { Module } from "@nestjs/common";
 import mongoose, { Schema, Connection } from "mongoose";
@@ -71,6 +77,26 @@ export class Store {
     oneTime,
     "email_verification_tokens",
   );
+  readonly medicines = this.connection.model(
+    "Medicine",
+    medicineSchema,
+    "medicine_catalog",
+  );
+  readonly inventory = this.connection.model(
+    "Inventory",
+    inventorySchema,
+    "inventory",
+  );
+  readonly batches = this.connection.model(
+    "InventoryBatch",
+    batchSchema,
+    "inventory_batches",
+  );
+  readonly movements = this.connection.model(
+    "Movement",
+    movementSchema,
+    "stock_movements",
+  );
   readonly licences = this.connection.model(
     "Licence",
     licence,
@@ -110,6 +136,10 @@ export class Store {
             store.resets,
             store.verifications,
             store.logs,
+            store.medicines,
+            store.inventory,
+            store.batches,
+            store.movements,
             store.licences,
             store.pharmacists,
             store.assets,

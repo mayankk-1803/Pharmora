@@ -1,3 +1,23 @@
+# Module 07 — Inventory Management
+
+| Measure                            | Status                               |
+| ---------------------------------- | ------------------------------------ |
+| Total main modules                 | 19                                   |
+| Implemented main modules           | 7                                    |
+| Completed additional submodules    | 1                                    |
+| Total implemented stages           | 8                                    |
+| Remaining main modules             | 12                                   |
+| Implementation progress            | 36.8%                                |
+| Module 07 implementation           | Complete                             |
+| Module 07 testing and verification | Deferred                             |
+| Next module                        | Module 08 — Public Pharmacy Websites |
+
+Owner catalogue, stock, expiry, movement history, dashboard and private image integration are implemented in source. [Implementation report](docs/MODULE_07_REPORT.md) · [Inventory guide](docs/INVENTORY.md)
+
+Verification is deferred under the revised brief. The 212 individual cases below describe Module 06 only. Existing tests still reference the previous inventory placeholder. No publishing, production deployment or Module 08 work.
+
+---
+
 # Module 06 — Pharmacy Profile, Drug Licences & Pharmacists
 
 COMPLETE locally. Module 07 awaits explicit approval. No deployment, publishing, production database changes, commit or push.
