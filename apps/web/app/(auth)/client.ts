@@ -16,11 +16,21 @@ export function destination(p: Profile) {
         ? "/" + p.pharmacies[0].adminCode + "/admin"
         : "/account/security";
 }
+export class FieldError extends Error {
+  constructor(
+    readonly field: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+type Options = { replace?: string; signal?: AbortSignal; binary?: boolean };
 function request(
   path: string,
   method = "GET",
   body?: unknown,
   profile?: string,
+  options: Options = {},
 ) {
   return fetch(
     "/api/v1/" +
@@ -30,12 +40,22 @@ function request(
       cache: "no-store",
       credentials: "same-origin",
       headers: {
-        "Content-Type": "application/json",
+        ...(body instanceof FormData
+          ? {}
+          : { "Content-Type": "application/json" }),
+        ...(options.replace ? { "X-Replace": options.replace } : {}),
         "X-Pharmora": "1",
         ...(profile ? { "X-Profile": profile } : {}),
       },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(20000),
+      body:
+        body instanceof FormData
+          ? body
+          : body
+            ? JSON.stringify(body)
+            : undefined,
+      signal: options.signal
+        ? AbortSignal.any([options.signal, AbortSignal.timeout(45000)])
+        : AbortSignal.timeout(25000),
     },
   );
 }
@@ -76,15 +96,16 @@ export async function api(
   body?: unknown,
   privateRoute = true,
   profile?: string,
+  options: Options = {},
 ) {
   if (privateRoute && path === "me" && !(await refresh())) {
     location.replace("/login");
     throw Error("Session expired.");
   }
-  let response = await request(path, method, body, profile);
+  let response = await request(path, method, body, profile, options);
   if (privateRoute && response.status === 401) {
     if (await refresh(true))
-      response = await request(path, method, body, profile);
+      response = await request(path, method, body, profile, options);
     if (response.status === 401) {
       location.replace("/login");
       throw Error("Session expired.");
@@ -94,6 +115,16 @@ export async function api(
     throw Error(
       "This draft or website address has changed. Reload to review the latest version.",
     );
+  if (!response.ok && path.startsWith("pharmacies/")) {
+    const error = await response
+      .clone()
+      .json()
+      .catch(() => null);
+    if (error?.detail) throw new FieldError(error.field, error.detail);
+    if (response.status === 413) throw Error("File exceeds the allowed size.");
+    if (response.status === 404) throw Error("This record is unavailable.");
+  }
+  if (response.ok && options.binary) return response.blob();
   if (!response.ok)
     throw Error(
       response.status === 429

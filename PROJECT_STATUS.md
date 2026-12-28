@@ -1,3 +1,29 @@
+# Module 06 — Pharmacy Profile, Drug Licences & Pharmacists
+
+COMPLETE locally. Module 07 awaits explicit approval. No deployment, publishing, production database changes, commit or push.
+
+| Measure                         | Status                           |
+| ------------------------------- | -------------------------------- |
+| Total main modules              | 19                               |
+| Completed main modules          | 6                                |
+| Completed additional submodules | 1                                |
+| Total completed stages          | 7                                |
+| Remaining main modules          | 13                               |
+| Development progress            | 31.6%                            |
+| Next module                     | Module 07 — Inventory Management |
+
+## Changes and evidence
+
+- Replaced three placeholders with owner-only pages for profile and weekly hours, licence records and pharmacist associations. Added version checks, private files, archive and restore, transactional primary selection, scoped activity and six-step dashboard progress. No login or membership is created by adding a pharmacist.
+- Added drug_licences, pharmacists and media_assets with scoped indexes. Existing profiles retain their identifiers and onboarding data. New audit events include pharmacy attribution.
+- Baseline 128 individual cases. Final **212 passed** (104 Jest, 26 authentication and 82 onboarding including management). The two live suite totals exclude one parent each. Tests used pharmora_test and local mail. Verified role and session denial, cross-tenant access, record substitution, conflicting edits, concurrent primary selection, archive preservation and mocked provider and cleanup failures.
+- Live Cloudinary checks passed for generated PNG and PDF files. Unsigned authenticated requests returned 401, public paths returned 404, authorized downloads matched the originals and the test assets were removed. The 31 built browser scripts contained no match for the configured Cloudinary secret.
+- Lint, typecheck, both builds, Prettier and git diff --check passed. Verified Redis, BullMQ, Atlas TLS reads and writes, health, readiness and development Swagger. Anonymous management requests returned 401 with no-store through the web port.
+- Chrome verified light and dark themes, six viewport widths from 320 to 1920 px, a 390 px touch flow, form validation, record and file operations, logout, unauthorized workspace denial and switching between authorized pharmacies. The authenticated flow used a temporary test API and an intercepted 503 for retry. The landing regression passed at five widths.
+- No known blocking issue. No malware scanner, regulatory verification, independent security or accessibility assessment or physical-device testing. Setup and date indicators are internal management aids.
+
+[Full report and 19 screenshots](docs/MODULE_06_REPORT.md) · [Manual verification](docs/PHARMACY_PROFILE.md) · [Media storage](docs/MEDIA_STORAGE.md)
+
 # Module 05 — Pharmacy Owner Dashboard
 
 COMPLETE locally. Module 06 awaits explicit approval. No deployment, publishing, new business collections or production data changes.

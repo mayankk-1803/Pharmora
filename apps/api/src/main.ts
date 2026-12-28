@@ -1,3 +1,4 @@
+import { MediaModule } from "./media/module";
 import { DashboardModule } from "./dashboard/module";
 import "reflect-metadata";
 import { OnboardingModule } from "./onboarding/module";
@@ -16,6 +17,7 @@ import { configure } from "./common/http";
     AuthModule,
     OnboardingModule,
     DashboardModule,
+    MediaModule,
     HealthModule,
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 120 }]),
   ],

@@ -1,3 +1,4 @@
+import { licence, pharmacist, asset } from "../management/schema";
 import { Module } from "@nestjs/common";
 import mongoose, { Schema, Connection } from "mongoose";
 import { Database, DatabaseModule } from "../database/database";
@@ -70,6 +71,17 @@ export class Store {
     oneTime,
     "email_verification_tokens",
   );
+  readonly licences = this.connection.model(
+    "Licence",
+    licence,
+    "drug_licences",
+  );
+  readonly pharmacists = this.connection.model(
+    "Pharmacist",
+    pharmacist,
+    "pharmacists",
+  );
+  readonly assets = this.connection.model("Media", asset, "media_assets");
   readonly logs = this.connection.model("Audit", audit, "audit_logs");
   async log(event: string, userId: string, tenantId?: string) {
     await this.logs.create({ event, userId, tenantId });
@@ -98,6 +110,9 @@ export class Store {
             store.resets,
             store.verifications,
             store.logs,
+            store.licences,
+            store.pharmacists,
+            store.assets,
           ].map((m) => m.createIndexes()),
         );
         return store;

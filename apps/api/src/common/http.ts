@@ -1,3 +1,4 @@
+import { InputError } from "../management/scope";
 import {
   ArgumentsHost,
   Catch,
@@ -19,6 +20,9 @@ class Errors implements ExceptionFilter {
     res.setHeader("Cache-Control", "no-store");
     res.status(status).json({
       statusCode: status,
+      ...(error instanceof InputError
+        ? { field: error.field, detail: error.detail }
+        : {}),
       message:
         status === 503
           ? "Service unavailable"

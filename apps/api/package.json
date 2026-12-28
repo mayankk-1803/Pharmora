@@ -10,6 +10,7 @@
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
     "test:onboarding": "node -r ts-node/register test/onboarding.live.ts",
     "test:auth": "node -r ts-node/register test/auth.live.ts",
+    "test:cloud": "node -r ts-node/register test/cloud.live.ts",
     "test:services": "node -r ts-node/register test/services.ts"
   },
   "dependencies": {
@@ -25,13 +26,17 @@
     "bullmq": "6.9.3",
     "class-transformer": "0.5.1",
     "class-validator": "0.15.1",
+    "cloudinary": "2.12.1",
     "cookie": "^2.0.2",
     "helmet": "9.0.0",
     "ioredis": "6.2.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "9.13.6",
+    "pdf-lib": "1.17.1",
     "reflect-metadata": "0.2.2",
-    "rxjs": "7.8.2"
+    "rxjs": "7.8.2",
+    "sharp": "0.35.6",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/express": "5.0.6",

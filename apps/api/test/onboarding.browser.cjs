@@ -51,6 +51,11 @@ async function main() {
         if (
           m.type() === "error" &&
           !(simulated && m.text().includes("503")) &&
+          !(
+            step === "management" &&
+            m.text().includes("400") &&
+            m.location().url.endsWith("/profile")
+          ) &&
           !(denial && m.text().includes("403"))
         )
           errors++;
@@ -191,11 +196,11 @@ async function main() {
         await click("Open navigation");
       }
       const profileLink = p.getByRole("link", {
-        name: "Pharmacy Profile · Coming soon",
+        name: "Medicine Inventory · Coming soon",
         exact: true,
       });
       await profileLink.click();
-      await p.getByRole("heading", { name: "Pharmacy Profile" }).waitFor();
+      await p.getByRole("heading", { name: "Medicine Inventory" }).waitFor();
       if (mobile) await click("Open navigation");
       assert.equal(await profileLink.getAttribute("aria-current"), "page");
       if (mobile) await click("Close navigation");
@@ -225,6 +230,8 @@ async function main() {
         await p.getByText("Pharmacy onboarding completed").waitFor();
       }
       if (!mobile) {
+        step = "management";
+        await require("./management.browser.cjs")(p, origin + path);
         step = "empty and retry";
         const owner = await db.users.findOne({ email: user }).orFail();
         const tenant = await db.tenants
@@ -274,6 +281,35 @@ async function main() {
       console.log("invalid code", invalid.status());
       assert.equal(invalid.status(), 404);
       if (mobile) {
+        step = "authorized switch";
+        const member = await db.users.findOne({ email: user }).orFail();
+        const original = await db.users.findOne({ email }).orFail();
+        const other = await db.tenants
+          .findOne({ createdByUserId: original._id })
+          .orFail();
+        await db.memberships.create({
+          userId: member._id,
+          tenantId: other._id,
+          status: "ACTIVE",
+          role: "PHARMACY_OWNER",
+        });
+        await login("account/security");
+        await p.locator('a[href="' + first + '"]').click();
+        await p.waitForURL(origin + first);
+        await p
+          .getByText("Sample Pharmacist", { exact: true })
+          .first()
+          .waitFor();
+        await p.getByLabel("Account menu").click();
+        await p.getByText("Switch pharmacy", { exact: true }).click();
+        await p.locator('a[href="' + path + '"]').click();
+        await p.waitForURL(origin + path);
+        await p.getByText("Pharmacy onboarding completed").waitFor();
+        assert.equal(
+          await p.getByText("Sample Pharmacist", { exact: true }).count(),
+          0,
+        );
+        console.log("authorized workspace selection OK");
         await db.users.updateOne(
           { email: user },
           { platformRole: "SUPER_ADMIN" },
@@ -287,10 +323,35 @@ async function main() {
     }
   } finally {
     await b?.close();
-    await cleanup();
+    try {
+      const cloud = app.get(require("../src/media/cloud.ts").Cloud);
+      const ids = await db.users
+        .find({ email: { $in: [email, admin] } })
+        .distinct("_id");
+      const owners = await db.tenants
+        .find({ createdByUserId: { $in: ids } })
+        .distinct("_id");
+      for (const file of await db.assets
+        .find({ tenantId: { $in: owners }, by: { $in: ids } })
+        .select("key")) {
+        assert.ok(file.key.includes("/test/"));
+        await cloud.drop(file.key);
+      }
+    } finally {
+      await cleanup();
+    }
   }
 }
 main().catch((e) => {
-  console.log("failed at", step, e.name, e.message.split("\n")[0]);
+  console.log(
+    "failed at",
+    step,
+    e.name,
+    e.message.slice(0, 320),
+    e.stack
+      .split("\n")
+      .filter((s) => s.includes("browser.cjs"))
+      .join(" "),
+  );
   process.exitCode = 1;
 });

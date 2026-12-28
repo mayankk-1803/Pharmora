@@ -1,0 +1,264 @@
+"use client";
+import { motion } from "motion/react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
+import Link from "next/link";
+import { ArrowLeft, RefreshCw } from "lucide-react";
+import { Button, Card, Skeleton } from "@pharmora/ui";
+import { Workspace } from "./welcome";
+import { api, FieldError } from "../../(auth)/client";
+
+export function useOwner() {
+  const ctx = useContext(Workspace)!;
+  const code = ctx.data.pharmacy.adminCode,
+    owner = ctx.profile.id;
+  const request = useCallback(
+    <T,>(
+      path: string,
+      method = "GET",
+      body?: unknown,
+      options?: Parameters<typeof api>[5],
+    ): Promise<T> =>
+      api(
+        "pharmacies/" + code + "/" + path,
+        method,
+        body,
+        true,
+        owner,
+        options,
+      ),
+    [code, owner],
+  );
+  return { ...ctx, request };
+}
+export const refreshDashboard = () =>
+  window.dispatchEvent(new Event("workspace-update"));
+export function useResource<T>(path: string) {
+  const { request } = useOwner();
+  const [n, bump] = useState(0);
+  const [res, set] = useState<{
+    path: string;
+    n: number;
+    value?: T;
+    error?: string;
+  }>();
+  useEffect(() => {
+    let live = true;
+    request<T>(path)
+      .then((value) => {
+        if (live) set({ path, n, value });
+      })
+      .catch((e) => {
+        if (live) set({ path, n, error: message(e) });
+      });
+    return () => {
+      live = false;
+    };
+  }, [n, path, request]);
+  const reload = () => bump((v) => v + 1);
+  const current = res?.path === path && res.n === n ? res : undefined;
+  return {
+    value: current?.value,
+    reload,
+    pending: current?.error ? (
+      <div role="alert">
+        {current.error}{" "}
+        <Button onClick={reload}>
+          <RefreshCw size={16} />
+          Retry
+        </Button>
+      </div>
+    ) : (
+      <div role="status">
+        <span className="sr-only">Loading records</span>
+        <Skeleton className="h-64" />
+      </div>
+    ),
+  };
+}
+export function useDirty(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return;
+    function unload(e: BeforeUnloadEvent) {
+      e.preventDefault();
+      e.returnValue = true;
+    }
+    function guard(e: MouseEvent) {
+      if (
+        e.target instanceof Element &&
+        e.target.closest("a[href]") &&
+        !confirm("Discard your unsaved changes?")
+      ) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    }
+    window.addEventListener("beforeunload", unload);
+    document.addEventListener("click", guard, true);
+    return () => {
+      window.removeEventListener("beforeunload", unload);
+      document.removeEventListener("click", guard, true);
+    };
+  }, [dirty]);
+}
+export function message(e: unknown) {
+  return e instanceof FieldError
+    ? e.field + " · " + e.message
+    : e instanceof Error && e.name === "Error"
+      ? e.message
+      : "Unable to complete the request. Please try again.";
+}
+export const control =
+  "block bg-background text-foreground min-h-11 w-full min-w-0 max-w-full px-3 py-2.5 rounded-xl border font-normal mt-1.5";
+export function Title({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  children?: ReactNode;
+}) {
+  const { base } = useOwner();
+  return (
+    <div>
+      <Link
+        href={base}
+        className="inline-flex items-center gap-2 mb-4 text-secondary hover:underline"
+      >
+        <ArrowLeft size={16} />
+        Back to Dashboard
+      </Link>
+      <div className="flex flex-wrap justify-between items-center gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+          <p className="mt-2 text-secondary">{subtitle}</p>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+export function Block({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <motion.div
+      className="min-w-0"
+      initial={{ y: 4 }}
+      animate={{ y: 0 }}
+      transition={{ duration: 0.16 }}
+    >
+      <Card className="min-w-0 p-4 sm:p-6">
+        <h2 className="font-bold text-lg mb-4">{title}</h2>
+        {children}
+      </Card>
+    </motion.div>
+  );
+}
+export function Stats({ items }: { items: [string, string | number][] }) {
+  return (
+    <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+      {items.map(([label, value]) => (
+        <Card key={label} className="p-4 sm:p-5">
+          <p className="text-secondary text-xs font-semibold">{label}</p>
+          <strong className="mt-2 block text-xl">{value}</strong>
+        </Card>
+      ))}
+    </div>
+  );
+}
+export type Values = Record<string, string>;
+export type Spec = [string, string, (string | string[])?];
+export function Fields({
+  spec,
+  values,
+  change,
+  error,
+}: {
+  spec: Spec[];
+  values: Values;
+  change: (key: string, v: string) => void;
+  error: unknown;
+}) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {spec.map(([key, title, type]) => {
+        const required = title.endsWith("*"),
+          label = title.replace("*", "").trim();
+        const problem =
+          error instanceof FieldError && error.field.split(".").pop() === key
+            ? error.message
+            : "";
+        const props = {
+          id: key,
+          name: key,
+          required,
+          value: values[key] ?? "",
+          className: control,
+          "aria-label": label,
+          "aria-invalid": Boolean(problem),
+          "aria-describedby": problem ? key + "-issue" : undefined,
+        };
+        return (
+          <div
+            key={key}
+            className={type === "textarea" ? "sm:col-span-2" : "min-w-0"}
+          >
+            <label className="font-medium" htmlFor={key}>
+              {title}
+            </label>
+            {Array.isArray(type) ? (
+              <select {...props} onChange={(e) => change(key, e.target.value)}>
+                {type.map((v) => (
+                  <option key={v} value={v}>
+                    {(
+                      {
+                        EXPIRY: "Fixed expiry",
+                        RENEWAL: "Retention / renewal",
+                        NONE: "No specified expiry",
+                        UNKNOWN: "Unknown",
+                      } as Values
+                    )[v] ?? v}
+                  </option>
+                ))}
+              </select>
+            ) : type === "textarea" ? (
+              <textarea
+                {...props}
+                rows={3}
+                onChange={(e) => change(key, e.target.value)}
+              />
+            ) : (
+              <input
+                {...props}
+                type={type ?? "text"}
+                list={key === "category" ? "licence-categories" : undefined}
+                onChange={(e) => change(key, e.target.value)}
+              />
+            )}
+            {problem && (
+              <p id={key + "-issue"} className="text-red-700 dark:text-red-300">
+                {problem}
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+export function changed(prev: Values, next: Values) {
+  return Object.fromEntries(
+    Object.entries(next).filter(([k, v]) => v !== prev[k]),
+  );
+}

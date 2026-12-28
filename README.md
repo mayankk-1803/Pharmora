@@ -6,6 +6,8 @@ The [landing website](http://localhost:3400) includes a fictional pharmacy previ
 
 A multi-tenant pharmacy information, inventory display and compliance platform. Module 02 adds [sign-in](http://localhost:3400/login), [registration](http://localhost:3400/register) and account security. Verified users can [set up a pharmacy](http://localhost:3400/onboarding) and open its private [owner dashboard](docs/DASHBOARD.md). Websites stay in draft. See [onboarding](docs/ONBOARDING.md) and [tenant boundaries](docs/MULTI_TENANCY.md).
 
+Module 06 adds [profile and hours](docs/PHARMACY_PROFILE.md), [drug licences](docs/DRUG_LICENCES.md), [pharmacist records](docs/PHARMACISTS.md) and [private Cloudinary storage](docs/MEDIA_STORAGE.md). Configure storage only in the API environment. Documents and photos stay private.
+
 ## Local setup
 
 Use Node 24.12 or newer within 24, pnpm 11.25.0, Git, Docker Desktop with Compose and access to the existing Atlas cluster. Run from the repository root in PowerShell.
@@ -31,7 +33,8 @@ Open [web](http://localhost:3400), [API health](http://localhost:3401/api/v1/hea
 
 Next.js App Router, React, Tailwind, local shadcn/ui-style Radix components, Lucide and Motion share strict TypeScript with NestJS REST, Mongoose, ioredis and BullMQ. Turborepo coordinates pnpm workspaces.
 
-- `pnpm --filter @pharmora/api test:onboarding` checks drafts, identifiers, transaction rollback, concurrent completion and access control on Atlas with local mail.
+- `pnpm --filter @pharmora/api test:onboarding` checks drafts, identifiers, transaction rollback, concurrent completion and access control on Atlas with local mail. It includes owner management and mocked storage failures.
+- `pnpm --filter @pharmora/api test:cloud` checks real private delivery using generated test assets. This requires Cloudinary credentials.
 - `pnpm --filter @pharmora/api test:auth` runs live authentication tests in pharmora_test with isolated fixtures and Redis.
 - `pnpm test` runs Jest and Supertest with isolated service doubles.
 - `pnpm --filter @pharmora/api test:services` checks Redis and BullMQ, pings Atlas and writes and reads a marker in a unique pharmora_test collection before dropping that collection. Missing credentials fail this check.

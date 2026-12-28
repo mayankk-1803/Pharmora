@@ -52,6 +52,7 @@ export function Private<T>({
   setup?: boolean;
   dashboard?: boolean;
 }) {
+  const [hidden, conceal] = useState(false);
   const [state, set] = useState<{ profile: Profile; data: T }>(),
     [error, fail] = useState("");
   useEffect(() => {
@@ -72,6 +73,7 @@ export function Private<T>({
         }
         const data = await api(path, "GET", undefined, true, p.id);
         if (live && n === sequence) {
+          conceal(false);
           fail("");
           set((prev) =>
             setup && prev?.profile.id === p.id ? prev : { profile: p, data },
@@ -89,12 +91,17 @@ export function Private<T>({
       if (e.persisted) location.reload();
     }
     function check() {
-      if (dashboard) set(undefined);
+      if (dashboard) {
+        sequence++;
+        conceal(true);
+      }
       if (document.visibilityState === "visible") void load();
     }
+    if (dashboard) window.addEventListener("workspace-update", load);
     document.addEventListener("visibilitychange", check);
     window.addEventListener("pageshow", restore);
     return () => {
+      window.removeEventListener("workspace-update", load);
       live = false;
       document.removeEventListener("visibilitychange", check);
       window.removeEventListener("pageshow", restore);
@@ -102,7 +109,9 @@ export function Private<T>({
   }, [path, setup, dashboard]);
   if (dashboard && state)
     return (
-      <div key={state.profile.id}>{children(state.data, state.profile)}</div>
+      <div hidden={hidden} key={state.profile.id}>
+        {children(state.data, state.profile)}
+      </div>
     );
   if (dashboard && !error)
     return (

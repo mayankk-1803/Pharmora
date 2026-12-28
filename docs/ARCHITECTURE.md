@@ -19,3 +19,7 @@ Resolve both pharmacy identifiers to a canonical tenant ObjectId. Scope queries,
 ## Module 02
 
 The App Router auth route group shares the clinical split layout, React Hook Form and Zod forms, and a same-origin client. Protected pages initially render a shell and load authorized data from Nest. The Nest auth module wires global JWT, platform, membership and tenant role guards, the mail module and a shared Mongoose store. User, membership and audit schemas are grouped by domain. Account creation, credential changes and refresh rotation use Atlas transactions. Mail is sent after a successful commit. See [authentication](AUTHENTICATION.md).
+
+## Module 06
+
+ManagementModule provides branch-scoped profile and record operations. DashboardModule consumes its summary service. MediaModule encapsulates validated multipart uploads, MongoDB lifecycle state and the server-only Cloudinary adapter. The existing Store initializes the new indexes. Strict Zod schemas validate sparse and conditional request bodies alongside the existing Nest guards and global pipes. The shared web client supports multipart and authenticated binary responses. See [management architecture and manual review](PHARMACY_PROFILE.md) and [storage](MEDIA_STORAGE.md).

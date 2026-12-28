@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { Button, Card } from "@pharmora/ui";
 import type { Dashboard } from "@pharmora/types";
+import { Stats } from "./controls";
+import { Avatar } from "./uploads";
 import { Workspace, ViewSite } from "./welcome";
 import { sections } from "./sections";
 
@@ -58,7 +60,8 @@ function planned(base: string, path: string, label: string) {
       className="inline-flex items-center gap-1 min-h-11 font-semibold text-blue-700 dark:text-blue-300 hover:underline"
       href={base + "/" + path}
     >
-      {label} · Soon <ArrowUpRight size={15} />
+      {label}
+      {path === "profile" ? "" : " · Soon"} <ArrowUpRight size={15} />
     </Link>
   );
 }
@@ -180,10 +183,17 @@ function Stat({
 export default function Overview() {
   const { data, profile, base } = useContext(Workspace)!;
   const { pharmacy: p, website, metrics, setup, recentActivity } = data;
+  const { licences: x, pharmacists: y } = data.summary;
   const hour = new Date().getHours();
   return (
     <motion.div initial={{ y: 5 }} animate={{ y: 0 }} className="grid gap-5">
       <div className="py-2">
+        <div className="mb-3">
+          <Avatar
+            name={p.name}
+            path={data.logo ? "profile/self/media/" + data.logo : undefined}
+          />
+        </div>
         <p className="text-secondary font-medium capitalize">
           {p.pharmacyType.toLowerCase()} pharmacy · {p.name}
         </p>
@@ -199,7 +209,7 @@ export default function Overview() {
         <Stat
           icon={Store}
           label="Pharmacy Profile"
-          value={p.profileComplete ? "Complete" : "Pending"}
+          value={data.completion.percentage + "% complete"}
         />
         <Stat
           icon={Globe}
@@ -223,6 +233,36 @@ export default function Overview() {
               ? String(metrics.compliance.score)
               : "Coming soon"
           }
+        />
+      </div>
+      {data.completion.missing.length > 0 && (
+        <p>
+          Required profile details missing ·{" "}
+          {data.completion.missing.join(", ")}
+        </p>
+      )}
+      <div className="grid gap-4">
+        <h2 className="font-bold text-lg">
+          <Link href={base + "/licences"}>Drug licences ↗</Link>
+        </h2>
+        <Stats
+          items={[
+            ["Non-archived licences", x.total],
+            ["Due soon", x.soon],
+            ["Date passed", x.passed],
+            ["Incomplete validity", x.unknown],
+          ]}
+        />
+        <h2 className="font-bold text-lg">
+          <Link href={base + "/pharmacists"}>Pharmacists ↗</Link>
+        </h2>
+        <Stats
+          items={[
+            ["Non-archived records", y.total],
+            ["Active associations", y.active],
+            ["Primary pharmacist", y.primary ?? "Unassigned"],
+            ["Dates to review", y.review],
+          ]}
         />
       </div>
       <div className="grid xl:grid-cols-[1.25fr_1fr] gap-5">
@@ -262,13 +302,17 @@ export default function Overview() {
                   <Link
                     key={path}
                     className="flex items-center gap-3 border rounded-2xl p-4 hover:bg-muted"
-                    href={base + "/" + path}
+                    href={
+                      base + "/" + path + (path === "licences" ? "?add=1" : "")
+                    }
                   >
                     <Icon size={19} />
                     <span>
                       {label}
                       <span className="block text-xs text-secondary">
-                        Coming soon
+                        {["profile", "licences", "pharmacists"].includes(path)
+                          ? "Open →"
+                          : "Coming soon"}
                       </span>
                     </span>
                   </Link>
@@ -307,10 +351,9 @@ export default function Overview() {
             <Compass />
             <h2 className="my-3 font-bold text-lg">Getting started</h2>
             <p className="text-blue-100 leading-relaxed">
-              Check your address and contact information. Gather your licence
-              and pharmacist registration details for the upcoming profile
-              tools. Wait until your site is published before sharing its
-              address.
+              Check your address and contact information. Add your licences and
+              pharmacist records, then review reminder dates. Wait until your
+              site is published before sharing its address.
             </p>
           </section>
         </div>

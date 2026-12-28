@@ -8,6 +8,7 @@ export interface Identity {
 }
 export interface AuthRequest extends Request {
   identity: Identity;
+  authorizedPharmacyId?: string;
   authorizedTenantId?: string;
   tenantRole?: Tenant;
 }

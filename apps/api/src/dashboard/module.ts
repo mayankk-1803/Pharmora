@@ -1,3 +1,4 @@
+import { ManagementModule } from "../management/module";
 import {
   Controller,
   ForbiddenException,
@@ -59,6 +60,9 @@ class Activity {
   @ApiProperty({ format: "date-time" }) at!: string;
 }
 class DashboardDto implements Dashboard {
+  @ApiProperty({ type: Object }) summary!: Dashboard["summary"];
+  @ApiProperty({ type: Object }) completion!: Dashboard["completion"];
+  @ApiProperty({ type: String, nullable: true }) logo!: string | null;
   @ApiProperty() pharmacy!: PharmacyInfo;
   @ApiProperty({ type: Site, nullable: true }) website!: Site | null;
   @ApiProperty() setup!: Setup;
@@ -92,7 +96,7 @@ class DashboardController {
   }
 }
 @Module({
-  imports: [StoreModule],
+  imports: [StoreModule, ManagementModule],
   controllers: [DashboardController],
   providers: [DashboardService],
 })

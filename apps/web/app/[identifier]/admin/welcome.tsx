@@ -144,7 +144,10 @@ function Frame({
         )}
         <nav aria-label="Workspace" className="flex-1">
           {sections.map((s) => {
-            const label = s.label + (s.path ? " · Coming soon" : "");
+            const soon =
+              s.path &&
+              !["profile", "licences", "pharmacists"].includes(s.path);
+            const label = s.label + (soon ? " · Coming soon" : "");
             const link = (
               <Link
                 aria-label={label}
@@ -157,7 +160,7 @@ function Frame({
                 {!small && (
                   <>
                     {s.label}
-                    {s.path && <span className="ml-auto text-xs">Soon</span>}
+                    {soon && <span className="ml-auto text-xs">Soon</span>}
                   </>
                 )}
               </Link>

@@ -1,3 +1,4 @@
+import { management } from "./management.live";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
@@ -60,7 +61,8 @@ for (const slug of [
 ])
   test("reject slug " + slug, () => assert.ok(!valid(slug)));
 test("Atlas onboarding", async (t) => {
-  const { app, db, mail, auth, email, admin, cleanup } = await fixture();
+  const context = await fixture();
+  const { app, db, mail, auth, email, admin, cleanup } = context;
   t.after(cleanup);
   const http = request(app.getHttpServer()),
     base = "/api/v1/",
@@ -246,7 +248,9 @@ test("Atlas onboarding", async (t) => {
     assert.equal(body.website.theme, "CLINICAL_PREMIUM");
     assert.equal(body.website.status, "DRAFT");
     assert.equal(body.website.publicPath, "/" + p.slug);
-    assert.equal(body.setup.percentage, 100);
+    assert.equal(body.setup.percentage, 67);
+    assert.equal(body.completion.percentage, 100);
+    assert.equal(body.setup.total, 6);
     assert.deepEqual(body.metrics, {
       inventory: { available: false, count: null },
       compliance: { available: false, score: null },
@@ -264,6 +268,7 @@ test("Atlas onboarding", async (t) => {
       await db.memberships.updateOne({ tenantId, userId }, { role });
       try {
         await get(dashboard).expect(403);
+        await get("pharmacies/" + p.adminCode + "/profile").expect(403);
       } finally {
         await db.memberships.updateOne(
           { tenantId, userId },
@@ -275,6 +280,7 @@ test("Atlas onboarding", async (t) => {
     await db.pharmacies.updateOne({ tenantId }, { status: "SUSPENDED" });
     try {
       await get(dashboard).expect(403);
+      await get("pharmacies/" + p.adminCode + "/profile").expect(403);
     } finally {
       await db.pharmacies.updateOne({ tenantId }, { status: "ACTIVE" });
     }
@@ -288,12 +294,14 @@ test("Atlas onboarding", async (t) => {
     await db.tenants.updateOne({ _id: tenantId }, { status: "SUSPENDED" });
     await get(path).expect(403);
     await get(dashboard).expect(403);
+    await get("pharmacies/" + p.adminCode + "/profile").expect(403);
     assert.deepEqual((await get("pharmacies/me")).body, []);
     await db.tenants.updateOne({ _id: tenantId }, { status: "ACTIVE" });
   });
   await t.test("inactive", async () => {
     await db.memberships.updateOne({ tenantId }, { status: "INACTIVE" });
     await get(dashboard).expect(403);
+    await get("pharmacies/" + p.adminCode + "/profile").expect(403);
     await get(path).expect(403);
     await db.memberships.updateOne({ tenantId }, { status: "ACTIVE" });
   });
@@ -375,7 +383,7 @@ test("Atlas onboarding", async (t) => {
       const { body } = await get(dashboard).expect(200);
       assert.equal(
         body.recentActivity[0].description,
-        "Pharmacy onboarding completed",
+        "Pharmacy onboarding completed · Workspace",
       );
       assert.ok(
         body.recentActivity.every(
@@ -413,4 +421,5 @@ test("Atlas onboarding", async (t) => {
         ),
       );
   });
+  await management(t, context, a, b, p.adminCode, origin);
 });

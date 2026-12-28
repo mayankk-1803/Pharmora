@@ -1,4 +1,8 @@
+import type { Completion, Summary } from "./management";
 export interface Dashboard {
+  summary: Summary;
+  completion: Completion;
+  logo: string | null;
   pharmacy: {
     name: string;
     adminCode: string;

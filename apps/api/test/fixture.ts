@@ -47,6 +47,9 @@ export async function fixture() {
       await Promise.all([
         db.drafts.deleteMany(q),
         db.websites.deleteMany(scope),
+        db.assets.deleteMany(scope),
+        db.licences.deleteMany(scope),
+        db.pharmacists.deleteMany(scope),
         db.themes.deleteMany(scope),
         db.pharmacies.deleteMany(scope),
         db.tenants.deleteMany({ _id: { $in: tenantIds } }),

@@ -1,0 +1,248 @@
+import {
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+  HttpException,
+  OnModuleDestroy,
+  OnModuleInit,
+} from "@nestjs/common";
+import { Store } from "../auth/store";
+import { Cloud } from "./cloud";
+import { inspect, type Upload } from "./files";
+import {
+  audit,
+  objectId,
+  pharmacy,
+  stale,
+  type Owner,
+  type Scope,
+} from "../management/scope";
+import type { FileInfo, Kind } from "../../../../packages/types/management";
+export type Parent = Kind | "profile";
+const slots = {
+  profile: ["logo"],
+  licences: ["certificate", "renewal", "support"],
+  pharmacists: ["photo", "registration", "qualification", "renewal", "support"],
+};
+export function parent(kind: string): Parent {
+  if (kind !== "profile" && kind !== "licences" && kind !== "pharmacists")
+    throw new NotFoundException();
+  return kind;
+}
+export async function files(
+  db: Store,
+  scope: Scope,
+  kind: Parent,
+  owners: string[],
+  brief = false,
+) {
+  const rows = await db.assets
+    .find({ ...scope, kind, owner: { $in: owners }, phase: "ATTACHED" })
+    .select(brief ? "owner slot" : "owner slot filename mime bytes")
+    .lean();
+  const result = new Map<string, FileInfo[]>();
+  for (const r of rows) {
+    const id = r.owner.toString();
+    const group = result.get(id) ?? [];
+    group.push({
+      id: r._id.toString(),
+      slot: r.slot,
+      filename: r.filename,
+      mime: r.mime,
+      bytes: r.bytes,
+    });
+    result.set(id, group);
+  }
+  return result;
+}
+@Injectable()
+export class Media implements OnModuleInit, OnModuleDestroy {
+  constructor(
+    private db: Store,
+    private cloud: Cloud,
+  ) {}
+  private timer?: NodeJS.Timeout;
+  private busy = false;
+
+  onModuleInit() {
+    if (this.db.connection.name === "pharmora_test") return;
+    this.timer = setInterval(() => {
+      void this.sweep().catch(() => undefined);
+    }, 60000);
+    this.timer.unref();
+  }
+  onModuleDestroy() {
+    clearInterval(this.timer);
+  }
+  async sweep() {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      const now = new Date();
+      const tasks = await this.db.assets
+        .find({ phase: { $in: ["DELETE", "STAGING"] }, retryAt: { $lte: now } })
+        .select("tenantId pharmacyId")
+        .limit(20)
+        .lean();
+      for (const task of tasks)
+        await this.cleanup(
+          {
+            tenantId: String(task.tenantId),
+            pharmacyId: String(task.pharmacyId),
+          },
+          String(task._id),
+        );
+    } finally {
+      this.busy = false;
+    }
+  }
+  async cleanup(s: Scope, id: string) {
+    // ATTACHED rows are the sole live associations. Claim terminal work before touching storage.
+    const row = await this.db.assets
+      .findOneAndUpdate(
+        {
+          ...s,
+          _id: id,
+          phase: { $in: ["STAGING", "DELETE"] },
+          retryAt: { $lte: new Date() },
+        },
+        { $set: { phase: "DELETE", retryAt: new Date(Date.now() + 300000) } },
+      )
+      .select("key");
+    if (!row) return;
+    try {
+      await this.cloud.drop(row.key);
+      await this.db.assets.deleteOne({ ...s, _id: id, phase: "DELETE" });
+    } catch {
+      /* Durable retry on next sweep. */
+    }
+  }
+  private async linked(o: Owner, kind: Parent, id: string, write = false) {
+    const owner = kind === "profile" ? o.scope.pharmacyId : objectId(id);
+    if (kind === "profile" && id !== "self" && id !== owner)
+      throw new NotFoundException();
+    const mutation = { $inc: { mediaRevision: 1 } };
+    const query = {
+      ...o.scope,
+      _id: owner,
+      ...(write ? { archivedAt: null } : {}),
+    };
+    const found =
+      kind === "profile"
+        ? write
+          ? (await this.db.pharmacies.updateOne(pharmacy(o), mutation))
+              .matchedCount
+          : await this.db.pharmacies.exists(pharmacy(o))
+        : write
+          ? (await this.db[kind].updateOne(query, mutation)).matchedCount
+          : await this.db[kind].exists(query);
+    if (!found) throw new NotFoundException();
+    return { ...o.scope, kind, owner };
+  }
+  async save(
+    o: Owner,
+    kind: Parent,
+    id: string,
+    slot: string,
+    file: Upload,
+    replace?: string,
+  ) {
+    if (!slots[kind].includes(slot)) throw new NotFoundException();
+    if (replace) objectId(replace);
+
+    const scope = await this.linked(o, kind, id);
+    const previous = await this.db.assets
+      .findOne({ ...scope, slot, phase: "ATTACHED" })
+      .select("_id");
+    if (previous?.id !== replace) throw stale();
+    const { data, filename, mime, ext } = await inspect(
+      file,
+      !["logo", "photo"].includes(slot),
+    );
+    const key = this.cloud.key(o.scope, ext);
+    const fresh = await this.db.assets.create({
+      ...scope,
+      slot,
+      filename,
+      mime,
+      key,
+      bytes: data.length,
+      by: o.userId,
+      phase: "STAGING",
+      retryAt: new Date(Date.now() + 900000),
+    });
+    try {
+      const providerId = await this.cloud.put(key, data);
+      await this.db.connection.transaction(async () => {
+        await this.linked(o, kind, id, true);
+        const current = await this.db.assets
+          .findOne({ ...scope, slot, phase: "ATTACHED" })
+          .select("_id");
+        if (current?.id !== replace) throw stale();
+        if (current)
+          await this.db.assets.updateOne(
+            { ...scope, _id: current._id, phase: "ATTACHED" },
+            { phase: "DELETE", retryAt: new Date() },
+          );
+        if (
+          !(
+            await this.db.assets.updateOne(
+              { ...scope, _id: fresh._id, phase: "STAGING" },
+              { phase: "ATTACHED", providerId, retryAt: null },
+            )
+          ).matchedCount
+        )
+          throw stale();
+        await audit(
+          this.db,
+          o,
+          replace ? "MEDIA_REPLACED" : "MEDIA_ADDED",
+          kind,
+          scope.owner,
+          [slot],
+        );
+      });
+    } catch (e) {
+      await this.db.assets
+        .updateOne(
+          { ...scope, _id: fresh._id, phase: { $in: ["STAGING", "DELETE"] } },
+          { retryAt: new Date() },
+        )
+        .catch(() => undefined);
+      await this.cleanup(o.scope, fresh.id).catch(() => undefined);
+      if (e instanceof HttpException) throw e;
+      throw new ServiceUnavailableException();
+    }
+    if (replace) void this.cleanup(o.scope, replace).catch(() => undefined);
+    return { id: fresh.id, slot, filename, mime, bytes: data.length };
+  }
+  async remove(o: Owner, kind: Parent, id: string, mediaId: string) {
+    await this.db.connection.transaction(async () => {
+      const scope = await this.linked(o, kind, id, true);
+      const old = await this.db.assets
+        .findOneAndUpdate(
+          { ...scope, _id: objectId(mediaId), phase: "ATTACHED" },
+          { phase: "DELETE", retryAt: new Date() },
+        )
+        .select("slot");
+      if (!old) throw new NotFoundException();
+      await audit(this.db, o, "MEDIA_REMOVED", kind, scope.owner, [old.slot]);
+    });
+    void this.cleanup(o.scope, mediaId).catch(() => undefined);
+  }
+  async download(o: Owner, kind: Parent, id: string, mediaId: string) {
+    const scope = await this.linked(o, kind, id);
+    const asset = await this.db.assets
+      .findOne({ ...scope, _id: objectId(mediaId), phase: "ATTACHED" })
+      .select("key bytes mime slot");
+    if (!asset) throw new NotFoundException();
+    const data = await this.cloud.get(asset.key, asset.bytes).catch(() => {
+      throw new ServiceUnavailableException();
+    });
+    if (!["photo", "logo"].includes(asset.slot))
+      await audit(this.db, o, "DOCUMENT_ACCESSED", kind, scope.owner, [
+        asset.slot,
+      ]);
+    return { data, mime: asset.mime };
+  }
+}

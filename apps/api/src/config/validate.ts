@@ -46,8 +46,25 @@ export function validate(e: Record<string, unknown>) {
       fail("MONGODB_URI");
   if (!/^https?:\/\/[^/\s]+$/.test(required("FRONTEND_URL")))
     fail("FRONTEND_URL");
+  const keys = [
+    "CLOUDINARY_CLOUD_NAME",
+    "CLOUDINARY_API_KEY",
+    "CLOUDINARY_API_SECRET",
+  ];
+  if (keys.some((k) => e[k]))
+    for (const k of keys) {
+      if (!/^[A-Za-z0-9_-]+$/.test(required(k))) fail(k);
+    }
+  const prefix = e.CLOUDINARY_FOLDER_PREFIX || "pharmora";
+  if (typeof prefix !== "string" || !/^[a-zA-Z0-9_-]{1,60}$/.test(prefix))
+    fail("CLOUDINARY_FOLDER_PREFIX");
+  const reminder = Number(e.RECORD_REMINDER_DAYS ?? 30);
+  if (!Number.isInteger(reminder) || reminder < 1 || reminder > 365)
+    fail("RECORD_REMINDER_DAYS");
   return {
     ...e,
+    CLOUD_PREFIX: prefix,
+    REMINDER_DAYS: reminder,
     NODE_ENV: mode,
     PORT: port("PORT"),
     REDIS_PORT: port("REDIS_PORT"),

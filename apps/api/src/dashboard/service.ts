@@ -1,8 +1,10 @@
+import { Records } from "../management/records";
+import { completion } from "../management/profile";
 import { ForbiddenException, Injectable } from "@nestjs/common";
 import type { Dashboard } from "../../../../packages/types/dashboard";
 import { Store } from "../auth/store";
 
-const events: Record<string, string> = {
+const legacy: Record<string, string> = {
   TENANT_CREATED: "Workspace created",
   PHARMACY_CREATED: "Pharmacy registered",
   WEBSITE_DRAFT_CREATED: "Website draft created",
@@ -10,7 +12,32 @@ const events: Record<string, string> = {
   ONBOARDING_COMPLETED: "Pharmacy onboarding completed",
 };
 
-export function setup(profileComplete: boolean): Dashboard["setup"] {
+const events: Record<string, string> = {
+  ...legacy,
+  PROFILE_UPDATED: "Pharmacy profile updated",
+  CONTACT_UPDATED: "Business contacts updated",
+  ADDRESS_UPDATED: "Business address updated",
+  HOURS_UPDATED: "Opening hours updated",
+  LICENCE_ADDED: "Drug licence added",
+  LICENCE_UPDATED: "Drug licence updated",
+  LICENCE_ARCHIVED: "Drug licence archived",
+  LICENCE_RESTORED: "Drug licence restored",
+  PHARMACIST_ADDED: "Pharmacist added",
+  PHARMACIST_UPDATED: "Pharmacist updated",
+  PHARMACIST_STATUS: "Pharmacist association updated",
+  PHARMACIST_ARCHIVED: "Pharmacist archived",
+  PHARMACIST_RESTORED: "Pharmacist restored",
+  PRIMARY_CHANGED: "Primary pharmacist changed",
+  PRIMARY_CLEARED: "Primary pharmacist cleared",
+  MEDIA_ADDED: "Private file added",
+  MEDIA_REPLACED: "Private file replaced",
+  MEDIA_REMOVED: "Private file removed",
+};
+export function setup(
+  profileComplete: boolean,
+  licence = false,
+  pharmacist = false,
+): Dashboard["setup"] {
   // Registration, verification and onboarding are prerequisites for this endpoint.
   const items: Dashboard["setup"]["items"] = [
     ...[
@@ -22,9 +49,9 @@ export function setup(profileComplete: boolean): Dashboard["setup"] {
       label: "Pharmacy profile",
       state: profileComplete ? "Completed" : "Pending",
     },
+    { label: "Drug licence record", state: licence ? "Completed" : "Pending" },
+    { label: "Active pharmacist", state: pharmacist ? "Completed" : "Pending" },
     ...[
-      "Drug licence",
-      "Registered pharmacist",
       "Medicine inventory",
       "Website customization",
       "Website publication",
@@ -42,7 +69,10 @@ export function setup(profileComplete: boolean): Dashboard["setup"] {
 
 @Injectable()
 export class DashboardService {
-  constructor(private db: Store) {}
+  constructor(
+    private db: Store,
+    private records: Records,
+  ) {}
   async read(
     tenantId: string,
     adminCode: string,
@@ -51,23 +81,49 @@ export class DashboardService {
     const [p, ready] = await Promise.all([
       this.db.pharmacies
         .findOne({ tenantId, adminCode, status: "ACTIVE" })
-        .select("name slug pharmacyType address businessPhone businessEmail")
+        .select(
+          "name slug pharmacyType address businessPhone businessEmail primaryPharmacist timezone",
+        )
         .lean(),
       this.db.users.exists({ _id: userId, onboardingStatus: "COMPLETED" }),
     ]);
     if (!p || !ready) throw new ForbiddenException();
     const scope = { tenantId, pharmacyId: p._id };
-    const [site, theme, logs] = await Promise.all([
+    const [site, theme, logs, summary, logo] = await Promise.all([
       this.db.websites
         .findOne(scope)
         .select("themeId status updatedAt publishedAt -_id")
         .lean(),
       this.db.themes.findOne(scope).select("preset").lean(),
       this.db.logs
-        .find({ tenantId, event: { $in: Object.keys(events) } })
+        .find({
+          tenantId,
+          $or: [
+            { pharmacyId: p._id, event: { $in: Object.keys(events) } },
+            {
+              pharmacyId: { $exists: false },
+              event: { $in: Object.keys(legacy) },
+            },
+          ],
+        })
         .sort({ createdAt: -1, _id: -1 })
         .limit(5)
-        .select("event createdAt -_id")
+        .select("event createdAt pharmacyId -_id")
+        .lean(),
+      this.records.summary(
+        { tenantId, pharmacyId: String(p._id) },
+        p.timezone ?? "Asia/Kolkata",
+        p.primaryPharmacist?.toString(),
+      ),
+      this.db.assets
+        .findOne({
+          ...scope,
+          kind: "profile",
+          owner: p._id,
+          slot: "logo",
+          phase: "ATTACHED",
+        })
+        .select("_id")
         .lean(),
     ]);
     const a = p.address;
@@ -83,20 +139,12 @@ export class DashboardService {
     ]
       .filter(Boolean)
       .join(", ");
-    const profileComplete = [
-      p.name,
-      p.pharmacyType,
-      p.businessPhone,
-      p.businessEmail,
-      a?.addressLine1,
-      a?.locality,
-      a?.city,
-      a?.district,
-      a?.state,
-      a?.pinCode,
-      a?.country,
-    ].every((v) => v?.trim());
+    const progress = completion(p),
+      profileComplete = progress.complete;
     return {
+      summary,
+      completion: progress,
+      logo: logo ? String(logo._id) : null,
       pharmacy: {
         name: p.name,
         slug: p.slug,
@@ -118,13 +166,17 @@ export class DashboardService {
               publishedAt: site.publishedAt?.toISOString() ?? null,
             }
           : null,
-      setup: setup(profileComplete),
+      setup: setup(
+        profileComplete,
+        summary.licences.total > 0,
+        summary.pharmacists.active > 0,
+      ),
       metrics: {
         inventory: { available: false, count: null },
         compliance: { available: false, score: null },
       },
       recentActivity: logs.map((l) => ({
-        description: events[l.event],
+        description: events[l.event] + (l.pharmacyId ? "" : " · Workspace"),
         at: l.createdAt.toISOString(),
       })),
     };

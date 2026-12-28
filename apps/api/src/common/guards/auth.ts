@@ -117,6 +117,7 @@ export class TenantMembershipGuard {
       if (!pharmacy) return false;
       tenantId = pharmacy.tenantId.toString();
       r.authorizedTenantId = tenantId;
+      r.authorizedPharmacyId = pharmacy.id;
     }
     if (!meta<Tenant[]>(this.reflector, "tenant", c) && tenantId === undefined)
       return true;
