@@ -1,0 +1,29 @@
+import "reflect-metadata";
+import { Module, ConsoleLogger } from "@nestjs/common";
+import { NestFactory, APP_GUARD } from "@nestjs/core";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { NestExpressApplication } from "@nestjs/platform-express";
+import { ConfigService } from "@nestjs/config";
+import { EnvironmentModule } from "./config/environment";
+import { HealthModule } from "./health/health";
+import { configure } from "./common/http";
+@Module({
+  imports: [
+    EnvironmentModule,
+    HealthModule,
+    ThrottlerModule.forRoot([{ ttl: 60000, limit: 120 }]),
+  ],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+})
+class AppModule {}
+async function bootstrap() {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    logger: new ConsoleLogger({ json: true }),
+    bodyParser: false,
+  });
+  const c = app.get(ConfigService);
+  configure(app, c.get("NODE_ENV") === "development");
+  app.enableShutdownHooks();
+  await app.listen(c.getOrThrow<number>("PORT"), "127.0.0.1");
+}
+void bootstrap();

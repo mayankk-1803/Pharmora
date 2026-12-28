@@ -1,0 +1,27 @@
+{
+  "name": "@pharmora/web",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1 -p 3400",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1 -p 3400",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "motion": "15.0.3",
+    "lucide-react": "1.96.0",
+    "@fontsource-variable/inter": "6.0.0",
+    "@fontsource-variable/plus-jakarta-sans": "6.0.0",
+    "@fontsource-variable/jetbrains-mono": "6.0.0",
+    "@fontsource-variable/noto-sans-devanagari": "6.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "tailwindcss": "4.3.5",
+    "@tailwindcss/postcss": "4.3.5"
+  }
+}

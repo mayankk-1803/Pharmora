@@ -1,0 +1,38 @@
+{
+  "name": "@pharmora/api",
+  "private": true,
+  "scripts": {
+    "dev": "node --watch -r ts-node/register src/main.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
+    "test:services": "node -r ts-node/register test/services.ts"
+  },
+  "dependencies": {
+    "@nestjs/common": "12.7.6",
+    "@nestjs/core": "12.7.6",
+    "@nestjs/platform-express": "12.7.6",
+    "@nestjs/config": "12.1.2",
+    "@nestjs/swagger": "12.2.0",
+    "@nestjs/throttler": "6.8.0",
+    "@nestjs/bullmq": "12.1.0",
+    "bullmq": "6.9.3",
+    "mongoose": "9.13.6",
+    "ioredis": "6.2.0",
+    "class-validator": "0.15.1",
+    "class-transformer": "0.5.1",
+    "helmet": "9.0.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "jest": "30.5.2",
+    "ts-jest": "29.4.16",
+    "ts-node": "10.9.2",
+    "@types/jest": "30.0.0",
+    "supertest": "7.3.2",
+    "@types/supertest": "7.2.1",
+    "@types/express": "5.0.6"
+  }
+}
