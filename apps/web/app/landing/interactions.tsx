@@ -1,4 +1,6 @@
 "use client";
+import { useCopy } from "@/i18n/copy";
+
 import Link from "next/link";
 import {
   createContext,
@@ -48,6 +50,8 @@ export function Action({
   label?: string;
   inverse?: boolean;
 }) {
+  const ui = useCopy();
+
   const url = useContext(Session);
   return (
     <Button
@@ -56,12 +60,12 @@ export function Action({
     >
       <a href={url || "/register"}>
         {!url
-          ? label
+          ? ui(label)
           : url === "/onboarding"
-            ? "Continue setup"
+            ? ui("Continue setup")
             : url === "/account/security"
-              ? "Open account"
-              : "Go to dashboard"}
+              ? ui("Open account")
+              : ui("Go to dashboard")}
         <ArrowRight size={17} />
       </a>
     </Button>
@@ -88,6 +92,8 @@ const links = [
   ["faq", "FAQs"],
 ];
 export function Navigation() {
+  const ui = useCopy();
+
   const url = useContext(Session),
     [open, toggle] = useState(false),
     button = useRef<HTMLButtonElement>(null),
@@ -96,14 +102,14 @@ export function Navigation() {
     <>
       {links.map(([id, title]) => (
         <a key={id} onClick={() => toggle(false)} href={"#" + id}>
-          {title}
+          {ui(title)}
         </a>
       ))}
     </>
   );
   const actions = (
     <>
-      {!url && <Link href="/login">Sign in</Link>}
+      {!url && <Link href="/login">{ui("Sign in")}</Link>}
       <Action />
     </>
   );
@@ -121,7 +127,7 @@ export function Navigation() {
       }}
     >
       <nav
-        aria-label="Main"
+        aria-label={ui("Main")}
         className="wrap flex items-center justify-between h-[76px] text-sm font-semibold"
       >
         <Brand />
@@ -131,7 +137,7 @@ export function Navigation() {
         <div className="flex items-center gap-1">
           <Button
             variant="ghost"
-            aria-label="Toggle theme"
+            aria-label={ui("Toggle theme")}
             onClick={() =>
               setTheme(resolvedTheme === "dark" ? "light" : "dark")
             }
@@ -144,7 +150,7 @@ export function Navigation() {
           </div>
           <Button
             ref={button}
-            aria-label={open ? "Close menu" : "Open menu"}
+            aria-label={open ? ui("Close menu") : ui("Open menu")}
             aria-expanded={open}
             variant="ghost"
             className="lg:hidden"
@@ -157,7 +163,7 @@ export function Navigation() {
       <AnimatePresence>
         {open && (
           <motion.nav
-            aria-label="Mobile"
+            aria-label={ui("Mobile")}
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
@@ -191,6 +197,8 @@ export function Reveal({
   );
 }
 export function Questions({ items }: { items: string[][] }) {
+  const ui = useCopy();
+
   const [active, show] = useState(-1);
   return items.map(([q, a], i) => (
     <div key={q} className="border-b">
@@ -201,7 +209,7 @@ export function Questions({ items }: { items: string[][] }) {
           onClick={() => show(i === active ? -1 : i)}
           className="flex w-full items-center gap-4 justify-between text-left py-5 font-semibold cursor-pointer"
         >
-          {q}
+          {ui(q)}
           <Plus
             className={
               "shrink-0 transition-transform " +
@@ -220,7 +228,7 @@ export function Questions({ items }: { items: string[][] }) {
         aria-hidden={active !== i}
       >
         <div className="overflow-hidden">
-          <p className="pb-6">{a}</p>
+          <p className="pb-6">{ui(a)}</p>
         </div>
       </div>
     </div>

@@ -200,7 +200,7 @@ export class WebsiteService {
           : pharmacy(target),
       )
       .select(
-        "tenantId slug name pharmacyType businessEmail businessPhone address openingHours primaryPharmacist profileVersion description year hospital department unitLocation whatsapp",
+        "tenantId slug name pharmacyType businessEmail businessPhone address openingHours primaryPharmacist profileVersion description descriptionHi year hospital department unitLocation whatsapp",
       )
       .lean();
     if (!p || !valid(p.slug)) throw new NotFoundException();
@@ -219,7 +219,7 @@ export class WebsiteService {
               }),
         })
         .select(
-          "themeId currentVersionId publicationRevision status services facilities aboutVersion whatsappVersion",
+          "themeId currentVersionId publicationRevision status services facilities servicesHi facilitiesHi aboutVersion whatsappVersion",
         )
         .lean(),
     ]);
@@ -259,6 +259,8 @@ export class WebsiteService {
         : "",
       hours: weeklyHours(p.openingHours),
       services: site.services ?? [],
+      servicesHi: site.servicesHi ?? [],
+      facilitiesHi: site.facilitiesHi ?? [],
       facilities: site.facilities ?? [],
       logo: thumbnail(logo?.publicThumbnail),
       theme: {
@@ -300,6 +302,7 @@ export class WebsiteService {
     }
     if (site.aboutVersion === v) {
       data.description = p.description ?? undefined;
+      data.descriptionHi = p.descriptionHi ?? undefined;
       data.year = p.year ?? undefined;
       if (p.pharmacyType === "HOSPITAL") {
         data.hospital = p.hospital ?? undefined;

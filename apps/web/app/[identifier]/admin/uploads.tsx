@@ -1,4 +1,6 @@
 "use client";
+import { useCopy } from "@/i18n/copy";
+
 import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import { LockKeyhole, Upload, Download, Trash2 } from "lucide-react";
@@ -63,6 +65,8 @@ export function Uploads({
   name: string;
   readonly?: boolean;
 }) {
+  const ui = useCopy();
+
   const slots = path.startsWith("medicines")
     ? ["photo"]
     : path.startsWith("profile")
@@ -75,7 +79,7 @@ export function Uploads({
     <section className="grid gap-3">
       <p className="flex items-center gap-2 text-secondary">
         <LockKeyhole size={16} />
-        Private files · changes save immediately
+        {ui("Private files · changes save immediately")}
       </p>
       {slots.map((slot) => {
         const current = files.find((f) => f.slot === slot);
@@ -112,6 +116,8 @@ function Picker({
   update: (v?: FileInfo) => void;
   readonly: boolean;
 }) {
+  const ui = useCopy();
+
   const { request } = useOwner();
   const [file, choose] = useState<File>(),
     [busy, working] = useState(false),
@@ -152,7 +158,8 @@ function Picker({
       action !== "download" &&
       current &&
       !confirm(
-        (action === "remove" ? "Remove" : "Replace") + " this private file?",
+        (action === "remove" ? ui("Remove") : ui("Replace")) +
+          ui(" this private file?"),
       )
     )
       return;
@@ -181,11 +188,11 @@ function Picker({
             signal: cancel.current.signal,
           }),
         );
-        info("Uploaded privately.");
+        info(ui("Uploaded privately."));
       } else if (action === "remove" && src) {
         await request(src, "DELETE");
         update();
-        info("File removed.");
+        info(ui("File removed."));
       }
       choose(undefined);
       if (input.current) input.current.value = "";
@@ -212,12 +219,12 @@ function Picker({
       <div className="flex items-center flex-wrap gap-3">
         {picture && <Avatar name={name} path={src} />}
         <strong className="capitalize">
-          {slot === "support" ? "Supporting document" : slot}
+          {slot === "support" ? ui("Supporting document") : slot}
         </strong>
         {current && (
           <>
             <span>
-              {current.filename} · {Math.ceil(current.bytes / 1024)} KB
+              {current.filename} · {Math.ceil(current.bytes / 1024)} {ui("KB")}
             </span>
             <Button
               type="button"
@@ -226,7 +233,7 @@ function Picker({
               onClick={() => act("download")}
             >
               <Download size={16} />
-              Download
+              {ui("Download")}
             </Button>
             {!readonly && (
               <Button
@@ -236,7 +243,7 @@ function Picker({
                 onClick={() => act("remove")}
               >
                 <Trash2 size={16} />
-                Remove
+                {ui("Remove")}
               </Button>
             )}
           </>
@@ -245,11 +252,12 @@ function Picker({
       {!readonly && (
         <>
           <label className="mt-3 block p-3 text-xs text-secondary rounded-xl bg-background border border-dashed cursor-pointer">
-            Choose or drop {picture ? "JPEG, PNG or WebP" : "PDF, JPEG or PNG"}{" "}
-            · up to {max} MB
+            {ui("Choose or drop")}{" "}
+            {picture ? ui("JPEG, PNG or WebP") : ui("PDF, JPEG or PNG")}{" "}
+            {ui("· up to")} {max} {ui("MB")}
             <input
               ref={input}
-              aria-label={"Choose " + slot}
+              aria-label={ui("Choose ") + slot}
               type="file"
               disabled={busy}
               accept={
@@ -267,7 +275,7 @@ function Picker({
                   src={preview}
                   width={72}
                   height={72}
-                  alt="Selected preview"
+                  alt={ui("Selected preview")}
                   className="object-contain"
                 />
               )}
@@ -278,7 +286,7 @@ function Picker({
                 onClick={() => act("upload")}
               >
                 <Upload size={16} />
-                {current ? "Replace" : "Upload"}
+                {current ? ui("Replace") : ui("Upload")}
               </Button>
               <Button
                 type="button"
@@ -291,7 +299,7 @@ function Picker({
                   }
                 }}
               >
-                Cancel
+                {ui("Cancel")}
               </Button>
             </div>
           )}
@@ -299,10 +307,10 @@ function Picker({
       )}
       {error && (
         <p role="alert" className="mt-2 text-red-700 dark:text-red-300">
-          {error}
+          {ui(error)}
         </p>
       )}
-      <p role="status">{busy ? "Working…" : notice}</p>
+      <p role="status">{busy ? ui("Working…") : ui(notice)}</p>
     </div>
   );
 }

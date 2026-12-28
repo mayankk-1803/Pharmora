@@ -1,4 +1,6 @@
 "use client";
+import { useCopy, useIndia } from "@/i18n/copy";
+
 import Link from "next/link";
 import { useState, useRef } from "react";
 import { Button, Card } from "@pharmora/ui";
@@ -29,20 +31,18 @@ type Version = {
   publishedAt: string;
   restoredFrom?: string;
 };
-const date = (value: string) =>
-  new Date(value).toLocaleString("en-IN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+
 export default function Publishing() {
+  const ui = useCopy();
+
   const { value, pending, reload } = useResource<Summary>("publishing/status");
   const [notice, notify] = useState("");
   return (
     <MotionConfig reducedMotion="user">
       <div className="grid gap-5 min-w-0">
         <Title
-          title="Website publishing"
-          subtitle="Review your saved design and manage public access."
+          title={ui("Website publishing")}
+          subtitle={ui("Review your saved design and manage public access.")}
         >
           <Button
             variant="ghost"
@@ -52,12 +52,12 @@ export default function Publishing() {
             }}
           >
             <RefreshCw size={16} />
-            Refresh
+            {ui("Refresh")}
           </Button>
         </Title>
         {notice && (
           <p role="status" className="rounded-xl p-3 bg-muted">
-            {notice}
+            {ui(notice)}
           </p>
         )}
         {value ? (
@@ -83,6 +83,9 @@ function Dashboard({
   summary: Summary;
   done: (text: string) => void;
 }) {
+  const ui = useCopy();
+  const { date } = useIndia();
+
   const { request, base } = useOwner(),
     modal = useRef<HTMLDialogElement>(null),
     panel = useRef<HTMLDivElement>(null);
@@ -124,12 +127,14 @@ function Dashboard({
       modal.current?.close();
       done(
         prompt.path === "slug"
-          ? "Address changed. Previous addresses will redirect while published."
+          ? ui(
+              "Address changed. Previous addresses will redirect while published.",
+            )
           : prompt.path === "unpublish"
-            ? "Website unpublished. Public access is off."
+            ? ui("Website unpublished. Public access is off.")
             : prompt.path.endsWith("revoke-image")
-              ? "Image approval withdrawn."
-              : "Website published. The new version is live.",
+              ? ui("Image approval withdrawn.")
+              : ui("Website published. The new version is live."),
       );
     } catch (e) {
       fail(message(e));
@@ -148,8 +153,8 @@ function Dashboard({
       if (r.available) mark(r.slug);
       report(
         r.available
-          ? "Available. Confirm to reserve this address."
-          : "Already reserved. Choose another address.",
+          ? ui("Available. Confirm to reserve this address.")
+          : ui("Already reserved. Choose another address."),
       );
     } catch (e) {
       report(message(e));
@@ -167,16 +172,18 @@ function Dashboard({
         <div className="flex flex-wrap gap-3 items-center">
           <Globe size={21} />
           <span className="text-xs px-3 py-1.5 border border-white/30 rounded-full tracking-wider font-semibold">
-            {s.status}
+            {ui(s.status)}
           </span>
           <span className="text-sm text-blue-100 ml-auto">
             {s.version
-              ? "Last published " + date(s.publishedAt!)
-              : "Never published"}
+              ? ui("Last published ") + date(s.publishedAt!)
+              : ui("Never published")}
           </span>
         </div>
         <div>
-          <p className="text-sm text-blue-100 mb-1">Public website address</p>
+          <p className="text-sm text-blue-100 mb-1">
+            {ui("Public website address")}
+          </p>
           <strong className="text-xl sm:text-2xl wrap-anywhere">{url}</strong>
         </div>
         <div className="flex gap-3 items-center flex-wrap">
@@ -185,14 +192,14 @@ function Dashboard({
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(url);
-                say("Address copied.");
+                say(ui("Address copied."));
               } catch {
-                say("Select the address above to copy it.");
+                say(ui("Select the address above to copy it."));
               }
             }}
           >
             <Copy size={16} />
-            Copy URL
+            {ui("Copy URL")}
           </button>
           {live && (
             <>
@@ -203,7 +210,7 @@ function Dashboard({
                 className="flex items-center gap-2 p-2 text-sm"
               >
                 <ExternalLink size={16} />
-                Visit website
+                {ui("Visit website")}
               </a>
               <button
                 disabled={busy}
@@ -211,29 +218,33 @@ function Dashboard({
                 onClick={() =>
                   ask(
                     "unpublish",
-                    "Unpublish website?",
-                    "All six pages and previous addresses will become inaccessible. Saved designs and publication history will be retained.",
+                    ui("Unpublish website?"),
+                    ui(
+                      "All six pages and previous addresses will become inaccessible. Saved designs and publication history will be retained.",
+                    ),
                   )
                 }
               >
-                Unpublish website
+                {ui("Unpublish website")}
               </button>
             </>
           )}
           <span role="status" className="text-sm">
-            {feedback}
+            {ui(feedback)}
           </span>
         </div>
         <p className="border-t border-white/20 pt-4 text-sm">
           {suspended
-            ? "Public access and publishing are suspended."
-            : (live ? "Live version " + s.version : "Public access is off") +
-              " · Draft revision " +
+            ? ui("Public access and publishing are suspended.")
+            : (live
+                ? ui("Live version ") + s.version
+                : ui("Public access is off")) +
+              ui(" · Draft revision ") +
               s.draftRevision +
               " · " +
               (s.changed
-                ? "Unpublished design changes"
-                : "Matches last publication")}
+                ? ui("Unpublished design changes")
+                : ui("Matches last publication"))}
         </p>
       </motion.section>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-start">
@@ -249,7 +260,7 @@ function Dashboard({
                 href={base + "/" + path}
                 className="font-semibold hover:underline"
               >
-                {name} <ArrowUpRight className="inline" size={14} />
+                {ui(name)} <ArrowUpRight className="inline" size={14} />
               </Link>
             ))}
           </div>
@@ -266,11 +277,12 @@ function Dashboard({
           <Card className="p-5 grid gap-3">
             <h2 className="text-lg font-bold flex items-center gap-2">
               <History size={18} />
-              Publication history
+              {ui("Publication history")}
             </h2>
             <p className="text-sm text-secondary">
-              Select a version to review the design, withdraw image approval or
-              restore an earlier publication.
+              {ui(
+                "Select a version to review the design, withdraw image approval or restore an earlier publication.",
+              )}
             </p>
             {versions.value ? (
               versions.value.length ? (
@@ -285,15 +297,17 @@ function Dashboard({
                       panel.current?.scrollIntoView({ block: "start" });
                     }}
                   >
-                    <strong>Version {v.version}</strong>
+                    <strong>
+                      {ui("Version")} {v.version}
+                    </strong>
                     {v.current && (
                       <span className="float-right text-xs font-semibold">
-                        LIVE
+                        {ui("LIVE")}
                       </span>
                     )}
                     <span className="block text-sm capitalize">
                       {v.preset?.replaceAll("_", " ").toLowerCase()}{" "}
-                      {v.restoredFrom ? "· Rollback" : ""}
+                      {v.restoredFrom ? ui("· Rollback") : ""}
                     </span>
                     <span className="text-xs text-secondary">
                       {date(v.publishedAt)}
@@ -302,7 +316,7 @@ function Dashboard({
                 ))
               ) : (
                 <p className="text-secondary text-sm">
-                  No publications on this page.
+                  {ui("No publications on this page.")}
                 </p>
               )
             ) : (
@@ -315,7 +329,7 @@ function Dashboard({
                   disabled={page === 1}
                   onClick={() => turn(page - 1)}
                 >
-                  Previous
+                  {ui("Previous")}
                 </Button>
                 {page}
                 <Button
@@ -323,19 +337,20 @@ function Dashboard({
                   disabled={page * 6 >= s.version}
                   onClick={() => turn(page + 1)}
                 >
-                  Next
+                  {ui("Next")}
                 </Button>
               </div>
             )}
           </Card>
           <Card className="grid gap-3 p-5 min-w-0">
-            <h2 className="font-bold text-lg">Website address</h2>
+            <h2 className="font-bold text-lg">{ui("Website address")}</h2>
             <p className="text-sm text-secondary">
-              Use lowercase letters, numbers and hyphens. Previous addresses
-              stay reserved. Your six-digit admin code stays the same.
+              {ui(
+                "Use lowercase letters, numbers and hyphens. Previous addresses stay reserved. Your six-digit admin code stays the same.",
+              )}
             </p>
             <label className="text-sm font-semibold min-w-0">
-              Public slug
+              {ui("Public slug")}
               <input
                 className={control}
                 maxLength={80}
@@ -354,33 +369,36 @@ function Dashboard({
                 disabled={!slug || slug === s.slug || suspended || busy}
                 onClick={() => void check()}
               >
-                Check availability
+                {ui("Check availability")}
               </Button>
               <Button
                 disabled={!slug || checked !== slug || busy || suspended}
                 onClick={() =>
                   ask(
                     "slug",
-                    "Change public address?",
-                    "Switch from /" +
+                    ui("Change public address?"),
+                    ui("Switch from /") +
                       s.slug +
-                      " to /" +
+                      ui(" to /") +
                       slug +
-                      ". The old address will redirect to the new one while published and cannot be reused.",
+                      ui(
+                        ". The old address will redirect to the new one while published and cannot be reused.",
+                      ),
                     { slug },
                   )
                 }
               >
-                Change URL
+                {ui("Change URL")}
               </Button>
             </div>
             <p role="status" className="text-sm">
-              {result}
+              {ui(result)}
             </p>
             {s.aliases.length > 0 && (
               <details>
                 <summary className="cursor-pointer text-sm font-semibold">
-                  Previous addresses ({s.aliases.length})
+                  {ui("Previous addresses (")}
+                  {s.aliases.length})
                 </summary>
                 {s.aliases.map((a) => (
                   <p key={a.slug} className="mt-2 text-sm wrap-anywhere">
@@ -401,12 +419,12 @@ function Dashboard({
         }}
       >
         <h2 id="confirm-title" className="font-bold text-xl">
-          {prompt?.title}
+          {ui(prompt?.title)}
         </h2>
-        <p className="my-4 wrap-anywhere">{prompt?.detail}</p>
+        <p className="my-4 wrap-anywhere">{ui(prompt?.detail)}</p>
         {error && (
           <p role="alert" className="mb-4 text-red-700 dark:text-red-300">
-            {error} Close and refresh to review the latest state.
+            {ui(error)} {ui("Close and refresh to review the latest state.")}
           </p>
         )}
         <div className="flex gap-2 justify-end">
@@ -415,10 +433,10 @@ function Dashboard({
             disabled={busy}
             onClick={() => modal.current?.close()}
           >
-            Cancel
+            {ui("Cancel")}
           </Button>
           <Button disabled={busy} onClick={() => void submit()}>
-            {busy ? "Saving…" : "Confirm"}
+            {busy ? ui("Saving…") : ui("Confirm")}
           </Button>
         </div>
       </dialog>

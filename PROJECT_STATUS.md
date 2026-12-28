@@ -1,3 +1,17 @@
+# Module 14 — Hindi & English Localization
+
+**Implemented in source · Verification deferred**
+
+14 of 19 main modules implemented (73.7%). Including Module 02.1, 15 stages are implemented. Five main modules remain.
+
+The web app now uses next-intl with English by default, Hindi as an option, a shared cookie-based switcher, Indian formatting and optional bilingual pharmacy content. Existing URLs and QR destinations are unchanged.
+
+[Implementation evidence, file inventory, fallback behavior and limitations](docs/MODULE_14_REPORT.md)
+
+Modules 07–14 remain unverified. The dependency was installed and source formatted. No tests were generated or run. Runtime coverage, accessibility, publication boundaries and final verification are deferred. No deployment was performed. Module 15 — Progressive Web App awaits explicit approval.
+
+---
+
 # Module 13 — Pharmora QR Studio
 
 **Implemented in source · Verification deferred**

@@ -27,6 +27,8 @@ const profile = z.strictObject({
   about: z.boolean(),
   whatsapp: z.boolean(),
   services: names,
+  servicesHi: z.array(text(80)).max(20).optional(),
+  facilitiesHi: z.array(text(80)).max(20).optional(),
   facilities: names,
   logo: z.boolean(),
 });
@@ -57,7 +59,7 @@ export class DisplayService {
       this.db.websites
         .findOne(o.scope)
         .select(
-          "services facilities aboutVersion whatsappVersion contentVersion",
+          "services facilities servicesHi facilitiesHi aboutVersion whatsappVersion contentVersion",
         )
         .lean(),
       this.db.assets
@@ -83,6 +85,8 @@ export class DisplayService {
       hasLogo: !!logo,
       mediaRevision: p.mediaRevision ?? 0,
       services: w.services ?? [],
+      servicesHi: w.servicesHi ?? [],
+      facilitiesHi: w.facilitiesHi ?? [],
       facilities: w.facilities ?? [],
     };
   }
@@ -192,6 +196,11 @@ export class DisplayService {
                   aboutVersion: d.about ? d.profileVersion : null,
                   whatsappVersion: d.whatsapp ? d.profileVersion : null,
                   services: d.services,
+                  servicesHi: (d.servicesHi ?? []).slice(0, d.services.length),
+                  facilitiesHi: (d.facilitiesHi ?? []).slice(
+                    0,
+                    d.facilities.length,
+                  ),
                   facilities: d.facilities,
                 },
                 $inc: { contentVersion: 1 },

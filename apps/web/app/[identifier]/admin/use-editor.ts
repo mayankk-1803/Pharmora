@@ -33,6 +33,8 @@ function editorSchema(kind: Kind | "profile") {
         !z.url({ protocol: /^https?$/ }).safeParse(v.website).success
       )
         issue("website", "Use an HTTP or HTTPS address.");
+      if (v.descriptionHi?.length > 500)
+        issue("descriptionHi", "Use at most 500 characters.");
       if (v.description?.length > 500)
         issue("description", "Use at most 500 characters.");
       return;

@@ -1,3 +1,4 @@
+import createNextIntlPlugin from "next-intl/plugin";
 import { validateWeb } from "../../packages/validation/index";
 const api = validateWeb(process.env);
 const config = {
@@ -24,4 +25,4 @@ const config = {
   },
 };
 
-export default config;
+export default createNextIntlPlugin("./i18n/request.ts")(config);

@@ -1,3 +1,6 @@
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale } from "next-intl/server";
+import { Language } from "../i18n/language";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource-variable/noto-sans-devanagari";
@@ -9,12 +12,19 @@ export const metadata = {
   description: "The Digital Era of Pharmacy.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL!),
 };
-export default function Layout({ children }: { children: React.ReactNode }) {
+export default async function Layout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={await getLocale()} suppressHydrationWarning>
       <body>
         <ThemeProvider attribute="class" defaultTheme="system">
-          {children}
+          <NextIntlClientProvider>
+            <Language />
+            {children}
+          </NextIntlClientProvider>
         </ThemeProvider>
       </body>
     </html>

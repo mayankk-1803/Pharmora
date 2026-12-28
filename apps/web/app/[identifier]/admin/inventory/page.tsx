@@ -1,4 +1,6 @@
 "use client";
+import { useCopy, useIndia } from "@/i18n/copy";
+
 import { useEffect, useState } from "react";
 import { Button, Card } from "@pharmora/ui";
 import { ArrowLeft, Plus, Search, PackagePlus } from "lucide-react";
@@ -16,7 +18,6 @@ import {
   History,
   ProductDetails,
   pack,
-  when,
   Status,
   Pager,
 } from "./details";
@@ -48,6 +49,9 @@ function Results({
   select: (focus: Focus) => void;
   change: (n: number) => void;
 }) {
+  const ui = useCopy();
+  const india = useIndia();
+
   const search = new URLSearchParams();
   for (const [k, v] of Object.entries(params))
     if (v !== "") search.set(k, String(v));
@@ -59,10 +63,11 @@ function Results({
     return (
       <Card className="p-6 text-center">
         <p className="font-semibold">
-          No matching {catalogue ? "medicines" : "inventory items"}
+          {ui("No matching")}{" "}
+          {catalogue ? ui("medicines") : ui("inventory items")}
         </p>
         <p className="mt-2 text-secondary">
-          Check your filters or add a medicine to the catalogue first.
+          {ui("Check your filters or add a medicine to the catalogue first.")}
         </p>
       </Card>
     );
@@ -72,16 +77,16 @@ function Results({
         <table className="w-full text-left block xl:table xl:table-fixed">
           <thead className="hidden xl:table-header-group text-secondary">
             <tr>
-              <th className="p-3">Medicine</th>
-              <th>Pack &amp; units</th>
+              <th className="p-3">{ui("Medicine")}</th>
+              <th>{ui("Pack & units")}</th>
               {!catalogue && (
                 <>
-                  <th>Stock</th>
-                  <th>Batches &amp; holds</th>
+                  <th>{ui("Stock")}</th>
+                  <th>{ui("Batches & holds")}</th>
                 </>
               )}
-              <th>Updated</th>
-              <th>Actions</th>
+              <th>{ui("Updated")}</th>
+              <th>{ui("Actions")}</th>
             </tr>
           </thead>
           <tbody className="grid gap-3 xl:table-row-group">
@@ -114,49 +119,60 @@ function Results({
                       <td>
                         <Status item={item} />
                         <p className="font-bold my-1">
-                          {item.available} available
+                          {india.number(item.available)} {ui("available")}
                         </p>
-                        <p>{item.onHand} on hand</p>
-                        <p>{item.visible ? "Show on future site" : "Hidden"}</p>
+                        <p>
+                          {india.number(item.onHand)} {ui("on hand")}
+                        </p>
+                        <p>
+                          {item.visible
+                            ? ui("Show on future site")
+                            : ui("Hidden")}
+                        </p>
                       </td>
                       <td>
                         {item.tracked ? (
                           <>
                             <p>
-                              {item.soon} expiring · {item.expired} expired
+                              {item.soon} {ui("expiring ·")} {item.expired}{" "}
+                              {ui("expired")}
                             </p>
-                            {item.fefo && <p>FEFO · {item.fefo}</p>}
+                            {item.fefo && (
+                              <p>
+                                {ui("FEFO ·")} {item.fefo}
+                              </p>
+                            )}
                           </>
                         ) : (
-                          <p>Untracked</p>
+                          <p>{ui("Untracked")}</p>
                         )}
                         <p>
-                          {item.damaged} damaged · {item.quarantined}{" "}
-                          quarantined
+                          {india.number(item.damaged)} {ui("damaged ·")}{" "}
+                          {india.number(item.quarantined)} {ui("quarantined")}
                         </p>
                       </td>
                     </>
                   )}
                   <td className="text-secondary">
-                    {when(row.updatedAt)}
+                    {india.stamp(row.updatedAt) ?? ui("No movements")}
                     {catalogue && (
                       <p>
                         {row.archivedAt
-                          ? "Archived"
+                          ? ui("Archived")
                           : m.linked
-                            ? "Linked"
-                            : "Active"}
+                            ? ui("Linked")
+                            : ui("Active")}
                       </p>
                     )}
                   </td>
                   <td>
                     <div className="flex flex-wrap items-center gap-1">
                       <Button variant="ghost" onClick={view}>
-                        Details
+                        {ui("Details")}
                       </Button>
                       {row.archivedAt ? (
                         <Button onClick={() => open({ kind: "state", row })}>
-                          Restore
+                          {ui("Restore")}
                         </Button>
                       ) : item ? (
                         <Button
@@ -167,21 +183,21 @@ function Results({
                               : open({ kind: "move", item, type: "STOCK_IN" })
                           }
                         >
-                          Add Stock
+                          {ui("Add Stock")}
                         </Button>
                       ) : !m.linked ? (
                         <Button
                           className="px-3"
                           onClick={() => open({ kind: "attach", med: m })}
                         >
-                          Add to inventory
+                          {ui("Add to inventory")}
                         </Button>
                       ) : (
                         <Button
                           variant="ghost"
                           onClick={() => open({ kind: "medicine", med: m })}
                         >
-                          Edit
+                          {ui("Edit")}
                         </Button>
                       )}
                     </div>
@@ -197,6 +213,8 @@ function Results({
   );
 }
 export default function Inventory() {
+  const ui = useCopy();
+
   const { data } = useOwner();
   const s = data.metrics.inventory;
   const [tab, setTab] = useState<Tab>("Inventory"),
@@ -268,8 +286,8 @@ export default function Inventory() {
   return (
     <div className="grid min-w-0 gap-5 wrap-anywhere">
       <Title
-        title="Medicine Inventory"
-        subtitle="Manage your catalogue, stock and batch expiry."
+        title={ui("Medicine Inventory")}
+        subtitle={ui("Manage your catalogue, stock and batch expiry.")}
       >
         <div className="flex gap-2 flex-wrap">
           <Button
@@ -285,11 +303,11 @@ export default function Inventory() {
             }}
           >
             <PackagePlus size={18} />
-            Add Stock
+            {ui("Add Stock")}
           </Button>
           <Button onClick={() => open({ kind: "medicine" })}>
             <Plus size={18} />
-            Add Medicine
+            {ui("Add Medicine")}
           </Button>
         </div>
       </Title>
@@ -298,7 +316,7 @@ export default function Inventory() {
           role="status"
           className="fixed z-50 bottom-5 right-4 left-4 sm:left-auto p-4 shadow-lg border rounded-xl bg-card font-semibold"
         >
-          {notice}
+          {ui(notice)}
         </p>
       )}
       {focus ? (
@@ -309,7 +327,7 @@ export default function Inventory() {
             onClick={() => select(undefined)}
           >
             <ArrowLeft size={16} />
-            Back to {tab}
+            {ui("Back to")} {ui(tab)}
           </Button>
           {focus.kind === "inventory" ? (
             <Details key={revision} id={focus.id} open={open} />
@@ -334,7 +352,7 @@ export default function Inventory() {
                 }
               >
                 <span className="text-xs font-semibold text-secondary">
-                  {label}
+                  {ui(label)}
                 </span>
                 <strong className="block mt-2 text-2xl">{n}</strong>
               </button>
@@ -348,7 +366,7 @@ export default function Inventory() {
                 aria-pressed={t === tab}
                 onClick={() => navigate(t)}
               >
-                {t}
+                {ui(t)}
               </Button>
             ))}
           </div>
@@ -360,20 +378,20 @@ export default function Inventory() {
                 <label className="min-w-0 sm:col-span-2">
                   <span className="flex items-center gap-2">
                     <Search size={16} />
-                    Search medicines
+                    {ui("Search medicines")}
                   </span>
                   <input
                     id="stock-search"
                     type="search"
                     className={control}
                     maxLength={80}
-                    placeholder="Brand, ingredient, maker or ID"
+                    placeholder={ui("Brand, ingredient, maker or ID")}
                     value={search}
                     onChange={(e) => type(e.target.value)}
                   />
                 </label>
                 <label>
-                  Records
+                  {ui("Records")}
                   <select
                     className={control}
                     value={params.archived}
@@ -386,48 +404,50 @@ export default function Inventory() {
                       })
                     }
                   >
-                    <option value="false">Active</option>
-                    <option value="true">Archived</option>
+                    <option value="false">{ui("Active")}</option>
+                    <option value="true">{ui("Archived")}</option>
                   </select>
                 </label>
                 <label>
-                  Sort
+                  {ui("Sort")}
                   <select
                     className={control}
                     value={params.sort}
                     onChange={(e) => change("sort", e.target.value)}
                   >
-                    <option value="name">Brand A–Z</option>
-                    <option value="recent">Recently updated</option>
+                    <option value="name">{ui("Brand A–Z")}</option>
+                    <option value="recent">{ui("Recently updated")}</option>
                     {!catalogue && (
                       <option value="available">
-                        Available · lowest first
+                        {ui("Available · lowest first")}
                       </option>
                     )}
                   </select>
                 </label>
                 <label>
-                  Dosage form
+                  {ui("Dosage form")}
                   <select
                     className={control}
                     value={params.form}
                     onChange={(e) => change("form", e.target.value)}
                   >
-                    <option value="">All forms</option>
+                    <option value="">{ui("All forms")}</option>
                     {forms.map((f) => (
-                      <option key={f}>{f}</option>
+                      <option key={f} value={f}>
+                        {f}
+                      </option>
                     ))}
                   </select>
                 </label>
                 {!catalogue && params.archived === "false" && (
                   <label>
-                    Stock filter
+                    {ui("Stock filter")}
                     <select
                       className={control}
                       value={params.filter}
                       onChange={(e) => change("filter", e.target.value)}
                     >
-                      <option value="">All stock</option>
+                      <option value="">{ui("All stock")}</option>
                       {[
                         ...metrics.slice(1).map((x) => x[2]),
                         "damaged",
@@ -436,19 +456,19 @@ export default function Inventory() {
                         "tracked",
                       ].map((v) => (
                         <option key={v} value={v}>
-                          {v.replaceAll("_", " ")}
+                          {ui(v.replaceAll("_", " "))}
                         </option>
                       ))}
                     </select>
                   </label>
                 )}
                 <Button variant="ghost" onClick={() => navigate(tab)}>
-                  Clear filters
+                  {ui("Clear filters")}
                 </Button>
                 {!catalogue && (
                   <Button variant="ghost" onClick={() => navigate("Catalogue")}>
                     <PackagePlus size={18} />
-                    Link medicine
+                    {ui("Link medicine")}
                   </Button>
                 )}
               </Card>

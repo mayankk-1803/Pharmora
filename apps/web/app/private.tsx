@@ -1,10 +1,14 @@
 "use client";
+import { useCopy } from "@/i18n/copy";
+
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Plus, Moon, Sun, ShieldCheck } from "lucide-react";
 import { Button, useTheme, Skeleton } from "@pharmora/ui";
 import { api, destination, type Profile } from "./(auth)/client";
 export function Shell({ children }: { children: ReactNode }) {
+  const ui = useCopy();
+
   const { resolvedTheme, setTheme } = useTheme();
   return (
     <div className="min-h-dvh pb-12">
@@ -17,15 +21,15 @@ export function Shell({ children }: { children: ReactNode }) {
           <strong className="text-xl tracking-tight mr-auto">Pharmora</strong>
           <Link
             className="flex items-center gap-2 text-secondary text-sm"
-            aria-label="Account security"
+            aria-label={ui("Account security")}
             href="/account/security"
           >
             <ShieldCheck size={19} />
-            <span className="hidden sm:inline">Account security</span>
+            <span className="hidden sm:inline">{ui("Account security")}</span>
           </Link>
           <Button
             variant="ghost"
-            aria-label="Toggle theme"
+            aria-label={ui("Toggle theme")}
             onClick={() =>
               setTheme(resolvedTheme === "dark" ? "light" : "dark")
             }
@@ -52,6 +56,8 @@ export function Private<T>({
   setup?: boolean;
   dashboard?: boolean;
 }) {
+  const ui = useCopy();
+
   const [hidden, conceal] = useState(false);
   const [state, set] = useState<{ profile: Profile; data: T }>(),
     [error, fail] = useState("");
@@ -116,7 +122,7 @@ export function Private<T>({
   if (dashboard && !error)
     return (
       <main role="status" className="p-6 grid gap-6 lg:ml-64">
-        <span className="sr-only">Loading dashboard</span>
+        <span className="sr-only">{ui("Loading dashboard")}</span>
         <Skeleton className="h-20" />
         <Skeleton className="h-36" />
         <Skeleton className="h-96" />
@@ -128,14 +134,14 @@ export function Private<T>({
         <div key={state.profile.id}>{children(state.data, state.profile)}</div>
       ) : error ? (
         <div role="alert">
-          {error}{" "}
+          {ui(error)}{" "}
           {dashboard && (
             <Button className="m-3" onClick={() => location.reload()}>
-              Retry
+              {ui("Retry")}
             </Button>
           )}
           <Link className="underline" href="/account/security">
-            Account security
+            {ui("Account security")}
           </Link>
         </div>
       ) : (

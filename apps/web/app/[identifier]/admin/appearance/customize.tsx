@@ -1,3 +1,4 @@
+import { useCopy } from "@/i18n/copy";
 import { ArrowDown, ArrowUp, Check, LockKeyhole } from "lucide-react";
 import type {
   Block,
@@ -29,6 +30,8 @@ export function Customize({
   update: (patch: Partial<Design>) => void;
   upload: (slot: Slot, file: File) => void;
 }) {
+  const ui = useCopy();
+
   function color(
     key:
       | "primary"
@@ -41,7 +44,7 @@ export function Customize({
   ) {
     return (
       <label className="flex items-center gap-2">
-        {label}
+        {ui(label)}
         <span className="ml-auto font-mono text-xs">{d[key]}</span>
         <input
           type="color"
@@ -55,7 +58,7 @@ export function Customize({
   function select(key: keyof Design, label: string, options: string[]) {
     return (
       <label>
-        {label}
+        {ui(label)}
         <select
           className={control + " capitalize"}
           value={String(d[key])}
@@ -63,7 +66,7 @@ export function Customize({
         >
           {options.map((v) => (
             <option key={v} value={v}>
-              {v}
+              {ui(v)}
             </option>
           ))}
         </select>
@@ -78,9 +81,9 @@ export function Customize({
   ) {
     return (
       <label>
-        {label}
+        {ui(label)}
         <span className="float-right tabular-nums text-secondary">
-          {d[key]} px
+          {d[key]} {ui("px")}
         </span>
         <input
           className="w-full accent-primary mt-2"
@@ -97,7 +100,7 @@ export function Customize({
     return (
       <div>
         <label>
-          {label}
+          {ui(label)}
           <input
             className="block w-full text-xs my-2 file:rounded-lg file:bg-muted file:p-2 file:mr-2"
             type="file"
@@ -114,7 +117,7 @@ export function Customize({
             className="text-xs underline py-2"
             onClick={() => update({ [key]: "" })}
           >
-            {key === "logo" ? "Use profile logo" : "Remove image"}
+            {key === "logo" ? ui("Use profile logo") : ui("Remove image")}
           </button>
         )}
       </div>
@@ -140,6 +143,10 @@ export function Customize({
                 logo: d.logo,
                 heroImage: d.heroImage,
                 heading: d.heading,
+                headingHi: d.headingHi,
+                descriptionHi: d.descriptionHi,
+                footerNote: d.footerNote,
+                footerNoteHi: d.footerNoteHi,
                 description: d.description,
               })
             }
@@ -153,13 +160,14 @@ export function Customize({
                 />
               ))}
             </span>
-            {names[p.preset]}
+            {ui(names[p.preset])}
             {p.preset === d.preset && <Check size={15} className="ml-auto" />}
           </button>
         ))}
         <p className="text-xs text-secondary">
-          Choosing a preset replaces styles and layout, keeping your images and
-          hero text.
+          {ui(
+            "Choosing a preset replaces styles and layout, keeping your images and hero text.",
+          )}
         </p>
       </div>,
     ],
@@ -172,7 +180,9 @@ export function Customize({
         {color("accent", "Accent")}
         {color("background", "Background")}
         <p className="text-secondary text-xs">
-          Text adjusts for contrast. Dark mode uses a dark page background.
+          {ui(
+            "Text adjusts for contrast. Dark mode uses a dark page background.",
+          )}
         </p>
       </div>,
     ],
@@ -196,7 +206,7 @@ export function Customize({
             checked={d.sticky}
             onChange={(e) => update({ sticky: e.target.checked })}
           />{" "}
-          Sticky header
+          {ui("Sticky header")}
         </label>
       </div>,
     ],
@@ -204,9 +214,9 @@ export function Customize({
       "Homepage hero",
       <div key="hero" className="grid gap-4">
         <label>
-          Heading
+          {ui("Heading")}
           <input
-            placeholder="Pharmacy name"
+            placeholder={ui("Pharmacy name")}
             className={control}
             value={d.heading}
             maxLength={110}
@@ -214,20 +224,39 @@ export function Customize({
           />
         </label>
         <label>
-          Description
+          {ui("Description")}
           <textarea
             rows={4}
-            placeholder="Approved pharmacy description"
+            placeholder={ui("Approved pharmacy description")}
             className={control}
             maxLength={400}
             value={d.description}
             onChange={(e) => update({ description: e.target.value })}
           />
         </label>
+        <label>
+          {ui("Hindi hero heading")}
+          <input
+            className={control}
+            maxLength={110}
+            value={d.headingHi ?? ""}
+            onChange={(e) => update({ headingHi: e.target.value })}
+          />
+        </label>
+        <label>
+          {ui("Hindi hero description")}
+          <textarea
+            className={control}
+            maxLength={400}
+            value={d.descriptionHi ?? ""}
+            onChange={(e) => update({ descriptionHi: e.target.value })}
+          />
+        </label>
         {image("heroImage", "Hero image")}
         <p className="text-xs text-secondary">
-          Use public-facing images only. PNG, JPEG or WebP up to 5 MB. Save
-          within 24 hours.
+          {ui(
+            "Use public-facing images only. PNG, JPEG or WebP up to 5 MB. Save within 24 hours.",
+          )}
         </p>
       </div>,
     ],
@@ -254,7 +283,7 @@ export function Customize({
             <div key={k} className="flex items-center gap-2 min-h-12">
               {key ? (
                 <input
-                  aria-label={"Show " + labels[k]}
+                  aria-label={ui("Show ") + labels[k]}
                   type="checkbox"
                   checked={d[key]}
                   onChange={(e) => update({ [key]: e.target.checked })}
@@ -262,12 +291,14 @@ export function Customize({
               ) : (
                 <LockKeyhole size={14} />
               )}
-              <span className="mr-auto">{labels[k]}</span>
+              <span className="mr-auto">{ui(labels[k])}</span>
               {[-1, 1].map((offset) => (
                 <button
                   className="p-1 disabled:opacity-30"
                   aria-label={
-                    "Move " + labels[k] + (offset < 0 ? " up" : " down")
+                    ui("Move ") +
+                    labels[k] +
+                    (offset < 0 ? ui(" up") : ui(" down"))
                   }
                   key={offset}
                   disabled={!d.order[i + offset]}
@@ -280,8 +311,9 @@ export function Customize({
           );
         })}
         <p className="text-xs text-secondary">
-          Locked sections follow your disclosure settings and cannot be hidden
-          here.
+          {ui(
+            "Locked sections follow your disclosure settings and cannot be hidden here.",
+          )}
         </p>
       </div>,
     ],
@@ -291,6 +323,24 @@ export function Customize({
         {select("footer", "Layout", ["split", "center"])}
         {color("footerBackground", "Background")}
         {color("footerText", "Text")}
+        <label>
+          {ui("Footer note")}
+          <textarea
+            className={control}
+            maxLength={240}
+            value={d.footerNote ?? ""}
+            onChange={(e) => update({ footerNote: e.target.value })}
+          />
+        </label>
+        <label>
+          {ui("Hindi footer note")}
+          <textarea
+            className={control}
+            maxLength={240}
+            value={d.footerNoteHi ?? ""}
+            onChange={(e) => update({ footerNoteHi: e.target.value })}
+          />
+        </label>
       </div>,
     ],
   ] as const;
@@ -303,7 +353,7 @@ export function Customize({
           className="border-b last:border-0 px-4"
         >
           <summary className="cursor-pointer py-4 font-semibold">
-            {title}
+            {ui(title)}
           </summary>
           <div className="pb-5">{content}</div>
         </details>

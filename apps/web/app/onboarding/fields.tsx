@@ -1,3 +1,4 @@
+import { useIndia, useCopy } from "@/i18n/copy";
 import { Button, Input } from "@pharmora/ui";
 import {
   Store,
@@ -7,7 +8,7 @@ import {
   MapPin,
   Clock3,
 } from "lucide-react";
-import { address, steps, hours, type Field, type Data } from "./model";
+import { address, steps, type Field, type Data } from "./model";
 export function Fields({
   d,
   change,
@@ -25,6 +26,16 @@ export function Fields({
   availability: string;
   edit: (step: number) => void;
 }) {
+  const ui = useCopy(),
+    india = useIndia();
+  const hours = (h: Data["openingHours"][number]) =>
+    h.mode === "OPEN"
+      ? india.clock(h.opens) +
+        " – " +
+        india.clock(h.closes) +
+        (h.closes < h.opens ? ui(" (+1 day)") : "")
+      : ui(h.mode === "CLOSED" ? "Closed" : "24 hours");
+
   function issue(k: string) {
     return (
       issues[k] && (
@@ -32,7 +43,7 @@ export function Fields({
           role="alert"
           className="block text-sm text-red-700 dark:text-red-300 mt-1"
         >
-          {issues[k]}
+          {ui(issues[k])}
         </span>
       )
     );
@@ -46,14 +57,14 @@ export function Fields({
   ) {
     return (
       <label className="block min-w-0">
-        <span className="block text-sm font-semibold mb-2">{label}</span>
+        <span className="block text-sm font-semibold mb-2">{ui(label)}</span>
         <Input
           id={k}
           type={type}
           maxLength={limit}
           autoComplete="off"
           inputMode={k === "pinCode" ? "numeric" : undefined}
-          placeholder={placeholder}
+          placeholder={ui(placeholder)}
           value={d[k]}
           readOnly={k === "country"}
           onChange={(e) => change({ [k]: e.target.value })}
@@ -69,7 +80,9 @@ export function Fields({
       <>
         {field("name", "Pharmacy name", 100, "e.g. Rose Hill Pharmacy")}
         <fieldset>
-          <legend className="text-sm font-semibold mb-2">Pharmacy type</legend>
+          <legend className="text-sm font-semibold mb-2">
+            {ui("Pharmacy type")}
+          </legend>
           <div className={grid}>
             {["RETAIL", "HOSPITAL"].map((type, i) => {
               const Icon = i ? Hospital : Store,
@@ -94,10 +107,10 @@ export function Fields({
                   <Icon className="text-blue-600 dark:text-blue-300" />
                   <span>
                     <strong className="text-sm">
-                      {i ? "Hospital" : "Retail"}
+                      {i ? ui("Hospital") : ui("Retail")}
                     </strong>
                     <span className="block text-xs text-secondary mt-1">
-                      {i ? "Within a hospital" : "Community pharmacy"}
+                      {i ? ui("Within a hospital") : ui("Community pharmacy")}
                     </span>
                   </span>
                   {checked && (
@@ -109,14 +122,14 @@ export function Fields({
           </div>
         </fieldset>
         <label className="block text-sm font-semibold">
-          Short description{" "}
-          <span className="font-normal text-secondary">(optional)</span>
+          {ui("Short description")}{" "}
+          <span className="font-normal text-secondary">{ui("(optional)")}</span>
           <textarea
             className="block mt-2 border rounded-xl p-3 text-base font-normal w-full"
             rows={3}
             maxLength={500}
             value={d.description}
-            placeholder="What makes your pharmacy special?"
+            placeholder={ui("What makes your pharmacy special?")}
             onChange={(e) => change({ description: e.target.value })}
           />
         </label>
@@ -146,7 +159,7 @@ export function Fields({
             className="text-blue-700 dark:text-blue-300"
             onClick={() => change({ businessEmail: email })}
           >
-            Use my verified email
+            {ui("Use my verified email")}
           </Button>
         </div>
         <div className={grid}>
@@ -175,21 +188,21 @@ export function Fields({
           return (
             <div key={h.day} className="py-3">
               <div className="grid grid-cols-2 sm:grid-cols-4 items-center gap-2">
-                <strong className="text-sm">{h.day}</strong>
+                <strong className="text-sm">{ui(h.day)}</strong>
                 <select
-                  aria-label={h.day + " schedule"}
+                  aria-label={ui(h.day) + ui(" schedule")}
                   className="p-2 border rounded-xl bg-card"
                   value={h.mode}
                   onChange={(e) => update({ mode: e.target.value })}
                 >
-                  <option value="OPEN">Open</option>
-                  <option value="CLOSED">Closed</option>
-                  <option value="ALL_DAY">24 hours</option>
+                  <option value="OPEN">{ui("Open")}</option>
+                  <option value="CLOSED">{ui("Closed")}</option>
+                  <option value="ALL_DAY">{ui("24 hours")}</option>
                 </select>
                 {h.mode === "OPEN" &&
                   (["opens", "closes"] as const).map((k) => (
                     <label key={k} className="min-w-0">
-                      <span className="sr-only">{h.day + " " + k}</span>
+                      <span className="sr-only">{ui(h.day) + " " + ui(k)}</span>
                       <Input
                         className="min-w-0 p-2"
                         type="time"
@@ -202,7 +215,7 @@ export function Fields({
               {issue(h.day)}
               {h.mode === "OPEN" && h.closes < h.opens && (
                 <p className="text-secondary text-xs mt-2">
-                  Closes the next day
+                  {ui("Closes the next day")}
                 </p>
               )}
             </div>
@@ -218,7 +231,7 @@ export function Fields({
           {field("slug", "Public slug")}
           <p className="text-secondary text-sm mt-2">{url}</p>
           <p role="status" className="mt-2 text-sm font-semibold">
-            {availability}
+            {ui(availability)}
           </p>
         </div>
         <div className="rounded-2xl overflow-hidden border bg-white text-slate-900">
@@ -233,11 +246,11 @@ export function Fields({
               <MapPin size={16} />
               {d.city}
               <Clock3 size={16} />
-              {hours(d.openingHours[0])} · Mon
+              {hours(d.openingHours[0])} {ui("· Mon")}
             </p>
           </div>
           <div className="flex gap-2 items-center p-4 text-sm">
-            Clinical Premium · Preview{" "}
+            {ui("Clinical Premium · Preview")}{" "}
             <span className="ml-auto rounded-full size-4 bg-[#1e3a8a]" />
             <span className="rounded-full size-4 bg-[#2563eb]" />
             <span className="rounded-full size-4 bg-[#60a5fa]" />
@@ -248,22 +261,22 @@ export function Fields({
   return (
     <>
       {[
-        [d.name, d.pharmacyType, d.description],
+        [d.name, ui(d.pharmacyType), d.description],
         address.map((k) => d[k]),
         [d.businessEmail, d.businessPhone, d.alternatePhone],
-        d.openingHours.map((h) => h.day + " · " + hours(h)),
-        [url, "Clinical Premium · Draft"],
+        d.openingHours.map((h) => ui(h.day) + " · " + hours(h)),
+        [url, ui("Clinical Premium · Draft")],
       ].map((values, i) => (
         <section key={i} className="border-b pb-4">
           <div className="flex items-center justify-between">
-            <strong>{steps[i]}</strong>
+            <strong>{ui(steps[i])}</strong>
             <Button
               type="button"
               variant="ghost"
-              aria-label={"Edit " + steps[i]}
+              aria-label={ui("Edit ") + ui(steps[i])}
               onClick={() => edit(i + 1)}
             >
-              Edit
+              {ui("Edit")}
             </Button>
           </div>
           <p className="text-sm text-secondary whitespace-pre-line leading-6">
@@ -272,8 +285,9 @@ export function Fields({
         </section>
       ))}
       <p className="p-4 rounded-xl bg-muted text-sm">
-        Your website will remain unpublished. Drug licence and pharmacist
-        details will be configured later.
+        {ui(
+          "Your website will remain unpublished. Drug licence and pharmacist details will be configured later.",
+        )}
       </p>
     </>
   );

@@ -105,8 +105,8 @@ export const questions = [
     "Each draft starts with Clinical Premium. Owner customization is planned. The colors in this demonstration affect only the sample.",
   ],
   [
-    "Will Pharmora support Hindi?",
-    "English and Hindi options are planned for pharmacy websites.",
+    "Does Pharmora support Hindi?",
+    "Pharmacy websites support English and Hindi.",
   ],
   [
     "How will medicine availability be updated?",

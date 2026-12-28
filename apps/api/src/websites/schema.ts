@@ -32,6 +32,8 @@ export const website = new Schema(
     publicationRevision: { type: Number, default: 0 },
     versionNumber: { type: Number, default: 0 },
     services: [String],
+    servicesHi: [String],
+    facilitiesHi: [String],
     facilities: [String],
     aboutVersion: Number,
     whatsappVersion: Number,

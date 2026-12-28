@@ -1,4 +1,6 @@
 "use client";
+import { useCopy } from "@/i18n/copy";
+
 import { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -72,6 +74,8 @@ export function Form({ mode }: { mode: Mode }) {
   );
 }
 function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
+  const ui = useCopy();
+
   const [title, description, action, keys] = modes[mode],
     login = mode === "login",
     registering = mode === "register";
@@ -120,7 +124,7 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
     if (!body.phoneNumber) delete body.phoneNumber;
     if (["verify-email", "reset-password"].includes(mode)) {
       if (!token.current) {
-        setMessage("Please open the link in your email.");
+        setMessage(ui("Please open the link in your email."));
         return;
       }
       body.token = token.current;
@@ -137,7 +141,7 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
       }
       finish(true);
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Please try again.");
+      setMessage(e instanceof Error ? e.message : ui("Please try again."));
     }
   };
   if (done)
@@ -145,25 +149,29 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
       <div role="status">
         <h1 className="font-bold text-3xl mb-4">
           {mode === "verify-email"
-            ? "Email verified"
+            ? ui("Email verified")
             : mode === "reset-password"
-              ? "Password updated"
-              : "Check your email"}
+              ? ui("Password updated")
+              : ui("Check your email")}
         </h1>
         <p className="mb-6 text-secondary">
           {["verify-email", "reset-password"].includes(mode)
-            ? "You can now sign in."
-            : "If your address is eligible, look for a link in your inbox. If it doesn’t arrive, try again in a few minutes."}
+            ? ui("You can now sign in.")
+            : ui(
+                "If your address is eligible, look for a link in your inbox. If it doesn’t arrive, try again in a few minutes.",
+              )}
         </p>
         <Link className={link} href="/login">
-          Back to sign in
+          {ui("Back to sign in")}
         </Link>
       </div>
     );
   return (
     <>
-      <h1 className="font-bold text-3xl sm:text-4xl tracking-tight">{title}</h1>
-      <p className="text-secondary mt-2 mb-6">{description}</p>
+      <h1 className="font-bold text-3xl sm:text-4xl tracking-tight">
+        {ui(title)}
+      </h1>
+      <p className="text-secondary mt-2 mb-6">{ui(description)}</p>
       <form
         noValidate
         onSubmit={(event) => void handleSubmit(submit)(event)}
@@ -178,7 +186,7 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
           return (
             <div key={k}>
               <label className="block mb-1.5 font-semibold text-sm" htmlFor={k}>
-                {label}
+                {ui(label)}
               </label>
               <div className="relative">
                 <Input
@@ -212,7 +220,7 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
                   <button
                     type="button"
                     aria-label={
-                      (shown[k] ? "Hide " : "Show ") + label.toLowerCase()
+                      (shown[k] ? ui("Hide ") : ui("Show ")) + ui(label)
                     }
                     className="absolute right-0 inset-y-0 px-4 text-secondary"
                     onClick={() => show({ ...shown, [k]: !shown[k] })}
@@ -231,8 +239,12 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
                     : "text-secondary")
                 }
               >
-                {errors[k]?.message ||
-                  (k === "password" && !login ? "Use 12–128 characters." : "")}
+                {ui(
+                  errors[k]?.message ||
+                    (k === "password" && !login
+                      ? "Use 12–128 characters."
+                      : ""),
+                )}
               </p>
             </div>
           );
@@ -240,17 +252,17 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
         {login && (
           <div className="text-right text-sm">
             <Link className={link} href="/forgot-password">
-              Forgot password?
+              {ui("Forgot password?")}
             </Link>
           </div>
         )}
         {message && (
           <p className="text-red-700 dark:text-red-300" role="alert">
-            {message}
+            {ui(message)}
           </p>
         )}
         <Button className="w-full" disabled={isSubmitting}>
-          {isSubmitting ? "Please wait…" : action}
+          {isSubmitting ? ui("Please wait…") : ui(action)}
           <ArrowRight size={17} />
         </Button>
       </form>
@@ -259,24 +271,24 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
           {login ? (
             <>
               <p>
-                New to Pharmora?{" "}
+                {ui("New to Pharmora?")}{" "}
                 <Link className={link} href="/register">
-                  Create account
+                  {ui("Create account")}
                 </Link>
               </p>
               <Link className={link} href="/verify-email">
-                Verify email
+                {ui("Verify email")}
               </Link>
             </>
           ) : (
             <Link className={link} href="/login">
-              Back to sign in
+              {ui("Back to sign in")}
             </Link>
           )}
           {mode === "verify-email" && (
             <div>
               <button className={link} onClick={resend}>
-                Resend verification
+                {ui("Resend verification")}
               </button>
             </div>
           )}

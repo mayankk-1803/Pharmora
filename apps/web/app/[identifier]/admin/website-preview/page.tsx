@@ -1,4 +1,6 @@
 "use client";
+import { useCopy } from "@/i18n/copy";
+
 import { useRef, useState } from "react";
 import { Monitor, Smartphone, RefreshCw, Settings2 } from "lucide-react";
 import { Button } from "@pharmora/ui";
@@ -9,6 +11,8 @@ import { query, type Search } from "../../_site/routes";
 import type { Draft } from "../../../../../../packages/types/studio";
 import { Display } from "./display";
 export default function Preview() {
+  const ui = useCopy();
+
   const [page, setPage] = useState<SitePage>("home"),
     [search, setSearch] = useState<Search>({}),
     [mobile, size] = useState(
@@ -30,8 +34,10 @@ export default function Preview() {
   return (
     <div className="min-w-0 grid gap-5">
       <Title
-        title="Website preview"
-        subtitle="Private owner view · Changes to display preferences do not publish your site."
+        title={ui("Website preview")}
+        subtitle={ui(
+          "Private owner view · Changes to display preferences do not publish your site.",
+        )}
       >
         <Button
           variant="ghost"
@@ -39,13 +45,13 @@ export default function Preview() {
           onClick={() => edit(!editing)}
         >
           <Settings2 size={17} />
-          {editing ? "Close preferences" : "Display preferences"}
+          {editing ? ui("Close preferences") : ui("Display preferences")}
         </Button>
       </Title>
       {editing && <Display updated={reload} />}
       <div className="flex flex-wrap items-center gap-2">
         <span className="bg-muted px-3 py-2 rounded-xl font-semibold mr-auto">
-          {value?.status ?? "Private"} · Preview
+          {value?.status ?? ui("Private")} {ui("· Preview")}
         </span>
         <Button
           variant={mobile ? "ghost" : "default"}
@@ -53,7 +59,7 @@ export default function Preview() {
           onClick={() => size(false)}
         >
           <Monitor size={17} />
-          Desktop
+          {ui("Desktop")}
         </Button>
         <Button
           variant={mobile ? "default" : "ghost"}
@@ -61,7 +67,7 @@ export default function Preview() {
           onClick={() => size(true)}
         >
           <Smartphone size={17} />
-          Mobile
+          {ui("Mobile")}
         </Button>
         <Button
           variant="ghost"
@@ -71,7 +77,7 @@ export default function Preview() {
           }}
         >
           <RefreshCw size={16} />
-          Refresh preview
+          {ui("Refresh preview")}
         </Button>
       </div>
       <div

@@ -1,4 +1,6 @@
 "use client";
+import { useCopy, useIndia } from "@/i18n/copy";
+
 import { useEditor } from "./use-editor";
 import { useState } from "react";
 import { Button, Card } from "@pharmora/ui";
@@ -41,7 +43,7 @@ const dates: Values = {
   Unspecified: "No specified expiry",
 };
 const label = (k: Kind) => (k === "licences" ? "Licence" : "Pharmacist");
-const date = (d: string) => new Date(d).toLocaleString("en-IN");
+
 function spec(k: Kind, v: Values): Spec[] {
   const l = k === "licences";
   const fields: Spec[] = l
@@ -81,17 +83,21 @@ function spec(k: Kind, v: Values): Spec[] {
   return fields;
 }
 function Indicator({ row: r }: { row: Entry }) {
+  const ui = useCopy();
+
   const warning = ["Soon", "Passed", "Unknown"].includes(r.indicator);
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap gap-2 text-xs font-semibold">
         <span className="px-3 py-1.5 bg-muted rounded-full">
-          {r.archivedAt ? "Archived" : "Owner-reported · " + r.fields.status}
+          {r.archivedAt
+            ? ui("Archived")
+            : ui("Owner-reported · ") + ui(r.fields.status)}
         </span>
         {r.primary && (
           <span className="inline-flex gap-1 items-center text-blue-700 dark:text-blue-300">
             <Star size={15} />
-            Primary
+            {ui("Primary")}
           </span>
         )}
       </div>
@@ -101,17 +107,19 @@ function Indicator({ row: r }: { row: Entry }) {
         }
       >
         {r.fields.due &&
-          (r.fields.validity === "RENEWAL" ? "Renewal" : "Expiry") +
+          (r.fields.validity === "RENEWAL" ? ui("Renewal") : ui("Expiry")) +
             " · " +
             r.fields.due +
             " · "}
-        {dates[r.indicator]}
+        {ui(dates[r.indicator])}
       </p>
     </div>
   );
 }
 type Mode = "list" | "new" | "view" | "edit";
 export default function Records({ kind: k }: { kind: Kind }) {
+  const ui = useCopy();
+
   const { data } = useOwner(),
     l = k === "licences";
   const params = useSearchParams();
@@ -132,7 +140,7 @@ export default function Records({ kind: k }: { kind: Kind }) {
     [notice, info] = useState("");
   const { licences: x, pharmacists: y } = data.summary;
   function open(mode: Mode, id = "", notice = "") {
-    info(notice);
+    info(ui(notice));
     identify(id);
     show(mode);
     window.scrollTo(0, 0);
@@ -147,16 +155,16 @@ export default function Records({ kind: k }: { kind: Kind }) {
     : "Manage professional records and associations. These records grant no account access.";
   const options = (name: string, key: keyof typeof q, values: string[]) => (
     <label className="min-w-0">
-      {name}
+      {ui(name)}
       <select
         className={control}
         value={q[key]}
         onChange={(e) => update(key, e.target.value)}
       >
-        <option value="">All</option>
+        <option value="">{ui("All")}</option>
         {values.map((v) => (
           <option key={v} value={v}>
-            {dates[v] ?? v}
+            {ui(dates[v] ?? v)}
           </option>
         ))}
       </select>
@@ -168,24 +176,29 @@ export default function Records({ kind: k }: { kind: Kind }) {
         title={
           mode === "list"
             ? title
-            : (mode === "new" ? "Add " : mode === "edit" ? "Edit " : "") +
+            : (mode === "new"
+                ? ui("Add ")
+                : mode === "edit"
+                  ? ui("Edit ")
+                  : "") +
               label(k) +
-              (mode === "view" ? " details" : "")
+              (mode === "view" ? ui(" details") : "")
         }
         subtitle={subtitle}
       >
         {mode === "list" && (
           <Button onClick={() => open("new")}>
             <Plus size={18} />
-            Add {label(k)}
+            {ui("Add")} {ui(label(k))}
           </Button>
         )}
       </Title>
       <p className="rounded-xl bg-muted p-3">
-        Owner-provided information · Pharmora has not independently verified
-        these records. Recorded dates are reminders only.
+        {ui(
+          "Owner-provided information · Pharmora has not independently verified these records. Recorded dates are reminders only.",
+        )}
       </p>
-      {notice && <p role="status">{notice}</p>}
+      {notice && <p role="status">{ui(notice)}</p>}
       {mode === "list" ? (
         <>
           <Stats
@@ -218,19 +231,19 @@ export default function Records({ kind: k }: { kind: Kind }) {
               }}
             >
               <label className="flex-1 min-w-0">
-                Search records
+                {ui("Search records")}
                 <input
                   name="search"
                   type="search"
                   defaultValue={q.search}
                   maxLength={80}
                   className={control}
-                  placeholder="Name, number or authority"
+                  placeholder={ui("Name, number or authority")}
                 />
               </label>
               <Button>
                 <Search size={16} />
-                Search
+                {ui("Search")}
               </Button>
             </form>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5 text-xs font-medium">
@@ -246,18 +259,18 @@ export default function Records({ kind: k }: { kind: Kind }) {
               )}
               {options("Recorded date", "dateStatus", Object.keys(dates))}
               <label>
-                Lifecycle
+                {ui("Lifecycle")}
                 <select
                   className={control}
                   value={q.archived}
                   onChange={(e) => update("archived", e.target.value)}
                 >
-                  <option value="false">Current records</option>
-                  <option value="true">Archived</option>
+                  <option value="false">{ui("Current records")}</option>
+                  <option value="true">{ui("Archived")}</option>
                 </select>
               </label>
               <label>
-                Sort by
+                {ui("Sort by")}
                 <select
                   className={control}
                   value={q.sortBy}
@@ -271,10 +284,10 @@ export default function Records({ kind: k }: { kind: Kind }) {
                     go(1);
                   }}
                 >
-                  <option value="updatedAt">Last updated</option>
-                  <option value="name">Name</option>
-                  <option value="number">Number</option>
-                  <option value="due">Recorded date</option>
+                  <option value="updatedAt">{ui("Last updated")}</option>
+                  <option value="name">{ui("Name")}</option>
+                  <option value="number">{ui("Number")}</option>
+                  <option value="due">{ui("Recorded date")}</option>
                 </select>
               </label>
             </div>
@@ -316,14 +329,18 @@ function List({
   open: Open;
   go: (i: number) => void;
 }) {
+  const ui = useCopy();
+
   const { value, pending } = useResource<PageResult>(path);
   if (!value) return pending;
   const { page, limit, total, items } = value;
   return (
     <>
       {!items.length && (
-        <Block title="No matching records">
-          <p>Try another filter or add your first {label(k).toLowerCase()}.</p>
+        <Block title={ui("No matching records")}>
+          <p>
+            {ui("Try another filter or add your first")} {ui(label(k))}.
+          </p>
         </Block>
       )}
       <div className="grid gap-4 xl:grid-cols-2">
@@ -352,13 +369,14 @@ function List({
             <Indicator row={r} />
             <div className="border-t pt-3 flex flex-wrap items-center gap-2">
               <span className="mr-auto text-secondary">
-                {r.files.filter((f) => f.slot !== "photo").length} documents
+                {r.files.filter((f) => f.slot !== "photo").length}{" "}
+                {ui("documents")}
               </span>
               <Button variant="ghost" onClick={() => open("view", r.id)}>
-                View & files
+                {ui("View & files")}
               </Button>
               {!r.archivedAt && (
-                <Button onClick={() => open("edit", r.id)}>Edit</Button>
+                <Button onClick={() => open("edit", r.id)}>{ui("Edit")}</Button>
               )}
             </div>
           </Card>
@@ -370,7 +388,7 @@ function List({
           disabled={page === 1}
           onClick={() => go(page - 1)}
         >
-          Previous
+          {ui("Previous")}
         </Button>
         {page} / {Math.max(1, Math.ceil(total / limit))}
         <Button
@@ -378,7 +396,7 @@ function List({
           disabled={page * limit >= total}
           onClick={() => go(page + 1)}
         >
-          Next
+          {ui("Next")}
         </Button>
       </div>
     </>
@@ -389,6 +407,8 @@ function photo(r: Entry) {
   return file ? "pharmacists/" + r.id + "/media/" + file.id : undefined;
 }
 function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
+  const ui = useCopy();
+
   const { request } = useOwner();
   const { values, change, validate } = useEditor(
     k,
@@ -407,7 +427,7 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
     if (
       row?.primary &&
       values.status !== "ACTIVE" &&
-      !confirm("Deactivate and clear the primary designation?")
+      !confirm(ui("Deactivate and clear the primary designation?"))
     )
       return;
     working(true);
@@ -427,7 +447,7 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
     }
   }
   return (
-    <Block title={label(k) + " information"}>
+    <Block title={ui(label(k)) + ui(" information")}>
       <form onSubmit={validate(submit, fail)}>
         <fieldset disabled={busy}>
           <datalist id="licence-categories">
@@ -447,22 +467,22 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
           />
           {Boolean(error) && (
             <p role="alert" className="mt-4 text-red-700 dark:text-red-300">
-              {message(error)}
+              {ui(message(error))}
             </p>
           )}
           <div className="flex flex-wrap mt-6 gap-3">
             <Button disabled={!dirty || busy}>
-              {busy ? "Saving…" : "Save " + label(k)}
+              {busy ? ui("Saving…") : ui("Save ") + ui(label(k))}
             </Button>
             <Button
               type="button"
               variant="ghost"
               onClick={() => {
-                if (!dirty || confirm("Discard your unsaved changes?"))
+                if (!dirty || confirm(ui("Discard your unsaved changes?")))
                   open("list");
               }}
             >
-              Cancel
+              {ui("Cancel")}
             </Button>
           </div>
         </fieldset>
@@ -481,6 +501,9 @@ function Detail({
   open: Open;
   edit: boolean;
 }) {
+  const ui = useCopy();
+  const india = useIndia();
+
   const { request } = useOwner(),
     { value: r, pending, reload } = useResource<Entry>(k + "/" + id);
   const [error, fail] = useState(""),
@@ -491,11 +514,13 @@ function Detail({
     if (
       !confirm(
         act === "set-primary"
-          ? "Set this person as primary and replace any previous designation?"
+          ? ui(
+              "Set this person as primary and replace any previous designation?",
+            )
           : act === "restore"
-            ? "Restore this record?"
-            : "Archive this record and retain its documents?" +
-              (r.primary ? " This clears the primary designation." : ""),
+            ? ui("Restore this record?")
+            : ui("Archive this record and retain its documents?") +
+              (r.primary ? ui(" This clears the primary designation.") : ""),
       )
     )
       return;
@@ -521,17 +546,17 @@ function Detail({
     <>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" onClick={() => open("list")}>
-          Back to list
+          {ui("Back to list")}
         </Button>
         {!r.archivedAt && (
-          <Button onClick={() => open("edit", id)}>Edit</Button>
+          <Button onClick={() => open("edit", id)}>{ui("Edit")}</Button>
         )}
         {k === "pharmacists" &&
           !r.primary &&
           !r.archivedAt &&
           r.fields.status === "ACTIVE" && (
             <Button disabled={busy} onClick={() => action("set-primary")}>
-              Set primary
+              {ui("Set primary")}
             </Button>
           )}
         <Button
@@ -539,27 +564,34 @@ function Detail({
           disabled={busy}
           onClick={() => action(r.archivedAt ? "restore" : "archive")}
         >
-          {r.archivedAt ? "Restore" : "Archive"}
+          {r.archivedAt ? ui("Restore") : ui("Archive")}
         </Button>
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{ui(error)}</p>}
       <div className="grid gap-5 xl:grid-cols-2 items-start">
         <Block title={r.fields.name}>
           <Indicator row={r} />
           <dl className="grid gap-4 mt-5">
             {spec(k, r.fields).map(([key, title]) => (
               <div key={key}>
-                <dt className="text-secondary">{title.replace("*", "")}</dt>
-                <dd>{r.fields[key] || "Not recorded"}</dd>
+                <dt className="text-secondary">{ui(title.replace("*", ""))}</dt>
+                <dd>
+                  {r.fields[key]
+                    ? ["status", "validity", "association"].includes(key)
+                      ? ui(r.fields[key])
+                      : r.fields[key]
+                    : ui("Not recorded")}
+                </dd>
               </div>
             ))}
           </dl>
           <p className="mt-6 text-xs text-secondary">
-            Created {date(r.createdAt)} · Updated {date(r.updatedAt)}{" "}
-            {r.archivedAt && " · Archived " + date(r.archivedAt)}
+            {ui("Created")} {india.date(r.createdAt)} {ui("· Updated")}{" "}
+            {india.date(r.updatedAt)}{" "}
+            {r.archivedAt && ui(" · Archived ") + india.date(r.archivedAt)}
           </p>
         </Block>
-        <Block title="Manage documents">
+        <Block title={ui("Manage documents")}>
           <Uploads
             path={k + "/" + id + "/media"}
             name={r.fields.name}

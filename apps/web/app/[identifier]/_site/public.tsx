@@ -1,3 +1,5 @@
+import { getLocale } from "next-intl/server";
+import { getCopy } from "@/i18n/server";
 import "server-only";
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
@@ -53,7 +55,11 @@ async function resolve(props: Params) {
   for (const key of ["page", "q", "sort", "category", "form"])
     if (typeof raw[key] === "string") search[key] = raw[key];
   const params = query(page, search);
-  const site = await load(slug, page, params);
+  const original = await load(slug, page, params);
+  const site =
+    (await getLocale()) === "hi" && original.descriptionHi
+      ? { ...original, description: original.descriptionHi }
+      : original;
   const url = new URL(sitePath(slug, page), process.env.NEXT_PUBLIC_APP_URL)
     .href;
   return {
@@ -66,14 +72,15 @@ async function resolve(props: Params) {
 }
 export async function metadataFor(props: Params): Promise<Metadata> {
   const { site, page, url, filtered } = await resolve(props);
+  const ui = await getCopy();
   const title =
     site.name +
     " · " +
     (page === "home"
       ? site.type === "HOSPITAL"
-        ? "Hospital pharmacy"
-        : "Retail pharmacy"
-      : pages[page]);
+        ? ui("Hospital pharmacy")
+        : ui("Retail pharmacy")
+      : ui(pages[page]));
   const description = (
     site.description || [title, site.address].filter(Boolean).join(" · ")
   ).slice(0, 160);

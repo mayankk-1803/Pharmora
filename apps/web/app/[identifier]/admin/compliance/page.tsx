@@ -1,4 +1,6 @@
 "use client";
+import { useCopy, useIndia } from "@/i18n/copy";
+
 import { useState, useRef } from "react";
 import { ClipboardCheck, ArrowLeft, RefreshCw } from "lucide-react";
 import { Button, Card } from "@pharmora/ui";
@@ -26,7 +28,6 @@ import {
   Critical,
   Overview,
   type RuleRow,
-  stamp,
   readable,
 } from "./panels";
 const tabs = {
@@ -58,6 +59,8 @@ function FiltersPanel({
   filters: Filters;
   apply: (v: Filters) => void;
 }) {
+  const ui = useCopy();
+
   const [values, set] = useState(filters);
   function props(key: keyof Filters) {
     return {
@@ -90,37 +93,39 @@ function FiltersPanel({
     >
       {!history && (
         <label>
-          Search {tab === "rules" ? "rules" : "findings"}
+          {ui("Search")} {tab === "rules" ? ui("rules") : ui("findings")}
           <input type="search" maxLength={80} {...props("q")} />
         </label>
       )}
       <label>
-        Category
+        {ui("Category")}
         <select {...props("category")}>
-          <option value="">All categories</option>
+          <option value="">{ui("All categories")}</option>
           {categories.map((c) => (
             <option value={c} key={c}>
-              {labels[c]}
+              {ui(labels[c])}
             </option>
           ))}
         </select>
       </label>
       <label>
-        Severity
+        {ui("Severity")}
         <select {...props("severity")}>
-          <option value="">All severities</option>
+          <option value="">{ui("All severities")}</option>
           {severities.map((v) => (
-            <option key={v}>{v}</option>
+            <option key={v} value={v}>
+              {ui(v)}
+            </option>
           ))}
         </select>
       </label>
       <label>
-        Status
+        {ui("Status")}
         <select {...props("status")}>
-          <option value="">All statuses</option>
+          <option value="">{ui("All statuses")}</option>
           {options.map((v) => (
             <option key={v} value={v}>
-              {history ? v : readable(v)}
+              {ui(history ? v : readable(v))}
             </option>
           ))}
         </select>
@@ -128,7 +133,7 @@ function FiltersPanel({
       {tab !== "rules" && (
         <>
           <label>
-            {history ? "Assessed" : "Due"} from
+            {history ? ui("Assessed") : ui("Due")} {ui("from")}
             <input
               type="date"
               max={values.to || undefined}
@@ -136,7 +141,7 @@ function FiltersPanel({
             />
           </label>
           <label>
-            Through
+            {ui("Through")}
             <input
               type="date"
               min={values.from || undefined}
@@ -146,7 +151,7 @@ function FiltersPanel({
         </>
       )}
       <div className="flex flex-wrap gap-2 items-end">
-        <Button>Apply filters</Button>
+        <Button>{ui("Apply filters")}</Button>
         <Button
           type="button"
           variant="ghost"
@@ -155,13 +160,16 @@ function FiltersPanel({
             apply(empty);
           }}
         >
-          Clear
+          {ui("Clear")}
         </Button>
       </div>
     </form>
   );
 }
 export default function Compliance() {
+  const ui = useCopy();
+  const india = useIndia();
+
   const { request, data } = useOwner();
   const [tab, choose] = useState<Tab>("overview"),
     [filters, set] = useState(empty),
@@ -209,16 +217,18 @@ export default function Compliance() {
   return (
     <div className="grid min-w-0 gap-5 wrap-anywhere">
       <Title
-        title="Compliance Readiness"
-        subtitle="For internal review only. These assessments do not establish legal or regulatory compliance."
+        title={ui("Compliance Readiness")}
+        subtitle={ui(
+          "For internal review only. These assessments do not establish legal or regulatory compliance.",
+        )}
       >
         <Button onClick={assess} disabled={busy}>
           <ClipboardCheck size={18} />
-          {busy ? "Assessing…" : "Run Assessment"}
+          {busy ? ui("Assessing…") : ui("Run Assessment")}
         </Button>
       </Title>
-      {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
+      {error && <p role="alert">{ui(error)}</p>}
+      {notice && <p role="status">{ui(notice)}</p>}
       {report ? (
         <>
           <Button
@@ -230,13 +240,16 @@ export default function Compliance() {
             }}
           >
             <ArrowLeft size={16} />
-            Back to {tabs[tab]}
+            {ui("Back to")} {ui(tabs[tab])}
           </Button>
           <Saved id={report} />
         </>
       ) : (
         <>
-          <nav aria-label="Readiness views" className="flex flex-wrap gap-2">
+          <nav
+            aria-label={ui("Readiness views")}
+            className="flex flex-wrap gap-2"
+          >
             {(Object.keys(tabs) as Tab[]).map((t) => (
               <Button
                 key={t}
@@ -244,7 +257,7 @@ export default function Compliance() {
                 aria-pressed={t === tab}
                 onClick={() => switchTo(t)}
               >
-                {tabs[t]}
+                {ui(tabs[t])}
               </Button>
             ))}
             <Button
@@ -255,7 +268,7 @@ export default function Compliance() {
               }}
             >
               <RefreshCw size={16} />
-              Refresh
+              {ui("Refresh")}
             </Button>
           </nav>
           <Critical
@@ -281,16 +294,18 @@ export default function Compliance() {
                 />
               )}
               <h2 className="text-xl font-bold">
-                {tab === "overview" ? "Current recommendations" : tabs[tab]} ·{" "}
-                {value.total}
+                {tab === "overview" ? ui("Current recommendations") : tabs[tab]}{" "}
+                · {india.number(value.total)}
               </h2>
               {!value.items.length && (
                 <Card className="p-5">
                   {tab === "reports"
-                    ? "No saved assessments match this view. Run Assessment to save a snapshot."
+                    ? ui(
+                        "No saved assessments match this view. Run Assessment to save a snapshot.",
+                      )
                     : tab === "rules"
-                      ? "No matching rules."
-                      : "No findings match this view."}
+                      ? ui("No matching rules.")
+                      : ui("No findings match this view.")}
                 </Card>
               )}
               {value.items.map((r, i) =>
@@ -301,17 +316,21 @@ export default function Compliance() {
                   >
                     <div>
                       <strong>
-                        {stamp(r.evaluatedAt)} · {r.overallScore ?? "—"}/100
+                        {india.stamp(r.evaluatedAt) ?? ui("None saved")} ·{" "}
+                        {r.overallScore ?? "—"}/100
                       </strong>
                       <p>
-                        {r.readinessStatus} · {r.assessmentCoverage ?? "—"}%
-                        coverage
+                        {ui(r.readinessStatus)} · {r.assessmentCoverage ?? "—"}
+                        {ui("% coverage")}
                       </p>
                       <p>
-                        {r.critical} critical · {r.outstanding} recommendations
+                        {r.critical} {ui("critical ·")} {r.outstanding}{" "}
+                        {ui("recommendations")}
                       </p>
                     </div>
-                    <Button onClick={() => view(r.id)}>View report</Button>
+                    <Button onClick={() => view(r.id)}>
+                      {ui("View report")}
+                    </Button>
                   </Card>
                 ) : "evaluatorKey" in r ? (
                   <Rule row={r} key={r.ruleCode} />
@@ -322,17 +341,17 @@ export default function Compliance() {
               {(value.total > value.limit || page > 1) && (
                 <nav
                   className="flex flex-wrap gap-3 justify-between items-center"
-                  aria-label="Results pages"
+                  aria-label={ui("Results pages")}
                 >
                   <Button
                     variant="ghost"
                     disabled={page === 1}
                     onClick={() => go(page - 1)}
                   >
-                    Previous
+                    {ui("Previous")}
                   </Button>
                   <span>
-                    Page {page} of{" "}
+                    {ui("Page")} {page} {ui("of")}{" "}
                     {Math.max(1, Math.ceil(value.total / value.limit))}
                   </span>
                   <Button
@@ -340,7 +359,7 @@ export default function Compliance() {
                     disabled={page * value.limit >= value.total}
                     onClick={() => go(page + 1)}
                   >
-                    Next
+                    {ui("Next")}
                   </Button>
                 </nav>
               )}

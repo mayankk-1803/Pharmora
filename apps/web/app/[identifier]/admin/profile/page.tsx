@@ -1,4 +1,6 @@
 "use client";
+import { useCopy, useIndia } from "@/i18n/copy";
+
 import { useEditor } from "../use-editor";
 import { useState } from "react";
 import { Button } from "@pharmora/ui";
@@ -23,6 +25,9 @@ export default function Profile() {
   return value ? <Editor initial={value} /> : pending;
 }
 function Editor({ initial }: { initial: Business }) {
+  const ui = useCopy();
+  const india = useIndia();
+
   const { data, request } = useOwner();
   const [saved, set] = useState(initial),
     {
@@ -57,7 +62,7 @@ function Editor({ initial }: { initial: Business }) {
         ...(hoursChanged ? { openingHours: hours } : {}),
       });
       reset(result);
-      info("Profile saved.");
+      info(ui("Profile saved."));
       refreshDashboard();
     } catch (e) {
       fail(e);
@@ -82,35 +87,39 @@ function Editor({ initial }: { initial: Business }) {
           variant="ghost"
           disabled={busy}
           onClick={() => {
-            if (confirm("Discard your unsaved changes?")) reset(saved);
+            if (confirm(ui("Discard your unsaved changes?"))) reset(saved);
           }}
         >
-          Discard
+          {ui("Discard")}
         </Button>
       )}
       <Button type="submit" disabled={!dirty || busy}>
         <Save size={16} />
-        {busy ? "Saving…" : "Save changes"}
+        {busy ? ui("Saving…") : ui("Save changes")}
       </Button>
     </div>
   );
   return (
     <form onSubmit={validate(submit, fail)} className="grid gap-5">
       <Title
-        title="Pharmacy Profile"
-        subtitle="Keep your business details and weekly hours up to date."
+        title={ui("Pharmacy Profile")}
+        subtitle={ui("Keep your business details and weekly hours up to date.")}
       >
         {actions}
       </Title>
       <div className="rounded-2xl bg-muted p-4">
-        <strong>{saved.completion.percentage}% complete</strong> ·{" "}
-        {saved.completion.completed} of {saved.completion.total} required fields{" "}
-        {saved.completion.missing.join(", ")}
-        <p role="status">{dirty ? "Unsaved changes" : notice}</p>
+        <strong>
+          {saved.completion.percentage}
+          {ui("% complete")}
+        </strong>{" "}
+        · {saved.completion.completed} {ui("of")} {saved.completion.total}{" "}
+        {ui("required fields")}{" "}
+        {saved.completion.missing.map((k) => ui(k)).join(", ")}
+        <p role="status">{dirty ? ui("Unsaved changes") : ui(notice)}</p>
       </div>
       <div className="grid xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-5">
         <fieldset disabled={busy} className="grid gap-5 min-w-0 content-start">
-          <Block title="Business information">
+          <Block title={ui("Business information")}>
             <Fields
               {...props}
               spec={[
@@ -119,10 +128,11 @@ function Editor({ initial }: { initial: Business }) {
                 ["year", "Established in"],
                 ["website", "Existing website", "url"],
                 ["description", "Description", "textarea"],
+                ["descriptionHi", "Hindi description (optional)", "textarea"],
               ]}
             />
           </Block>
-          <Block title="Business contacts">
+          <Block title={ui("Business contacts")}>
             <Fields
               {...props}
               spec={[
@@ -133,10 +143,12 @@ function Editor({ initial }: { initial: Business }) {
               ]}
             />
             <p className="mt-3 text-secondary text-xs">
-              Changing the business email leaves your sign-in address unchanged.
+              {ui(
+                "Changing the business email leaves your sign-in address unchanged.",
+              )}
             </p>
           </Block>
-          <Block title="Address">
+          <Block title={ui("Address")}>
             <Fields
               {...props}
               spec={[
@@ -153,7 +165,7 @@ function Editor({ initial }: { initial: Business }) {
             />
           </Block>
           {saved.pharmacyType === "HOSPITAL" && (
-            <Block title="Hospital details">
+            <Block title={ui("Hospital details")}>
               <Fields
                 {...props}
                 spec={[
@@ -165,7 +177,7 @@ function Editor({ initial }: { initial: Business }) {
               />
             </Block>
           )}
-          <Block title="Weekly opening hours">
+          <Block title={ui("Weekly opening hours")}>
             <Schedule
               hours={hours}
               timezone={saved.timezone}
@@ -178,26 +190,26 @@ function Editor({ initial }: { initial: Business }) {
           </Block>
         </fieldset>
         <div className="grid gap-5 content-start min-w-0">
-          <Block title="Pharmacy logo">
+          <Block title={ui("Pharmacy logo")}>
             <Uploads
               initial={initial.files}
               name={saved.fields.name}
               path="profile/self/media"
             />
           </Block>
-          <Block title="Workspace · read only">
+          <Block title={ui("Workspace · read only")}>
             <dl className="grid gap-4">
               {Object.entries({
                 "Admin code": data.pharmacy.adminCode,
                 "Website slug": data.pharmacy.slug,
                 Type: saved.pharmacyType,
-                Created: new Date(saved.createdAt).toLocaleDateString("en-IN"),
+                Created: india.date(saved.createdAt, { dateStyle: "medium" }),
                 Onboarding: data.pharmacy.onboardingStatus,
                 Workspace: saved.status,
                 Website: data.website?.status ?? "Unavailable",
               }).map(([label, v]) => (
                 <div key={label}>
-                  <dt className="text-secondary">{label}</dt>
+                  <dt className="text-secondary">{ui(label)}</dt>
                   <dd className="font-medium">{v}</dd>
                 </div>
               ))}
@@ -209,11 +221,11 @@ function Editor({ initial }: { initial: Business }) {
         <div>
           {Boolean(error) && (
             <p className="text-red-700 dark:text-red-300" role="alert">
-              {message(error)}
+              {ui(message(error))}
             </p>
           )}
           <p role="status">
-            {dirty ? "Unsaved changes" : notice || "All changes saved"}
+            {dirty ? ui("Unsaved changes") : notice || ui("All changes saved")}
           </p>
         </div>
         {actions}
@@ -231,6 +243,8 @@ function Schedule({
   change: (h: Hours[]) => void;
   timezone: string;
 }) {
+  const ui = useCopy();
+
   const [from, source] = useState(0),
     [targets, select] = useState<string[]>([]);
   function copy(names: string[]) {
@@ -247,8 +261,9 @@ function Schedule({
         {timezone}
       </p>
       <p className="mt-2 text-secondary">
-        An earlier closing time means the following day. Closed days have no new
-        shifts.
+        {ui(
+          "An earlier closing time means the following day. Closed days have no new shifts.",
+        )}
       </p>
       {hours.map((h) => {
         const update = (patch: Partial<Hours>) =>
@@ -256,9 +271,9 @@ function Schedule({
         return (
           <fieldset key={h.day} className="border-b py-4 min-w-0">
             <div className="flex flex-wrap items-center gap-2 justify-between">
-              <strong>{h.day}</strong>
+              <strong>{ui(h.day)}</strong>
               <select
-                aria-label={h.day + " schedule"}
+                aria-label={h.day + ui(" schedule")}
                 className={control + " sm:w-40"}
                 value={h.mode}
                 onChange={(e) => {
@@ -269,16 +284,16 @@ function Schedule({
                   });
                 }}
               >
-                <option value="OPEN">Open</option>
-                <option value="ALL_DAY">24 hours</option>
-                <option value="CLOSED">Closed</option>
+                <option value="OPEN">{ui("Open")}</option>
+                <option value="ALL_DAY">{ui("24 hours")}</option>
+                <option value="CLOSED">{ui("Closed")}</option>
               </select>
             </div>
             {h.intervals.map((v, j) => (
               <div key={j} className="flex gap-2 flex-wrap items-end mt-2">
                 {(["opens", "closes"] as const).map((key) => (
                   <label
-                    key={key}
+                    key={ui(key)}
                     className="text-xs capitalize min-w-0 flex-1"
                   >
                     {key}
@@ -299,7 +314,7 @@ function Schedule({
                   </label>
                 ))}
                 {v.closes < v.opens && (
-                  <span className="text-xs pb-3">Next day</span>
+                  <span className="text-xs pb-3">{ui("Next day")}</span>
                 )}
                 {j > 0 && (
                   <Button
@@ -311,7 +326,7 @@ function Schedule({
                       })
                     }
                   >
-                    Remove
+                    {ui("Remove")}
                   </Button>
                 )}
               </div>
@@ -324,7 +339,7 @@ function Schedule({
                   update({ intervals: [...h.intervals, interval] })
                 }
               >
-                + Add interval
+                {ui("+ Add interval")}
               </button>
             )}
           </fieldset>
@@ -332,7 +347,7 @@ function Schedule({
       })}
       <div className="mt-5">
         <label>
-          Copy hours from
+          {ui("Copy hours from")}
           <select
             value={from}
             onChange={(e) => source(Number(e.target.value))}
@@ -340,7 +355,7 @@ function Schedule({
           >
             {hours.map((h, i) => (
               <option key={h.day} value={i}>
-                {h.day}
+                {ui(h.day)}
               </option>
             ))}
           </select>
@@ -359,7 +374,7 @@ function Schedule({
                   )
                 }
               />{" "}
-              {day.slice(0, 3)}
+              {ui(day.slice(0, 3))}
             </label>
           ))}
         </div>
@@ -368,14 +383,14 @@ function Schedule({
           disabled={!targets.length}
           onClick={() => copy(targets)}
         >
-          Copy to selected days
+          {ui("Copy to selected days")}
         </Button>
         <Button
           type="button"
           variant="ghost"
           onClick={() => copy(hours.slice(0, 5).map((d) => d.day))}
         >
-          Copy to weekdays
+          {ui("Copy to weekdays")}
         </Button>
       </div>
     </>

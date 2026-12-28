@@ -1,12 +1,15 @@
+import { useCopy } from "@/i18n/copy";
 import DocumentPage from "../landing/document";
 export const metadata = {
   title: "Terms draft | Pharmora",
   alternates: { canonical: "/terms" },
 };
 export default function Page() {
+  const ui = useCopy();
+
   return (
     <DocumentPage
-      title="Terms"
+      title={ui("Terms")}
       items={[
         [
           "Information only",

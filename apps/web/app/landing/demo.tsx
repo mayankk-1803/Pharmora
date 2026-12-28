@@ -1,4 +1,6 @@
 "use client";
+import { useCopy } from "@/i18n/copy";
+
 import { useState } from "react";
 import { Monitor, Smartphone, Search, MapPin, Plus, Check } from "lucide-react";
 const samples = [
@@ -13,6 +15,8 @@ const colors = [
   ["Slate", "#334155"],
 ];
 export function Demo() {
+  const ui = useCopy();
+
   const [compact, resize] = useState(false),
     [color, paint] = useState(colors[0][1]),
     [query, search] = useState("");
@@ -31,7 +35,7 @@ export function Demo() {
               }
               key={i}
               onClick={() => resize(!!i)}
-              aria-label={i ? "Mobile preview" : "Desktop preview"}
+              aria-label={i ? ui("Mobile preview") : ui("Desktop preview")}
               aria-pressed={compact === !!i}
             >
               <Icon size={20} />
@@ -69,7 +73,9 @@ export function Demo() {
             <span aria-hidden="true" className="tracking-widest">
               ●●●
             </span>
-            <span className="mx-auto font-mono">pharmora.in/rose-hill</span>
+            <span className="mx-auto font-mono">
+              {ui("pharmora.in/rose-hill")}
+            </span>
           </div>
         )}
         <div
@@ -78,10 +84,11 @@ export function Demo() {
         >
           <div className="flex items-center gap-3 font-bold text-xl">
             <Plus className="shrink-0" strokeWidth={4} />
-            Rose Hill Pharmacy
+            {ui("Rose Hill Pharmacy")}
           </div>
           <div className="flex gap-2 items-center mt-3 text-sm">
-            <MapPin size={16} />4 Lake Road, Lucknow
+            <MapPin size={16} />
+            {ui("4 Lake Road, Lucknow")}
           </div>
         </div>
         <div
@@ -96,8 +103,8 @@ export function Demo() {
               <input
                 type="search"
                 className="w-full min-w-0"
-                aria-label="Search sample medicines"
-                placeholder="Search medicines"
+                aria-label={ui("Search sample medicines")}
+                placeholder={ui("Search medicines")}
                 value={query}
                 onChange={(e) => search(e.target.value)}
               />
@@ -115,21 +122,23 @@ export function Demo() {
                     }}
                     className="text-xs bg-slate-100 rounded-md p-1"
                   >
-                    {status}
+                    {ui(status)}
                   </b>
                 </div>
               ))}
               {!rows.length && (
-                <p className="py-4">No matching sample medicines.</p>
+                <p className="py-4">{ui("No matching sample medicines.")}</p>
               )}
             </div>
           </div>
           <div className="rounded-xl bg-background p-5 leading-7">
-            <strong>Pharmacist</strong>
-            <p>Asha Rao (fictional)</p>
-            <strong>Drug licence</strong>
-            <p>Sample field only</p>
-            <p className="text-xs mt-4">Last updated 12 Jan 2026, 10:30 IST</p>
+            <strong>{ui("Pharmacist")}</strong>
+            <p>{ui("Asha Rao (fictional)")}</p>
+            <strong>{ui("Drug licence")}</strong>
+            <p>{ui("Sample field only")}</p>
+            <p className="text-xs mt-4">
+              {ui("Last updated 12 Jan 2026, 10:30 IST")}
+            </p>
           </div>
         </div>
       </div>

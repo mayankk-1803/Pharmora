@@ -14,6 +14,7 @@ export const pharmacy = new Schema(
     name: text,
     pharmacyType: { ...text, enum: ["RETAIL", "HOSPITAL"] },
     description: String,
+    descriptionHi: String,
     registeredName: String,
     year: String,
     whatsapp: String,

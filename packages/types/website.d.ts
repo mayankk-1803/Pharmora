@@ -45,11 +45,14 @@ export interface PharmacySite {
   logo?: string;
   whatsapp?: string;
   description?: string;
+  descriptionHi?: string;
   year?: string;
   hospital?: string;
   department?: string;
   unitLocation?: string;
   services: string[];
+  servicesHi?: string[];
+  facilitiesHi?: string[];
   facilities: string[];
   theme: {
     primary: string;
@@ -76,6 +79,8 @@ export type DisplayChoice = {
 };
 export type DisplaySettings = {
   services: string[];
+  servicesHi?: string[];
+  facilitiesHi?: string[];
   facilities: string[];
   version: number;
   profileVersion: number;

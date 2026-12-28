@@ -1,0 +1,44 @@
+"use client";
+import { useLocale } from "next-intl";
+import { useRouter } from "next/navigation";
+import { useTransition } from "react";
+export function Language() {
+  const locale = useLocale(),
+    router = useRouter(),
+    [pending, start] = useTransition();
+  return (
+    <nav
+      aria-label={locale === "hi" ? "भाषा चुनें" : "Choose language"}
+      className="language-bar flex items-center justify-end px-4 bg-card border-b text-sm"
+    >
+      {(["en", "hi"] as const).map((code, i) => (
+        <span key={code}>
+          {i !== 0 && (
+            <span aria-hidden="true" className="text-secondary">
+              {" "}
+              |{" "}
+            </span>
+          )}
+          <button
+            type="button"
+            lang={code}
+            aria-pressed={locale === code}
+            disabled={pending}
+            className="min-h-11 px-3 rounded-lg hover:bg-muted aria-pressed:font-bold aria-pressed:underline underline-offset-4"
+            onClick={() => {
+              if (code === locale) return;
+              document.cookie =
+                "pharmora-language=" +
+                code +
+                "; Path=/; Max-Age=31536000; SameSite=Lax" +
+                (location.protocol === "https:" ? "; Secure" : "");
+              start(() => router.refresh());
+            }}
+          >
+            {code === "en" ? "English" : "हिंदी"}
+          </button>
+        </span>
+      ))}
+    </nav>
+  );
+}

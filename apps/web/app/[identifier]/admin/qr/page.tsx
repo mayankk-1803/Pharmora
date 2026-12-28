@@ -1,4 +1,6 @@
 "use client";
+import { useCopy } from "@/i18n/copy";
+
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -46,6 +48,8 @@ function Editor({
   initial: QrStudio;
   reload: () => void;
 }) {
+  const ui = useCopy();
+
   const { base, request } = useOwner();
   const [saved, save] = useState(s.settings),
     [settings, set] = useState(s.settings),
@@ -114,7 +118,7 @@ function Editor({
       });
       version(next.revision);
       save(settings);
-      notify("Preferences saved.");
+      notify(ui("Preferences saved."));
     });
   }
   function download(format: "png" | "svg" | "pdf", print = false) {
@@ -146,7 +150,9 @@ function Editor({
           URL.revokeObjectURL(url);
         }, 120000);
         notify(
-          "If the print dialog does not open, download the A4 PDF to print.",
+          ui(
+            "If the print dialog does not open, download the A4 PDF to print.",
+          ),
         );
       } else {
         const link = document.createElement("a");
@@ -155,7 +161,7 @@ function Editor({
           (format === "pdf" ? "pharmora-poster" : "pharmora-qr") + "." + format;
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 30000);
-        notify(format.toUpperCase() + " download requested.");
+        notify(format.toUpperCase() + ui(" download requested."));
       }
     });
   }
@@ -166,7 +172,7 @@ function Editor({
   ) {
     return (
       <label className="font-medium text-sm min-w-0">
-        {label}
+        {ui(label)}
         <select
           className={control}
           value={settings[k]}
@@ -179,7 +185,7 @@ function Editor({
         >
           {opts.map(([v, t]) => (
             <option key={v} value={v}>
-              {t}
+              {ui(t)}
             </option>
           ))}
         </select>
@@ -191,8 +197,10 @@ function Editor({
     <MotionConfig reducedMotion="user">
       <div className="grid gap-5 min-w-0">
         <Title
-          title="QR Studio"
-          subtitle="Create a scannable link to your public pharmacy website."
+          title={ui("QR Studio")}
+          subtitle={ui(
+            "Create a scannable link to your public pharmacy website.",
+          )}
         >
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -201,20 +209,20 @@ function Editor({
               onClick={() => {
                 if (
                   !dirty ||
-                  confirm("Discard unsaved preferences and refresh?")
+                  confirm(ui("Discard unsaved preferences and refresh?"))
                 )
                   reload();
               }}
             >
               <RefreshCw size={16} />
-              Refresh
+              {ui("Refresh")}
             </Button>
             <Button
               disabled={!dirty || busy || !safe || s.status === "SUSPENDED"}
               onClick={persist}
             >
               <Save size={16} />
-              Save preferences
+              {ui("Save preferences")}
             </Button>
           </div>
         </Title>
@@ -225,7 +233,7 @@ function Editor({
               src={s.logo}
               width={52}
               height={52}
-              alt="Approved pharmacy logo"
+              alt={ui("Approved pharmacy logo")}
               className="size-13 object-contain rounded-xl bg-white"
             />
           ) : (
@@ -245,18 +253,18 @@ function Editor({
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(s.url);
-                notify("Website URL copied.");
+                notify(ui("Website URL copied."));
               } catch {
                 fail("Select the website address to copy it manually.");
               }
             }}
           >
             <Copy size={16} />
-            Copy URL
+            {ui("Copy URL")}
           </Button>
         </Card>
-        {notice && <p role="status">{notice}</p>}
-        {error && <p role="alert">{error}</p>}
+        {notice && <p role="status">{ui(notice)}</p>}
+        {error && <p role="alert">{ui(error)}</p>}
         <div className="grid gap-5 lg:grid-cols-[minmax(17rem,21rem)_minmax(0,1fr)] items-start">
           <Card className="min-w-0 p-5">
             <fieldset
@@ -264,9 +272,9 @@ function Editor({
               className="grid gap-5 min-w-0"
             >
               <div className="flex items-center justify-between">
-                <h2 className="font-bold">Appearance</h2>
+                <h2 className="font-bold">{ui("Appearance")}</h2>
                 <span className="text-xs text-secondary">
-                  {dirty ? "Unsaved edits" : "Saved"}
+                  {dirty ? ui("Unsaved edits") : ui("Saved")}
                 </span>
               </div>
               {(["foreground", "background"] as const).map((k) => (
@@ -274,7 +282,7 @@ function Editor({
                   key={k}
                   className="flex items-center gap-2 text-sm capitalize"
                 >
-                  {k}
+                  {ui(k)}
                   <code className="ml-auto text-xs">{settings[k]}</code>
                   <input
                     type="color"
@@ -287,11 +295,14 @@ function Editor({
               <div className="rounded-xl bg-muted p-3 text-sm" role="status">
                 {safe ? (
                   <>
-                    <Check size={15} className="inline" /> Contrast{" "}
-                    {ratio.toFixed(1)}:1 · High correction
+                    <Check size={15} className="inline" /> {ui("Contrast")}{" "}
+                    {ratio.toFixed(1)}
+                    {ui(":1 · High correction")}
                   </>
                 ) : (
-                  "Use a lighter background and dark foreground for at least 7:1 contrast."
+                  ui(
+                    "Use a lighter background and dark foreground for at least 7:1 contrast.",
+                  )
                 )}
               </div>
               {choice(
@@ -303,10 +314,11 @@ function Editor({
                 ]),
               )}
               <div className="border-t pt-4 grid gap-2">
-                <h3 className="font-semibold">Poster template</h3>
+                <h3 className="font-semibold">{ui("Poster template")}</h3>
                 <p className="text-xs text-secondary">
-                  Selecting a template also resets QR colours. You can adjust
-                  them afterwards.
+                  {ui(
+                    "Selecting a template also resets QR colours. You can adjust them afterwards.",
+                  )}
                 </p>
                 {templates.map(([value, title, subtitle, color]) => (
                   <button
@@ -336,9 +348,9 @@ function Editor({
                       <QrCode className="mx-auto mt-1 text-black" size={16} />
                     </span>
                     <span className="text-sm font-medium">
-                      {title}
+                      {ui(title)}
                       <span className="block text-xs text-secondary">
-                        {subtitle}
+                        {ui(subtitle)}
                       </span>
                     </span>
                     {settings.template === value && (
@@ -357,8 +369,9 @@ function Editor({
               ])}
               {!s.logo && (
                 <p className="text-xs text-secondary">
-                  No approved logo is available. The poster will use your
-                  pharmacy name.
+                  {ui(
+                    "No approved logo is available. The poster will use your pharmacy name.",
+                  )}
                 </p>
               )}
               {choice("language", "Instructions", [
@@ -386,7 +399,7 @@ function Editor({
                 onClick={() => select("qr")}
               >
                 <QrCode size={16} />
-                QR code
+                {ui("QR code")}
               </Button>
               <Button
                 variant={view === "poster" ? "default" : "ghost"}
@@ -394,32 +407,33 @@ function Editor({
                 onClick={() => select("poster")}
               >
                 <FileText size={16} />
-                A4 poster
+                {ui("A4 poster")}
               </Button>
             </div>
             <div className="rounded-2xl bg-muted min-h-72 grid place-items-center p-5 text-center">
               {!s.eligible ? (
                 <div className="grid gap-3 max-w-sm justify-items-center">
                   <LockKeyhole />
-                  <strong>Publication required</strong>
+                  <strong>{ui("Publication required")}</strong>
                   <p className="text-sm text-secondary">
-                    Only an active published website can generate a QR code or
-                    poster.
+                    {ui(
+                      "Only an active published website can generate a QR code or poster.",
+                    )}
                   </p>
                   <Link className="underline" href={base + "/publishing"}>
-                    Open publishing
+                    {ui("Open publishing")}
                   </Link>
                 </div>
               ) : !safe ? (
-                <p>Adjust QR colours to restore the preview.</p>
+                <p>{ui("Adjust QR colours to restore the preview.")}</p>
               ) : current?.error ? (
                 <div role="alert">
-                  {current.error}{" "}
+                  {ui(current.error)}{" "}
                   <button
                     className="underline"
                     onClick={() => retry((n) => n + 1)}
                   >
-                    Retry
+                    {ui("Retry")}
                   </button>
                 </div>
               ) : current?.data ? (
@@ -432,12 +446,14 @@ function Editor({
                     unoptimized
                     alt={
                       view === "qr"
-                        ? "QR code for " + s.url
-                        : "A4 poster for " +
+                        ? ui("QR code for ") + s.url
+                        : ui("A4 poster for ") +
                           s.name +
-                          " with " +
-                          (settings.language === "hi" ? "Hindi" : "English") +
-                          " instructions"
+                          ui(" with ") +
+                          (settings.language === "hi"
+                            ? ui("Hindi")
+                            : ui("English")) +
+                          ui(" instructions")
                     }
                     src={current.data[view]}
                     width={view === "qr" ? 420 : 840}
@@ -446,7 +462,7 @@ function Editor({
                   />
                 </motion.div>
               ) : (
-                <span role="status">Preparing artwork…</span>
+                <span role="status">{ui("Preparing artwork…")}</span>
               )}
             </div>
             <div className="flex flex-wrap gap-2 justify-center">
@@ -458,7 +474,7 @@ function Editor({
                   onClick={() => download(fmt)}
                 >
                   <Download size={16} />
-                  {fmt === "pdf" ? "A4 PDF" : fmt.toUpperCase()}
+                  {fmt === "pdf" ? ui("A4 PDF") : fmt.toUpperCase()}
                 </Button>
               ))}
               <Button
@@ -467,13 +483,13 @@ function Editor({
                 onClick={() => download("pdf", true)}
               >
                 <Printer size={16} />
-                Print
+                {ui("Print")}
               </Button>
             </div>
             <p className="text-xs text-secondary text-center">
-              PNG and SVG contain the QR code alone. A4 uses the selected poster
-              design. Keep the clear margin intact. Previously printed links
-              follow published address changes.
+              {ui(
+                "PNG and SVG contain the QR code alone. A4 uses the selected poster design. Keep the clear margin intact. Previously printed links follow published address changes.",
+              )}
             </p>
           </Card>
         </div>

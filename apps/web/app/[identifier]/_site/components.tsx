@@ -1,5 +1,8 @@
 "use client";
+import { useCopy } from "@/i18n/copy";
+
 import { useEffect, useState, type ReactNode } from "react";
+import { useIndia } from "@/i18n/copy";
 import Image from "next/image";
 import {
   Clock3,
@@ -29,11 +32,13 @@ export function Portrait({
   src?: string;
   person?: boolean;
 }) {
+  const ui = useCopy();
+
   const Icon = person ? UserRound : Store;
   return src ? (
     <Image
       src={src}
-      alt=""
+      alt={ui("")}
       width={60}
       height={60}
       loading="lazy"
@@ -74,6 +79,8 @@ function current(hours: Hours[]) {
   return { i, isOpen };
 }
 export function HoursPanel({ hours }: { hours: Hours[] }) {
+  const ui = useCopy();
+  const { clock } = useIndia();
   const [now, set] = useState<ReturnType<typeof current>>(null);
   useEffect(() => {
     const update = () => set(current(hours));
@@ -86,7 +93,7 @@ export function HoursPanel({ hours }: { hours: Hours[] }) {
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <h2 className="flex items-center gap-2 text-xl font-bold">
           <Clock3 size={20} />
-          Opening hours
+          {ui("Opening hours")}
         </h2>
         {now && (
           <strong
@@ -96,7 +103,7 @@ export function HoursPanel({ hours }: { hours: Hours[] }) {
               (now.isOpen ? "bg-emerald-100 text-emerald-900" : "bg-muted")
             }
           >
-            {now.isOpen ? "Open now" : "Closed now"}
+            {now.isOpen ? ui("Open now") : ui("Closed now")}
           </strong>
         )}
       </div>
@@ -109,16 +116,16 @@ export function HoursPanel({ hours }: { hours: Hours[] }) {
               (i === now?.i ? "font-bold" : "")
             }
           >
-            <dt>{h.day}</dt>
+            <dt>{ui(h.day)}</dt>
             <dd className="text-right">
               {h.mode === "ALL_DAY"
-                ? "Open 24 hours"
+                ? ui("Open 24 hours")
                 : h.mode === "CLOSED"
-                  ? "Closed"
+                  ? ui("Closed")
                   : h.intervals.map((r) => (
                       <div key={r.opens}>
-                        {r.opens} – {r.closes}
-                        {r.closes < r.opens ? " (next day)" : ""}
+                        {clock(r.opens)} – {clock(r.closes)}
+                        {r.closes < r.opens ? ui(" (next day)") : ""}
                       </div>
                     ))}
             </dd>
@@ -126,15 +133,19 @@ export function HoursPanel({ hours }: { hours: Hours[] }) {
         ))}
       </dl>
       <p className="text-secondary text-xs mt-3">
-        Local time · Asia/Kolkata (IST)
+        {ui("Local time · Asia/Kolkata (IST)")}
       </p>
     </Card>
   );
 }
 export function Contact({ site: s }: { site: PharmacySite }) {
+  const ui = useCopy();
+
   return (
     <Card className="p-5 @lg:p-7 grid content-start gap-5">
-      <h2 className="font-bold text-xl">Visit {s.name}</h2>
+      <h2 className="font-bold text-xl">
+        {ui("Visit")} {s.name}
+      </h2>
       {s.address && (
         <address className="not-italic flex gap-3">
           <MapPin className="shrink-0 text-primary" />
@@ -170,7 +181,7 @@ export function Contact({ site: s }: { site: PharmacySite }) {
               encodeURIComponent(s.address)
             }
           >
-            Get directions
+            {ui("Get directions")}
           </a>
         )}
         {s.whatsapp && (
@@ -181,7 +192,7 @@ export function Contact({ site: s }: { site: PharmacySite }) {
             target="_blank"
           >
             <MessageCircle size={16} />
-            WhatsApp
+            {ui("WhatsApp")}
           </a>
         )}
       </div>
@@ -189,13 +200,17 @@ export function Contact({ site: s }: { site: PharmacySite }) {
   );
 }
 export function About({ site: s }: { site: PharmacySite }) {
+  const ui = useCopy();
+
   return (
     <div className="grid gap-5">
       <Card className="p-6 grid gap-3">
         <h2 className="text-xl font-bold">{s.name}</h2>
         <p>
-          {s.type === "HOSPITAL" ? "Hospital pharmacy" : "Retail pharmacy"}
-          {s.year && " · Established " + s.year}
+          {s.type === "HOSPITAL"
+            ? ui("Hospital pharmacy")
+            : ui("Retail pharmacy")}
+          {s.year && ui(" · Established ") + s.year}
         </p>
         {s.description && (
           <p className="whitespace-pre-line leading-relaxed">{s.description}</p>
@@ -210,13 +225,15 @@ export function About({ site: s }: { site: PharmacySite }) {
   );
 }
 export function Amenities({ site: s }: { site: PharmacySite }) {
+  const ui = useCopy();
+
   return (
     <>
       {(["services", "facilities"] as const).map(
         (k) =>
           s[k].length > 0 && (
             <section key={k}>
-              <h2 className="text-xl font-bold capitalize mb-3">{k}</h2>
+              <h2 className="text-xl font-bold capitalize mb-3">{ui(k)}</h2>
               <ul className="flex gap-2 flex-wrap">
                 {s[k].map((name, i) => (
                   <li key={i} className="bg-muted rounded-xl py-2 px-4">
@@ -239,10 +256,12 @@ export function Section({
   children: ReactNode;
   link?: ReactNode;
 }) {
+  const ui = useCopy();
+
   return (
     <section className="grid gap-5">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
+        <h2 className="text-2xl font-bold tracking-tight">{ui(title)}</h2>
         {link}
       </div>
       {children}
@@ -250,6 +269,8 @@ export function Section({
   );
 }
 export function Credential({ record: r }: { record: WebRecord }) {
+  const ui = useCopy();
+  const { day } = useIndia();
   return (
     <Card className="p-5 grid gap-3 content-start">
       <div className="flex gap-3 items-center">
@@ -262,7 +283,7 @@ export function Credential({ record: r }: { record: WebRecord }) {
           <h3 className="font-bold text-lg">{r.name || r.category}</h3>
           {r.primary && (
             <p className="text-sm font-semibold text-secondary">
-              Primary pharmacist
+              {ui("Primary pharmacist")}
             </p>
           )}
         </div>
@@ -274,14 +295,14 @@ export function Credential({ record: r }: { record: WebRecord }) {
         {[
           [r.name ? "Registration" : "Licence number", r.number],
           ["Authority", r.authority],
-          ["Issued", r.issued],
-          ["Recorded status", r.status],
+          ["Issued", day(r.issued)],
+          ["Recorded status", ui(r.status)],
           [
             "Validity",
             r.validity === "RENEWAL"
-              ? "Renewal due " + r.due
+              ? "Renewal due " + day(r.due)
               : r.validity === "EXPIRY"
-                ? "Expires " + r.due
+                ? "Expires " + day(r.due)
                 : r.validity === "NONE"
                   ? "No date specified"
                   : "Unknown",
@@ -293,7 +314,7 @@ export function Credential({ record: r }: { record: WebRecord }) {
                 key={label}
                 className="flex flex-wrap justify-between gap-2 py-2 border-t"
               >
-                <dt className="text-secondary">{label}</dt>
+                <dt className="text-secondary">{ui(label)}</dt>
                 <dd>{v}</dd>
               </div>
             ),
@@ -303,16 +324,21 @@ export function Credential({ record: r }: { record: WebRecord }) {
   );
 }
 export function Medicines({ items }: { items: WebMedicine[] }) {
+  const ui = useCopy();
+  const india = useIndia();
+
   return (
     <>
       <p className="text-secondary text-sm">
-        Availability can change. Confirm directly with the pharmacy before
-        visiting.
+        {ui(
+          "Availability can change. Confirm directly with the pharmacy before visiting.",
+        )}
       </p>
       {!items.length ? (
         <Card className="p-6">
-          No medicines to display. Try a different search or contact the
-          pharmacy.
+          {ui(
+            "No medicines to display. Try a different search or contact the pharmacy.",
+          )}
         </Card>
       ) : (
         <div
@@ -335,7 +361,7 @@ export function Medicines({ items }: { items: WebMedicine[] }) {
                         : "bg-muted")
                   }
                 >
-                  {m.status.replaceAll("_", " ")}
+                  {ui(m.status.replaceAll("_", " "))}
                 </span>
               </div>
               <div>
@@ -359,21 +385,17 @@ export function Medicines({ items }: { items: WebMedicine[] }) {
                   m.packaging,
                   m.baseUnit,
                   m.content,
-                  m.stripSize && m.stripSize + " per strip",
-                  m.boxSize && m.boxSize * (m.stripSize ?? 1) + " per box",
+                  m.stripSize && m.stripSize + ui(" per strip"),
+                  m.boxSize && m.boxSize * (m.stripSize ?? 1) + ui(" per box"),
                 ]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
               <p className="pt-3 border-t mt-auto text-xs text-secondary">
-                Last stock update ·{" "}
+                {ui("Last stock update ·")}{" "}
                 {m.lastUpdate
-                  ? new Date(m.lastUpdate).toLocaleString("en-IN", {
-                      timeZone: "Asia/Kolkata",
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    }) + " IST"
-                  : "Not recorded"}
+                  ? india.date(m.lastUpdate) + ui(" IST")
+                  : ui("Not recorded")}
               </p>
             </Card>
           ))}

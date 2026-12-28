@@ -45,6 +45,7 @@ const profileFields = z.strictObject({
   name: text(100).min(2).regex(/\p{L}/u, "Include a letter."),
   registeredName: text(150),
   description: text(500),
+  descriptionHi: text(500),
   year: z
     .string()
     .refine(
@@ -169,7 +170,7 @@ export function completion(p: Source): Completion {
   };
 }
 export const publicBusinessFields =
-  "name description businessPhone businessEmail address openingHours timezone";
+  "name description descriptionHi businessPhone businessEmail address openingHours timezone";
 export function weeklyHours(
   rows?:
     | {

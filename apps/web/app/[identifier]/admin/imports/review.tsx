@@ -1,4 +1,6 @@
 "use client";
+import { useCopy } from "@/i18n/copy";
+
 import { useState, useRef } from "react";
 import { Button, Card } from "@pharmora/ui";
 import { Check, ChevronDown, Pencil, AlertTriangle } from "lucide-react";
@@ -15,6 +17,8 @@ type Props = {
   busy: boolean;
 };
 export function Review(props: Props) {
+  const ui = useCopy();
+
   const { value, pending } = useResource<Preview>(
     "imports/" + props.job.id + "/preview",
   );
@@ -22,12 +26,14 @@ export function Review(props: Props) {
   if (value.revision !== props.job.revision)
     return (
       <p role="alert">
-        Review changed in another session. Refresh this import.
+        {ui("Review changed in another session. Refresh this import.")}
       </p>
     );
   return <Rows {...props} data={value} />;
 }
 function Rows({ job, send, busy, data }: Props & { data: Preview }) {
+  const ui = useCopy();
+
   const editor = useRef<HTMLHeadingElement>(null);
   const [mapping, map] = useState(data.mapping),
     [editing, edit] = useState(-1),
@@ -45,12 +51,13 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
         <Card className="p-5 min-w-0">
           <details open={changed || !Object.keys(data.mapping).length}>
             <summary className="font-semibold cursor-pointer">
-              Column mapping · {Object.keys(mapping).length} matched{" "}
-              <ChevronDown className="inline" size={16} />
+              {ui("Column mapping ·")} {Object.keys(mapping).length}{" "}
+              {ui("matched")} <ChevronDown className="inline" size={16} />
             </summary>
             <p className="text-sm text-secondary my-3">
-              Match fields to the original columns. Remapping replaces manual
-              edits and exclusions. Each column can be used once.
+              {ui(
+                "Match fields to the original columns. Remapping replaces manual edits and exclusions. Each column can be used once.",
+              )}
             </p>
             <fieldset
               disabled={busy || editing >= 0}
@@ -58,7 +65,7 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
             >
               {data.fields.map((field) => (
                 <label key={field} className="text-sm min-w-0 font-medium">
-                  {field}
+                  {ui(field)}
                   <select
                     className={control}
                     value={mapping[field] ?? ""}
@@ -70,7 +77,7 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
                       confirmRows(false);
                     }}
                   >
-                    <option value="">Ignore</option>
+                    <option value="">{ui("Ignore")}</option>
                     {data.headers.map((h, i) => (
                       <option key={i} value={i}>
                         {i + 1}. {h} · {data.rows[0]?.cells[i]?.slice(0, 35)}
@@ -84,18 +91,20 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
               <Button
                 disabled={!changed || busy}
                 onClick={() => {
-                  if (confirm("Rebuild all rows from the original columns?"))
+                  if (
+                    confirm(ui("Rebuild all rows from the original columns?"))
+                  )
                     void send("mapping", { mapping });
                 }}
               >
-                Validate mapping
+                {ui("Validate mapping")}
               </Button>
               <Button
                 variant="ghost"
                 disabled={busy || !changed}
                 onClick={() => map(data.mapping)}
               >
-                Undo mapping
+                {ui("Undo mapping")}
               </Button>
             </div>
           </details>
@@ -103,16 +112,16 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
       )}
       <Card className="min-w-0 overflow-hidden">
         <div className="p-5 flex items-center justify-between flex-wrap gap-3">
-          <h2 className="font-bold">Review changes</h2>
+          <h2 className="font-bold">{ui("Review changes")}</h2>
           <span className="text-sm text-secondary">
-            {job.validRows} ready · {job.invalidRows} invalid · {excluded}{" "}
-            excluded
+            {job.validRows} {ui("ready ·")} {job.invalidRows} {ui("invalid ·")}{" "}
+            {excluded} {ui("excluded")}
           </span>
         </div>
         <div
           tabIndex={0}
           role="region"
-          aria-label="Inventory rows"
+          aria-label={ui("Inventory rows")}
           className="overflow-auto max-h-[58dvh]"
         >
           <table className="w-full text-sm text-left">
@@ -121,7 +130,7 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
                 {["Row", "Medicine & source", "Proposed change", "Review"].map(
                   (h) => (
                     <th key={h} className="p-3">
-                      {h}
+                      {ui(h)}
                     </th>
                   ),
                 )}
@@ -134,7 +143,7 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
                     {i + 1}
                     {row.confidence != null && (
                       <div className="mt-2 text-xs text-amber-800 dark:text-amber-300 whitespace-nowrap">
-                        OCR {row.confidence}%
+                        {ui("OCR")} {row.confidence}%
                       </div>
                     )}
                   </td>
@@ -143,35 +152,38 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
                       {row.values.name ||
                         row.values.brand ||
                         row.values.sku ||
-                        "Unmatched"}
+                        ui("Unmatched")}
                     </strong>
                     <details className="mt-1">
                       <summary className="text-secondary cursor-pointer">
-                        All values
+                        {ui("All values")}
                       </summary>
                       {Object.entries(row.values).map(
                         ([k, v]) =>
                           v && (
                             <p key={k} className="whitespace-pre-line">
-                              <b>{k}</b> {v}
+                              <b>{ui(k)}</b> {v}
                             </p>
                           ),
                       )}
                       <p className="text-secondary mt-2">
-                        Source · {row.cells.join(" / ")}
+                        {ui("Source ·")} {row.cells.join(" / ")}
                       </p>
                     </details>
                   </td>
                   <td className="p-3 min-w-56 max-w-md wrap-anywhere">
                     {row.skip ? (
-                      "Excluded"
+                      ui("Excluded")
                     ) : row.error ? (
                       <span className="text-red-700 dark:text-red-300">
                         <AlertTriangle size={15} className="inline" />{" "}
-                        {row.field} · {row.error}
+                        {ui(row.field)} · {ui(row.error)}
                       </span>
                     ) : (
-                      row.proposal
+                      row.proposal?.replace(
+                        /^(Create private tracked medicine|Create private untracked medicine|Create batch|Reconcile physical count|Add stock|Update)\b/,
+                        (prefix) => ui(prefix),
+                      )
                     )}
                   </td>
                   <td className="p-3">
@@ -189,7 +201,7 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
                             );
                           }}
                         >
-                          <Pencil size={14} className="inline" /> Edit
+                          <Pencil size={14} className="inline" /> {ui("Edit")}
                         </button>
                         <button
                           className="p-2 underline"
@@ -201,13 +213,13 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
                             })
                           }
                         >
-                          {row.skip ? "Restore" : "Exclude"}
+                          {row.skip ? ui("Restore") : ui("Exclude")}
                         </button>
                       </div>
                     ) : row.skip ? (
-                      "Excluded"
+                      ui("Excluded")
                     ) : (
-                      "Approved"
+                      ui("Approved")
                     )}
                   </td>
                 </tr>
@@ -219,10 +231,10 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
       {editing >= 0 && (
         <Card className="p-5">
           <h3 ref={editor} tabIndex={-1} className="font-bold">
-            Correct row {editing + 1}
+            {ui("Correct row")} {editing + 1}
           </h3>
           <p className="my-3 text-sm wrap-anywhere">
-            Original · {data.rows[editing].cells.join(" / ")}
+            {ui("Original ·")} {data.rows[editing].cells.join(" / ")}
           </p>
           <fieldset
             disabled={busy}
@@ -230,7 +242,7 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
           >
             {data.fields.map((k) => (
               <label key={k} className="text-sm font-medium">
-                {k}
+                {ui(k)}
                 {k === "composition" ? (
                   <textarea
                     className={control}
@@ -256,38 +268,40 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
                 void send("rows/" + (editing + 1), { values, skip: false })
               }
             >
-              Save & validate
+              {ui("Save & validate")}
             </Button>
             <Button variant="ghost" disabled={busy} onClick={() => edit(-1)}>
-              Discard
+              {ui("Discard")}
             </Button>
           </div>
         </Card>
       )}
       <Card className="grid gap-4 p-5">
         <h3 className="font-bold">
-          {approved ? "Apply approved changes" : "Owner approval"}
+          {approved ? ui("Apply approved changes") : ui("Owner approval")}
         </h3>
         {approved ? (
           <>
             <p>
-              Posting {job.validRows} rows will change your inventory.
-              Successful rows will stay committed if another row fails.
+              {ui("Posting")} {job.validRows}{" "}
+              {ui(
+                "rows will change your inventory. Successful rows will stay committed if another row fails.",
+              )}
             </p>
             <Button
               disabled={busy}
               onClick={() => {
                 if (
                   confirm(
-                    "Apply " +
+                    ui("Apply ") +
                       job.validRows +
-                      " approved rows to this pharmacy now?",
+                      ui(" approved rows to this pharmacy now?"),
                   )
                 )
                   void send("apply");
               }}
             >
-              Apply {job.validRows} rows
+              {ui("Apply")} {job.validRows} {ui("rows")}
             </Button>
           </>
         ) : (
@@ -299,8 +313,9 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
                 disabled={locked}
                 onChange={(e) => confirmRows(e.target.checked)}
               />{" "}
-              I have checked every included row against the original, including
-              units, prices, expiry dates and OCR results.
+              {ui(
+                "I have checked every included row against the original, including units, prices, expiry dates and OCR results.",
+              )}
             </label>
             {reconcile && (
               <label>
@@ -309,8 +324,9 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
                   checked={adjust}
                   onChange={(e) => accept(e.target.checked)}
                 />{" "}
-                I authorize the displayed adjustments to physical stock,
-                including reductions.
+                {ui(
+                  "I authorize the displayed adjustments to physical stock, including reductions.",
+                )}
               </label>
             )}
             <Button
@@ -324,7 +340,7 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
               onClick={() => void send("approve", { confirm: true, reconcile })}
             >
               <Check size={16} />
-              Approve {job.validRows} rows
+              {ui("Approve")} {job.validRows} {ui("rows")}
             </Button>
           </>
         )}

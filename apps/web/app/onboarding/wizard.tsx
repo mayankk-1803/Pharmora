@@ -1,4 +1,6 @@
 "use client";
+import { useCopy } from "@/i18n/copy";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowRight, Check, Cloud, CheckCircle2 } from "lucide-react";
@@ -27,6 +29,8 @@ const message = (e: unknown) =>
 const snapshot = (currentStep: number, formData: Data) =>
   JSON.stringify({ currentStep, formData });
 function Setup({ draft, p }: { draft: Draft; p: Profile }) {
+  const ui = useCopy();
+
   const [d, set] = useState<Data>(() => ({
     ...initial,
     ...draft.formData,
@@ -54,7 +58,7 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
       const value = snapshot(currentStep, formData);
       const job = queue.current.then(async () => {
         if (saved.current === value && (!force || version.current)) return;
-        report("Saving…");
+        report(ui("Saving…"));
         try {
           const result: Draft = await api(
             "onboarding/draft",
@@ -66,10 +70,10 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
           version.current = result.version;
           saved.current = value;
           mark(value);
-          report("Saved");
+          report(ui("Saved"));
           fail("");
         } catch (e) {
-          report("Unsaved");
+          report(ui("Unsaved"));
           fail(message(e));
           throw e;
         }
@@ -188,25 +192,27 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
     return (
       <Card className="text-center p-12">
         <CheckCircle2 size={54} className="mx-auto text-blue-500" />
-        <h1 className="font-bold text-2xl my-4">Pharmacy created</h1>
-        <p>Your website remains a draft.</p>
+        <h1 className="font-bold text-2xl my-4">{ui("Pharmacy created")}</h1>
+        <p>{ui("Your website remains a draft.")}</p>
         <a href={done} className="block mt-4 underline">
-          Open pharmacy administration
+          {ui("Open pharmacy administration")}
         </a>
       </Card>
     );
   return (
     <>
       <div className="flex justify-between items-center gap-2 mb-6">
-        <strong className="text-lg">Pharmacy setup</strong>
+        <strong className="text-lg">{ui("Pharmacy setup")}</strong>
         <span
           role="status"
           className="text-secondary text-sm flex items-center gap-2"
         >
           <Cloud size={17} />
-          {status === "Saving…" || persisted === snapshot(step, d)
-            ? status
-            : "Unsaved"}
+          {ui(
+            status === "Saving…" || persisted === snapshot(step, d)
+              ? status
+              : "Unsaved",
+          )}
         </span>
       </div>
       <ol className="hidden md:flex items-center mb-8">
@@ -232,13 +238,13 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
             >
               {step > i + 1 ? <Check size={16} /> : i + 1}
             </span>
-            {title}
+            {ui(title)}
             {i < 5 && <span className="grow border-t mr-2" />}
           </li>
         ))}
       </ol>
       <div className="md:hidden mb-5 text-sm">
-        Step {step} of 6 · {steps[step - 1]}
+        {ui("Step")} {step} {ui("of 6 ·")} {ui(steps[step - 1])}
         <div className="h-1.5 mt-2 rounded-full bg-muted">
           <div
             className="bg-primary h-full rounded-full"
@@ -252,9 +258,11 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
           tabIndex={-1}
           className="text-2xl sm:text-3xl font-bold tracking-tight focus:outline-none"
         >
-          {headings[step - 1]}
+          {ui(headings[step - 1])}
         </h1>
-        <p className="text-secondary mt-2 mb-7 text-sm">{hints[step - 1]}</p>
+        <p className="text-secondary mt-2 mb-7 text-sm">
+          {ui(hints[step - 1])}
+        </p>
         <form
           noValidate
           onSubmit={(e) => {
@@ -291,20 +299,21 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
                     checked={confirmed}
                     onChange={(e) => confirm(e.target.checked)}
                   />
-                  I confirm the details are correct and want to create this
-                  pharmacy.
+                  {ui(
+                    "I confirm the details are correct and want to create this pharmacy.",
+                  )}
                 </label>
               )}
             </motion.div>
             {error && (
               <p role="alert" className="mt-4 text-red-700 dark:text-red-300">
-                {error}{" "}
+                {ui(error)}{" "}
                 <button
                   type="button"
                   className="underline"
                   onClick={() => location.reload()}
                 >
-                  Reload
+                  {ui("Reload")}
                 </button>
               </p>
             )}
@@ -315,7 +324,7 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
                   variant="ghost"
                   onClick={() => move(step - 1, "edit")}
                 >
-                  Previous
+                  {ui("Previous")}
                 </Button>
               )}
               <Button
@@ -327,7 +336,7 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
                   (step === 5 && availability !== "Available")
                 }
               >
-                {step === 6 ? "Create pharmacy" : "Next"}
+                {step === 6 ? ui("Create pharmacy") : ui("Next")}
                 <ArrowRight size={16} />
               </Button>
             </div>
@@ -337,7 +346,7 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
               variant="ghost"
               onClick={() => move(step, "leave")}
             >
-              Save and continue later
+              {ui("Save and continue later")}
             </Button>
           </fieldset>
         </form>

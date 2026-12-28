@@ -1,4 +1,6 @@
 "use client";
+import { useCopy, useIndia } from "@/i18n/copy";
+
 import { useEffect, useState } from "react";
 import { motion, MotionConfig } from "motion/react";
 import {
@@ -37,6 +39,8 @@ function DownloadFile({
   name: string;
   title: string;
 }) {
+  const ui = useCopy();
+
   const { request } = useOwner();
   const [error, fail] = useState("");
   async function get() {
@@ -61,54 +65,59 @@ function DownloadFile({
         onClick={() => void get()}
         className="font-semibold text-sm hover:underline py-2"
       >
-        <Download size={15} className="inline" /> {title}
+        <Download size={15} className="inline" /> {ui(title)}
       </button>
-      {error && <span role="alert">{error}</span>}
+      {error && <span role="alert">{ui(error)}</span>}
     </span>
   );
 }
 function Guide() {
+  const ui = useCopy();
+
   return (
     <details className="rounded-xl bg-muted px-4 py-3 text-sm">
       <summary className="font-semibold cursor-pointer">
-        Field guide & import rules
+        {ui("Field guide & import rules")}
       </summary>
       <ul className="list-disc pl-5 grid gap-2 mt-3">
         <li>
-          Use one header row and one medicine or batch per line. Match by exact
-          SKU or unique name. Make existing inventory private first.
+          {ui(
+            "Use one header row and one medicine or batch per line. Match by exact SKU or unique name. Make existing inventory private first.",
+          )}
         </li>
         <li>
-          New medicines need name or brand, generic or composition,
-          manufacturer, category, form, packaging and base unit. Use ingredient
-          | strength | unit per composition line, or supply a generic and
-          strength separately.
+          {ui(
+            "New medicines need name or brand, generic or composition, manufacturer, category, form, packaging and base unit. Use ingredient | strength | unit per composition line, or supply a generic and strength separately.",
+          )}
         </li>
         <li>
-          Use Tablet, Capsule, Syrup, Injection, Cream, Ointment, Drops, Inhaler
-          or Other. Specify a matching base unit such as TABLET or BOTTLE. Strip
-          size is units per strip. Box size is strips per box, or units without
-          strips.
+          {ui(
+            "Use Tablet, Capsule, Syrup, Injection, Cream, Ointment, Drops, Inhaler or Other. Specify a matching base unit such as TABLET or BOTTLE. Strip size is units per strip. Box size is strips per box, or units without strips.",
+          )}
         </li>
         <li>
-          Enter whole quantities in base units unless unit is STRIP or BOX. A
-          batch number enables permanent batch tracking on creation. Supply
-          YYYY-MM or YYYY-MM-DD expiry. Receipt defaults to today in India.
+          {ui(
+            "Enter whole quantities in base units unless unit is STRIP or BOX. A batch number enables permanent batch tracking on creation. Supply YYYY-MM or YYYY-MM-DD expiry. Receipt defaults to today in India.",
+          )}
         </li>
         <li>
-          Prices are INR per base unit for new inventory or batches. Catalogue
-          updates retain blank fields. Exclude unrelated columns in mapping.
+          {ui(
+            "Prices are INR per base unit for new inventory or batches. Catalogue updates retain blank fields. Exclude unrelated columns in mapping.",
+          )}
         </li>
         <li>
-          Add increases stock. Reconcile uses the submitted physical count as
-          the target and posts the difference. No rows apply until you approve
-          and then apply.
+          {ui(
+            "Add increases stock. Reconcile uses the submitted physical count as the target and posts the difference. No rows apply until you approve and then apply.",
+          )}
         </li>
       </ul>
     </details>
   );
 }
 export default function SmartImport() {
+  const ui = useCopy();
+  const india = useIndia();
+
   const { request } = useOwner();
   const [id, open] = useState(""),
     [mode, choose] = useState<Mode>("CREATE"),
@@ -146,8 +155,10 @@ export default function SmartImport() {
     <MotionConfig reducedMotion="user">
       <div className="grid gap-5 min-w-0">
         <Title
-          title="Smart Import"
-          subtitle="Private inventory workspace · Review every change before posting."
+          title={ui("Smart Import")}
+          subtitle={ui(
+            "Private inventory workspace · Review every change before posting.",
+          )}
         >
           {id && (
             <Button
@@ -158,7 +169,7 @@ export default function SmartImport() {
               }}
             >
               <ArrowLeft size={16} />
-              All imports
+              {ui("All imports")}
             </Button>
           )}
         </Title>
@@ -168,19 +179,21 @@ export default function SmartImport() {
           <>
             <Card className="grid gap-5 p-5 sm:p-7 min-w-0">
               <div className="flex flex-wrap items-center gap-4">
-                <h2 className="font-bold text-lg mr-auto">Start an import</h2>
+                <h2 className="font-bold text-lg mr-auto">
+                  {ui("Start an import")}
+                </h2>
                 {["xlsx", "csv"].map((fmt) => (
                   <DownloadFile
                     key={fmt}
                     path={"template/" + fmt}
                     name={"inventory." + fmt}
-                    title={fmt.toUpperCase() + " template"}
+                    title={fmt.toUpperCase() + ui(" template")}
                   />
                 ))}
               </div>
               <fieldset disabled={busy} className="grid gap-4 min-w-0">
                 <label className="text-sm font-semibold">
-                  Import mode
+                  {ui("Import mode")}
                   <select
                     className={control}
                     value={mode}
@@ -188,7 +201,7 @@ export default function SmartImport() {
                   >
                     {Object.entries(modes).map(([v, title]) => (
                       <option key={v} value={v}>
-                        {title}
+                        {ui(title)}
                       </option>
                     ))}
                   </select>
@@ -220,31 +233,33 @@ export default function SmartImport() {
                   </span>
                   <strong className="wrap-anywhere">
                     {file?.name ||
-                      "Drop your stock sheet here or choose a file"}
+                      ui("Drop your stock sheet here or choose a file")}
                   </strong>
                   <span className="text-sm text-secondary">
-                    XLSX, CSV, JPG, PNG, WebP or scanned PDF · 5 MB · 100 rows ·
-                    5 PDF pages
+                    {ui(
+                      "XLSX, CSV, JPG, PNG, WebP or scanned PDF · 5 MB · 100 rows · 5 PDF pages",
+                    )}
                   </span>
                   <span className="text-xs text-secondary">
-                    Use English printed scans. Avoid patient data. Complete
-                    review within 24 hours.
+                    {ui(
+                      "Use English printed scans. Avoid patient data. Complete review within 24 hours.",
+                    )}
                   </span>
                 </label>
                 <Guide />
-                {error && <p role="alert">{error}</p>}
+                {error && <p role="alert">{ui(error)}</p>}
                 <Button disabled={!file || busy} onClick={() => void upload()}>
-                  {busy ? "Uploading…" : "Upload & extract"}
+                  {busy ? ui("Uploading…") : ui("Upload & extract")}
                 </Button>
               </fieldset>
             </Card>
             <Card className="p-5 min-w-0">
               <div className="flex items-center gap-2">
                 <Clock3 size={18} />
-                <h2 className="mr-auto font-bold">Import history</h2>
+                <h2 className="mr-auto font-bold">{ui("Import history")}</h2>
                 <Button variant="ghost" onClick={history.reload}>
                   <RefreshCw size={16} />
-                  Refresh
+                  {ui("Refresh")}
                 </Button>
               </div>
               {history.value ? (
@@ -259,20 +274,20 @@ export default function SmartImport() {
                         {j.fileType}
                       </span>
                       <span className="mr-auto">
-                        <strong>{modes[j.importMode]}</strong>
+                        <strong>{ui(modes[j.importMode])}</strong>
                         <span className="block text-xs text-secondary">
-                          {new Date(j.createdAt).toLocaleString("en-IN")} ·{" "}
-                          {j.applied} applied
+                          {india.date(j.createdAt)} · {j.applied}{" "}
+                          {ui("applied")}
                         </span>
                       </span>
                       <span className="capitalize text-sm font-semibold">
-                        {label(j.status)} →
+                        {ui(label(j.status))} →
                       </span>
                     </button>
                   ))
                 ) : (
                   <p className="text-secondary py-4">
-                    No imports on this page.
+                    {ui("No imports on this page.")}
                   </p>
                 )
               ) : (
@@ -284,7 +299,7 @@ export default function SmartImport() {
                   disabled={page === 1}
                   onClick={() => turn(page - 1)}
                 >
-                  Previous
+                  {ui("Previous")}
                 </Button>
                 {page}
                 <Button
@@ -292,7 +307,7 @@ export default function SmartImport() {
                   disabled={history.value?.length !== 10}
                   onClick={() => turn(page + 1)}
                 >
-                  Next
+                  {ui("Next")}
                 </Button>
               </div>
             </Card>
@@ -303,6 +318,8 @@ export default function SmartImport() {
   );
 }
 function Detail({ id }: { id: string }) {
+  const ui = useCopy();
+
   const { request } = useOwner(),
     [job, set] = useState<ImportJob>(),
     [busy, work] = useState(false),
@@ -355,7 +372,7 @@ function Detail({ id }: { id: string }) {
     <div className="grid gap-4 min-w-0">
       {error && (
         <div role="alert">
-          {error}{" "}
+          {ui(error)}{" "}
           <button
             className="underline"
             onClick={() => {
@@ -363,21 +380,21 @@ function Detail({ id }: { id: string }) {
               refresh((n) => n + 1);
             }}
           >
-            Refresh import
+            {ui("Refresh import")}
           </button>
         </div>
       )}
-      {!job && !error && <p role="status">Loading import…</p>}
+      {!job && !error && <p role="status">{ui("Loading import…")}</p>}
       {job && (
         <>
           <Card className="p-5 grid gap-4">
             <div className="flex gap-3 flex-wrap items-center">
-              <h2 className="font-bold mr-auto">{modes[job.importMode]}</h2>
+              <h2 className="font-bold mr-auto">{ui(modes[job.importMode])}</h2>
               <span
                 role="status"
                 className="rounded-full text-sm font-semibold bg-muted px-3 py-1.5 capitalize"
               >
-                {label(job.status)}
+                {ui(label(job.status))}
               </span>
             </div>
             {ongoing.includes(job.status) ? (
@@ -385,7 +402,7 @@ function Detail({ id }: { id: string }) {
                 <div
                   className="rounded-full bg-muted h-2 overflow-hidden"
                   role="progressbar"
-                  aria-label="Import progress"
+                  aria-label={ui("Import progress")}
                   aria-valuenow={job.progress}
                 >
                   <motion.div
@@ -396,8 +413,11 @@ function Detail({ id }: { id: string }) {
                 <p>
                   {job.progress}% ·{" "}
                   {job.status === "APPLYING"
-                    ? job.processedRows + " of " + job.totalRows + " processed"
-                    : "Extracting and validating records"}
+                    ? job.processedRows +
+                      ui(" of ") +
+                      job.totalRows +
+                      ui(" processed")
+                    : ui("Extracting and validating records")}
                 </p>
               </>
             ) : (
@@ -409,32 +429,33 @@ function Detail({ id }: { id: string }) {
                   ["Applied", job.applied],
                 ].map(([title, n]) => (
                   <div className="bg-muted rounded-xl p-3" key={title}>
-                    <span className="text-xs text-secondary">{title}</span>
+                    <span className="text-xs text-secondary">{ui(title)}</span>
                     <strong className="block text-xl">{n}</strong>
                   </div>
                 ))}
               </div>
             )}
-            {job.failure && <p role="alert">{job.failure}</p>}
+            {job.failure && <p role="alert">{ui(job.failure)}</p>}
             {job.status === "PARTIALLY_COMPLETED" && (
               <p role="alert">
-                {job.validRows - job.applied} approved rows were not applied.
-                Review the report and stock history before importing only
-                outstanding rows.
+                {job.validRows - job.applied}{" "}
+                {ui(
+                  "approved rows were not applied. Review the report and stock history before importing only outstanding rows.",
+                )}
               </p>
             )}
             <div className="flex gap-3 flex-wrap items-center">
               <DownloadFile
                 path={id + "/report"}
                 name="import-errors.csv"
-                title="Error report"
+                title={ui("Error report")}
               />
               <Button
                 variant="ghost"
                 disabled={busy}
                 onClick={() => refresh((n) => n + 1)}
               >
-                Refresh
+                {ui("Refresh")}
               </Button>
               {(review || ["UPLOADED", "PROCESSING"].includes(job.status)) && (
                 <Button
@@ -443,12 +464,14 @@ function Detail({ id }: { id: string }) {
                   disabled={busy}
                   onClick={() => {
                     if (
-                      confirm("Cancel this import and discard its staged data?")
+                      confirm(
+                        ui("Cancel this import and discard its staged data?"),
+                      )
                     )
                       void send("cancel");
                   }}
                 >
-                  Cancel import
+                  {ui("Cancel import")}
                 </Button>
               )}
             </div>

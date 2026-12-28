@@ -1,4 +1,6 @@
 "use client";
+import { useCopy } from "@/i18n/copy";
+
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@pharmora/ui";
 import type { Medicine, InventoryItem, StockBatch } from "@pharmora/types";
@@ -105,7 +107,10 @@ export type Edit =
   | { kind: "move"; item: InventoryItem; batch?: StockBatch; type: string }
   | { kind: "state"; row: Target };
 export type Open = (edit: Edit) => void;
-function describe(e: Edit): {
+function describe(
+  e: Edit,
+  ui: (text: string) => string,
+): {
   title: string;
   path: string;
   spec: Spec[];
@@ -123,11 +128,13 @@ function describe(e: Edit): {
         "/" +
         action,
       note:
-        "This will " +
-        action +
-        " " +
         ("medicine" in e.row ? e.row.medicine.name : e.row.name) +
-        ". All stock history will be retained.",
+        " · " +
+        ui(
+          action === "archive"
+            ? "Archive this record and retain stock history."
+            : "Restore this record and retain stock history.",
+        ),
       spec: [],
       extra: { version: e.row.version },
     };
@@ -152,7 +159,9 @@ function describe(e: Edit): {
       ],
       note:
         e.med.name +
-        " · Tracking mode is permanent. Start at zero and record opening stock separately.",
+        ui(
+          " · Tracking mode is permanent. Start at zero and record opening stock separately.",
+        ),
       extra: { medicineId: e.med.id },
     };
   const path = "inventory/" + e.item.id;
@@ -162,7 +171,7 @@ function describe(e: Edit): {
       path,
       spec: settings,
       record: e.item,
-      note: e.item.medicine.name + " · Prices are in INR per base unit.",
+      note: e.item.medicine.name + ui(" · Prices are in INR per base unit."),
     };
   if (e.kind === "batch")
     return {
@@ -198,9 +207,9 @@ function describe(e: Edit): {
     extra: e.batch ? { batchId: e.batch.id } : {},
     note: [
       m.name,
-      e.batch && "Batch " + e.batch.number,
-      e.item.fefo && "FEFO recommendation " + e.item.fefo,
-      (e.batch ?? e.item).available + " available",
+      e.batch && ui("Batch") + " " + e.batch.number,
+      e.item.fefo && ui("FEFO recommendation") + " " + e.item.fefo,
+      (e.batch ?? e.item).available + " " + ui("available"),
     ]
       .filter(Boolean)
       .join(" · "),
@@ -266,9 +275,11 @@ export function Editor({
   close: () => void;
   saved: (id: string) => void;
 }) {
+  const ui = useCopy();
+
   const { request } = useOwner();
   const ref = useRef<HTMLDialogElement>(null);
-  const { spec, title, path, note, record, extra } = describe(edit);
+  const { spec, title, path, note, record, extra } = describe(edit, ui);
   const [values, set] = useState(() =>
     initial(spec, record, edit.kind === "move" ? edit.type : undefined),
   );
@@ -283,7 +294,7 @@ export function Editor({
     return () => dialog.close();
   }, []);
   function cancel() {
-    if (!busy && (!dirty || confirm("Discard changes?"))) close();
+    if (!busy && (!dirty || confirm(ui("Discard changes?")))) close();
   }
   async function submit() {
     if (busy) return;
@@ -334,9 +345,11 @@ export function Editor({
         }}
       >
         <h2 id="edit-title" className="font-bold text-xl">
-          {title}
+          {ui(title)}
         </h2>
-        <p className="text-secondary">{note}</p>
+        <p className="text-secondary">
+          {edit.kind === "batch" || edit.kind === "medicine" ? ui(note) : note}
+        </p>
         <Fields
           spec={spec.filter(
             ([key]) =>
@@ -364,18 +377,18 @@ export function Editor({
         />
         {m && (
           <div className="rounded-xl p-3 bg-muted" aria-live="polite">
-            {Number(values.quantity) * factor} {m.baseUnit} · This creates a
-            permanent entry.{" "}
+            {Number(values.quantity) * factor} {m.baseUnit}{" "}
+            {ui("· This creates a permanent entry.")}{" "}
             {values.type === "RETURN_IN"
-              ? "Returns enter quarantine until inspected."
+              ? ui("Returns enter quarantine until inspected.")
               : values.type === "RELEASED_FROM_QUARANTINE"
-                ? "Release only after inspecting condition and expiry."
+                ? ui("Release only after inspecting condition and expiry.")
                 : ""}
           </div>
         )}
         {!!error && (
           <p role="alert" className="text-red-700 dark:text-red-300">
-            {message(error)}
+            {ui(message(error))}
           </p>
         )}
         <div className="flex flex-wrap justify-end gap-2">
@@ -385,16 +398,16 @@ export function Editor({
             disabled={busy}
             onClick={cancel}
           >
-            Cancel
+            {ui("Cancel")}
           </Button>
           <Button disabled={busy}>
             {busy
-              ? "Saving…"
+              ? ui("Saving…")
               : edit.kind === "state"
-                ? "Confirm"
+                ? ui("Confirm")
                 : edit.kind === "move"
-                  ? "Confirm movement"
-                  : "Save"}
+                  ? ui("Confirm movement")
+                  : ui("Save")}
           </Button>
         </div>
       </form>

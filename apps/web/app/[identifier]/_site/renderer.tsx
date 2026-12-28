@@ -1,4 +1,7 @@
 "use client";
+import { useCopy } from "@/i18n/copy";
+
+import { useIndia } from "@/i18n/copy";
 import Image from "next/image";
 import type { Draft, Block } from "../../../../../packages/types/studio";
 import { Fragment, useRef, type CSSProperties, type ReactNode } from "react";
@@ -49,7 +52,7 @@ const font = (name: string) =>
         : '"Plus Jakarta Sans Variable",sans-serif';
 import { ink, contrast } from "./colors";
 export function Renderer({
-  site: s,
+  site: original,
   draft,
   page,
   search,
@@ -61,7 +64,31 @@ export function Renderer({
   search: Search;
   navigate?: Navigate;
 }) {
-  const d = draft?.design;
+  const ui = useCopy();
+
+  const { hindi } = useIndia();
+  const s = hindi
+    ? {
+        ...original,
+        description: original.descriptionHi?.trim() || original.description,
+        services: original.services.map(
+          (v, i) => original.servicesHi?.[i]?.trim() || v,
+        ),
+        facilities: original.facilities.map(
+          (v, i) => original.facilitiesHi?.[i]?.trim() || v,
+        ),
+      }
+    : original;
+  const source = draft?.design;
+  const d =
+    hindi && source
+      ? {
+          ...source,
+          heading: source.headingHi?.trim() || source.heading,
+          description: source.descriptionHi?.trim() || source.description,
+          footerNote: source.footerNoteHi?.trim() || source.footerNote,
+        }
+      : source;
   const menu = useRef<HTMLDialogElement>(null);
   const { setTheme, resolvedTheme } = useTheme();
   const home = page === "home";
@@ -82,11 +109,11 @@ export function Renderer({
           navigate(to, params);
         }}
       >
-        {label}
+        {typeof label === "string" ? ui(label) : label}
       </button>
     ) : (
       <a className={css} href={href}>
-        {label}
+        {typeof label === "string" ? ui(label) : label}
       </a>
     );
   }
@@ -94,7 +121,7 @@ export function Renderer({
     <span key={k} aria-current={page === k ? "page" : undefined}>
       {link(
         k,
-        pages[k],
+        ui(pages[k]),
         "block rounded-xl text-left text-sm py-3 px-3 hover:bg-muted " +
           (page === k ? "bg-muted font-bold" : "font-medium"),
       )}
@@ -151,14 +178,14 @@ export function Renderer({
             className={field}
             type="search"
             name="q"
-            aria-label="Search medicines"
-            placeholder="Brand, generic or ingredient"
+            aria-label={ui("Search medicines")}
+            placeholder={ui("Brand, generic or ingredient")}
             maxLength={80}
             defaultValue={search.q}
           />
           <button className={action}>
             <Magnifier size={17} />
-            Search
+            {ui("Search")}
           </button>
         </div>
         {advanced && (
@@ -168,11 +195,11 @@ export function Renderer({
                 className={field}
                 key={k}
                 name={k}
-                aria-label={k === "form" ? "Dosage form" : "Category"}
+                aria-label={k === "form" ? ui("Dosage form") : ui("Category")}
                 defaultValue={search[k] || ""}
               >
                 <option value="">
-                  {k === "form" ? "All forms" : "All categories"}
+                  {k === "form" ? ui("All forms") : ui("All categories")}
                 </option>
                 {Array.from(
                   new Set([
@@ -183,16 +210,16 @@ export function Renderer({
               </select>
             ))}
             <select
-              aria-label="Sort medicines"
+              aria-label={ui("Sort medicines")}
               className={field}
               name="sort"
               defaultValue={search.sort || "name"}
             >
-              <option value="name">Brand A–Z</option>
-              <option value="brand-desc">Brand Z–A</option>
-              <option value="recent">Latest stock updates</option>
+              <option value="name">{ui("Brand A–Z")}</option>
+              <option value="brand-desc">{ui("Brand Z–A")}</option>
+              <option value="recent">{ui("Latest stock updates")}</option>
             </select>
-            {link("medicines", "Clear filters")}
+            {link("medicines", ui("Clear filters"))}
           </div>
         )}
       </form>
@@ -202,20 +229,20 @@ export function Renderer({
   const pagination = result &&
     (result.page > 1 || result.total > result.limit) && (
       <nav
-        aria-label="Result pages"
+        aria-label={ui("Result pages")}
         className="flex items-center flex-wrap justify-center gap-3"
       >
         {result.page > 1 &&
-          link(page, "Previous", quiet, {
+          link(page, ui("Previous"), quiet, {
             ...search,
             page: String(result.page - 1),
           })}
         <span>
-          Page {result.page} of{" "}
+          {ui("Page")} {result.page} {ui("of")}{" "}
           {Math.max(1, Math.ceil(result.total / result.limit))}
         </span>
         {result.page * result.limit < result.total &&
-          link(page, "Next", quiet, {
+          link(page, ui("Next"), quiet, {
             ...search,
             page: String(result.page + 1),
           })}
@@ -230,8 +257,8 @@ export function Renderer({
   const blocks = {
     medicines: d?.showMedicines !== false && !!s.medicines?.items.length && (
       <Section
-        title="Available medicines"
-        link={link("medicines", "Browse directory")}
+        title={ui("Available medicines")}
+        link={link("medicines", ui("Browse directory"))}
       >
         <Medicines items={s.medicines.items} />
       </Section>
@@ -241,22 +268,22 @@ export function Renderer({
       <div className="grid gap-6 @3xl:grid-cols-2">
         {s.primary && (
           <Section
-            title="Primary pharmacist"
-            link={link("pharmacist", "View team")}
+            title={ui("Primary pharmacist")}
+            link={link("pharmacist", ui("View team"))}
           >
             <Credential record={s.primary} />
-            <small className="text-secondary">{disclaimer}</small>
+            <small className="text-secondary">{ui(disclaimer)}</small>
           </Section>
         )}
         {!!s.records?.items.length && (
           <Section
-            title="Drug licences"
-            link={link("licence", "View licences")}
+            title={ui("Drug licences")}
+            link={link("licence", ui("View licences"))}
           >
             {s.records.items.map((r, i) => (
               <Credential record={r} key={i} />
             ))}
-            <small className="text-secondary">{disclaimer}</small>
+            <small className="text-secondary">{ui(disclaimer)}</small>
           </Section>
         )}
       </div>
@@ -294,14 +321,14 @@ export function Renderer({
               "flex min-w-0 items-center gap-3 mr-auto text-left",
             )}
             <nav
-              aria-label="Pharmacy website"
+              aria-label={ui("Pharmacy website")}
               className="hidden @5xl:flex shrink-0"
             >
               {navigation}
             </nav>
             <button
               className="p-3 rounded-xl hover:bg-muted"
-              aria-label="Switch colour theme"
+              aria-label={ui("Switch colour theme")}
               onClick={() =>
                 setTheme(resolvedTheme === "dark" ? "light" : "dark")
               }
@@ -311,19 +338,19 @@ export function Renderer({
             </button>
             <button
               className="@5xl:hidden p-2.5"
-              aria-label="Open website menu"
+              aria-label={ui("Open website menu")}
               onClick={() => menu.current?.showModal()}
             >
               <Menu />
             </button>
             <dialog
               ref={menu}
-              aria-label="Website menu"
+              aria-label={ui("Website menu")}
               className="ml-auto h-dvh max-h-none w-80 max-w-[90vw] bg-card text-foreground p-5 backdrop:bg-slate-950/50"
             >
               <button
                 className="block ml-auto p-3"
-                aria-label="Close website menu"
+                aria-label={ui("Close website menu")}
                 onClick={() => menu.current?.close()}
               >
                 <X />
@@ -347,10 +374,10 @@ export function Renderer({
           >
             <div className="grid justify-items-start gap-4">
               <span className="rounded-full py-1.5 px-3 bg-white/15 text-sm font-semibold">
-                {type}
+                {ui(type)}
               </span>
               <h1 className="font-bold text-3xl @2xl:text-5xl leading-tight tracking-tight">
-                {home ? d?.heading || s.name : pages[page]}
+                {home ? d?.heading || s.name : ui(pages[page])}
               </h1>
               {(!home || d?.heading) && <p>{s.name}</p>}
               {home && (d?.description || s.description) && (
@@ -368,7 +395,7 @@ export function Renderer({
                 link(
                   "contact",
                   <>
-                    Contact &amp; hours <ArrowRight size={16} />
+                    {ui("Contact & hours")} <ArrowRight size={16} />
                   </>,
                   "inline-flex gap-2 items-center font-semibold underline underline-offset-4",
                 )}
@@ -380,17 +407,18 @@ export function Renderer({
                     unoptimized
                     width={640}
                     height={360}
-                    alt=""
+                    alt={ui("")}
                     className="w-full max-h-56 rounded-[var(--radius)] object-cover"
                     src={draft.images.heroImage}
                   />
                 )}
                 <Card className="text-foreground grid gap-4 p-5 @lg:p-7">
-                  <h2 className="text-xl font-bold">Find a medicine</h2>
+                  <h2 className="text-xl font-bold">{ui("Find a medicine")}</h2>
                   {finder()}
                   <p className="text-secondary text-sm">
-                    Search by name or composition and confirm availability with
-                    the pharmacy.
+                    {ui(
+                      "Search by name or composition and confirm availability with the pharmacy.",
+                    )}
                   </p>
                 </Card>
               </div>
@@ -407,12 +435,12 @@ export function Renderer({
             <>
               <Card className="p-4">{finder(true)}</Card>
               {s.medicines ? (
-                <Section title={s.medicines.total + " results"}>
+                <Section title={s.medicines.total + ui(" results")}>
                   <Medicines items={s.medicines.items} />
                   {pagination}
                 </Section>
               ) : (
-                <p>Medicine availability is temporarily unavailable.</p>
+                <p>{ui("Medicine availability is temporarily unavailable.")}</p>
               )}
             </>
           )}
@@ -420,7 +448,7 @@ export function Renderer({
           {page === "contact" && visit}
           {(page === "licence" || page === "pharmacist") && (
             <>
-              <p className="text-secondary">{disclaimer}</p>
+              <p className="text-secondary">{ui(disclaimer)}</p>
               <div className="grid gap-4 @2xl:grid-cols-2">
                 {s.records?.items.length ? (
                   s.records.items.map((r, i) => (
@@ -428,8 +456,9 @@ export function Renderer({
                   ))
                 ) : (
                   <Card className="p-6">
-                    No public records to display. Contact the pharmacy for
-                    information.
+                    {ui(
+                      "No public records to display. Contact the pharmacy for information.",
+                    )}
                   </Card>
                 )}
               </div>
@@ -438,18 +467,24 @@ export function Renderer({
           )}
         </motion.div>
         <footer className="border-t bg-card">
+          {d?.footerNote && (
+            <p className="px-6 pt-4 text-center whitespace-pre-line">
+              {d.footerNote}
+            </p>
+          )}
           <p className="text-center text-sm pt-5 px-5">
-            For information only. Confirm medicine availability and pharmacy
-            details directly with the pharmacy.
+            {ui(
+              "For information only. Confirm medicine availability and pharmacy details directly with the pharmacy.",
+            )}
           </p>
           <div className="mx-auto max-w-7xl flex items-center flex-wrap justify-between gap-4 p-6">
             <div>
               <strong>{s.name}</strong>
-              <p className="text-sm text-secondary">{type}</p>
+              <p className="text-sm text-secondary">{ui(type)}</p>
             </div>
-            {link("contact", "Contact pharmacy")}
+            {link("contact", ui("Contact pharmacy"))}
             <span className="text-sm text-secondary">
-              Powered by <strong>Pharmora</strong>
+              {ui("Powered by")} <strong>Pharmora</strong>
             </span>
           </div>
         </footer>

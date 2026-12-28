@@ -65,3 +65,45 @@ strong {
     transition: none !important;
   }
 }
+
+:lang(hi)
+  :is(
+    button,
+    label,
+    summary,
+    option,
+    select,
+    a,
+    h1,
+    h2,
+    h3,
+    h4,
+    strong,
+    span,
+    p,
+    li,
+    dd,
+    dt,
+    td,
+    th,
+    input,
+    textarea
+  ),
+html[lang="hi"] body {
+  font-family: "Noto Sans Devanagari Variable", "Inter Variable", sans-serif;
+  line-height: 1.55;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+html[lang="hi"] :is(button, label, summary) {
+  white-space: normal;
+  height: auto;
+}
+html[lang="hi"] code {
+  font-family: "JetBrains Mono Variable", monospace;
+}
+@media print {
+  .language-bar {
+    display: none;
+  }
+}

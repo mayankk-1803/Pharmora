@@ -1,4 +1,6 @@
 "use client";
+import { useCopy, useIndia } from "@/i18n/copy";
+
 import { useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Eye, X } from "lucide-react";
 import { Button, Card } from "@pharmora/ui";
@@ -68,6 +70,9 @@ function Panel({
   busy,
   clear,
 }: Props & { assessment: Assessment }) {
+  const ui = useCopy();
+  const india = useIndia();
+
   const modal = useRef<HTMLDialogElement>(null);
   const [opened, show] = useState(false),
     [reviewed, accept] = useState(false);
@@ -116,10 +121,16 @@ function Panel({
         />
         <span>
           <span className="sr-only">
-            {c.ok ? "Ready" : c.required ? "Blocking issue" : "Recommendation"}
+            {c.ok
+              ? ui("Ready")
+              : c.required
+                ? ui("Blocking issue")
+                : ui("Recommendation")}
           </span>
-          <strong className="font-medium">{c.label}</strong>
-          {!c.ok && <span className="block mt-1 text-secondary">{c.hint}</span>}
+          <strong className="font-medium">{ui(c.label)}</strong>
+          {!c.ok && (
+            <span className="block mt-1 text-secondary">{ui(c.hint)}</span>
+          )}
         </span>
       </li>
     );
@@ -129,20 +140,20 @@ function Panel({
       <div className="flex gap-3 flex-wrap items-center justify-between">
         <h2 className="font-bold text-lg">
           {history
-            ? "Version " + a.version + (a.current ? " · Live" : "")
-            : "Publication readiness"}
+            ? ui("Version ") + a.version + (a.current ? ui(" · Live") : "")
+            : ui("Publication readiness")}
         </h2>
         {history && (
           <Button variant="ghost" onClick={clear}>
-            Back to draft
+            {ui("Back to draft")}
           </Button>
         )}
       </div>
       {history && (
         <p className="text-sm text-secondary">
-          Published {new Date(a.publishedAt!).toLocaleString("en-IN")} · Studio
-          revision {draft?.revision}. Restoring creates a new version and keeps
-          the saved draft.
+          {ui("Published")} {india.date(a.publishedAt!)}{" "}
+          {ui("· Studio revision")} {draft?.revision}
+          {ui(". Restoring creates a new version and keeps the saved draft.")}
         </p>
       )}
       {draft && (
@@ -171,34 +182,35 @@ function Panel({
             }}
           >
             <Eye size={16} />
-            Review website
+            {ui("Review website")}
           </Button>
         </div>
       )}
       {stale && (
         <p role="alert">
-          The publication or draft changed. Refresh before reviewing.
+          {ui("The publication or draft changed. Refresh before reviewing.")}
         </p>
       )}
       {!data.value && data.pending}
       <p className="font-semibold" role="status">
         {a.ready
-          ? "Ready for owner review"
-          : blockers.length + " blocking issues"}
+          ? ui("Ready for owner review")
+          : blockers.length + ui(" blocking issues")}
       </p>
       <ul className="text-sm">
         {[...blockers, ...a.checks.filter((c) => c.required && c.ok)].map(item)}
       </ul>
       <details>
         <summary className="cursor-pointer text-sm font-semibold">
-          Recommendations ({recommendations.length})
+          {ui("Recommendations (")}
+          {recommendations.length})
         </summary>
         <ul className="text-sm">{recommendations.map(item)}</ul>
       </details>
       <p className="text-sm text-secondary">
-        These internal checks do not certify legal compliance or government
-        approval. Stock availability and approved disclosures use current
-        records.
+        {ui(
+          "These internal checks do not certify legal compliance or government approval. Stock availability and approved disclosures use current records.",
+        )}
       </p>
       {history &&
         draft &&
@@ -212,13 +224,17 @@ function Panel({
                 onClick={() =>
                   ask(
                     "versions/" + source + "/revoke-image",
-                    "Withdraw image approval?",
-                    "This removes the image from every version that uses it. Upload a replacement in Studio to use it again.",
+                    ui("Withdraw image approval?"),
+                    ui(
+                      "This removes the image from every version that uses it. Upload a replacement in Studio to use it again.",
+                    ),
                     { slot },
                   )
                 }
               >
-                Withdraw {slot === "logo" ? "logo" : "hero image"} approval
+                {ui("Withdraw")}{" "}
+                {slot === "logo" ? ui("logo") : ui("hero image")}{" "}
+                {ui("approval")}
               </button>
             ),
         )}
@@ -228,34 +244,39 @@ function Panel({
           onClick={() =>
             ask(
               route,
-              action + "?",
-              "Make this design, text and selected images public at /" +
+              ui(action) + "?",
+              ui("Make this design, text and selected images public at /") +
                 summary.slug +
-                ". Current approved pharmacy information will appear across all six pages.",
+                ui(
+                  ". Current approved pharmacy information will appear across all six pages.",
+                ),
               { review: a.review },
             )
           }
         >
-          {action}
+          {ui(action)}
         </Button>
       )}
       {!reviewed && !a.current && (
         <p className="text-xs text-secondary">
-          Open the preview and confirm your review to enable publication.
+          {ui(
+            "Open the preview and confirm your review to enable publication.",
+          )}
         </p>
       )}
       <dialog
-        aria-label="Final website preview"
+        aria-label={ui("Final website preview")}
         ref={modal}
         onClose={() => show(false)}
         className="m-auto w-screen h-dvh max-w-none max-h-none open:flex flex-col bg-card text-foreground"
       >
         <div className="flex gap-3 items-center p-3 flex-wrap border-b">
           <strong className="mr-auto">
-            Private preview · {history ? "Version " + a.version : "Saved draft"}
+            {ui("Private preview ·")}{" "}
+            {history ? ui("Version ") + a.version : ui("Saved draft")}
           </strong>
           <label className="sr-only" htmlFor="preview-page">
-            Preview page
+            {ui("Preview page")}
           </label>
           <select
             id="preview-page"
@@ -268,13 +289,13 @@ function Panel({
           >
             {keys.map((k) => (
               <option key={k} value={k}>
-                {pages[k]}
+                {ui(pages[k])}
               </option>
             ))}
           </select>
           <Button variant="ghost" onClick={() => modal.current?.close()}>
             <X size={16} />
-            Close
+            {ui("Close")}
           </Button>
         </div>
         <div className="flex-1 overflow-auto min-h-0" key={page + params}>
@@ -302,7 +323,7 @@ function Panel({
                 modal.current?.close();
               }}
             >
-              I reviewed this website
+              {ui("I reviewed this website")}
             </Button>
           </div>
         )}

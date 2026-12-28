@@ -1,4 +1,6 @@
 "use client";
+import { useCopy, useIndia } from "@/i18n/copy";
+
 import { motion } from "motion/react";
 import {
   useCallback,
@@ -39,6 +41,8 @@ export function useOwner() {
 export const refreshDashboard = () =>
   window.dispatchEvent(new Event("workspace-update"));
 export function useResource<T>(path: string) {
+  const ui = useCopy();
+
   const { request } = useOwner();
   const [n, bump] = useState(0);
   const [res, set] = useState<{
@@ -67,21 +71,23 @@ export function useResource<T>(path: string) {
     reload,
     pending: current?.error ? (
       <div role="alert">
-        {current.error}{" "}
+        {ui(current.error)}{" "}
         <Button onClick={reload}>
           <RefreshCw size={16} />
-          Retry
+          {ui("Retry")}
         </Button>
       </div>
     ) : (
       <div role="status">
-        <span className="sr-only">Loading records</span>
+        <span className="sr-only">{ui("Loading records")}</span>
         <Skeleton className="h-64" />
       </div>
     ),
   };
 }
 export function useDirty(dirty: boolean) {
+  const ui = useCopy();
+
   useEffect(() => {
     if (!dirty) return;
     function unload(e: BeforeUnloadEvent) {
@@ -92,7 +98,7 @@ export function useDirty(dirty: boolean) {
       if (
         e.target instanceof Element &&
         e.target.closest("a[href]") &&
-        !confirm("Discard your unsaved changes?")
+        !confirm(ui("Discard your unsaved changes?"))
       ) {
         e.stopPropagation();
         e.preventDefault();
@@ -124,6 +130,8 @@ export function Title({
   subtitle: string;
   children?: ReactNode;
 }) {
+  const ui = useCopy();
+
   const { base } = useOwner();
   return (
     <div>
@@ -132,12 +140,12 @@ export function Title({
         className="inline-flex items-center gap-2 mb-4 text-secondary hover:underline"
       >
         <ArrowLeft size={16} />
-        Back to Dashboard
+        {ui("Back to Dashboard")}
       </Link>
       <div className="flex flex-wrap justify-between items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-          <p className="mt-2 text-secondary">{subtitle}</p>
+          <h1 className="text-2xl font-bold tracking-tight">{ui(title)}</h1>
+          <p className="mt-2 text-secondary">{ui(subtitle)}</p>
         </div>
         {children}
       </div>
@@ -151,6 +159,8 @@ export function Block({
   title: string;
   children: ReactNode;
 }) {
+  const ui = useCopy();
+
   return (
     <motion.div
       className="min-w-0"
@@ -159,19 +169,24 @@ export function Block({
       transition={{ duration: 0.16 }}
     >
       <Card className="min-w-0 p-4 sm:p-6">
-        <h2 className="font-bold text-lg mb-4">{title}</h2>
+        <h2 className="font-bold text-lg mb-4">{ui(title)}</h2>
         {children}
       </Card>
     </motion.div>
   );
 }
 export function Stats({ items }: { items: [string, string | number][] }) {
+  const india = useIndia();
+  const ui = useCopy();
+
   return (
     <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
       {items.map(([label, value]) => (
         <Card key={label} className="p-4 sm:p-5">
-          <p className="text-secondary text-xs font-semibold">{label}</p>
-          <strong className="mt-2 block text-xl">{value}</strong>
+          <p className="text-secondary text-xs font-semibold">{ui(label)}</p>
+          <strong className="mt-2 block text-xl">
+            {typeof value === "number" ? india.number(value) : ui(value)}
+          </strong>
         </Card>
       ))}
     </div>
@@ -190,11 +205,12 @@ export function Fields({
   change: (key: string, v: string) => void;
   error: unknown;
 }) {
+  const ui = useCopy();
+
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       {spec.map(([key, title, type]) => {
-        const required = title.endsWith("*"),
-          label = title.replace("*", "").trim();
+        const required = title.endsWith("*");
         const problem =
           error instanceof FieldError && error.field.split(".").pop() === key
             ? error.message
@@ -205,7 +221,7 @@ export function Fields({
           required,
           value: values[key] ?? "",
           className: control,
-          "aria-label": label,
+          "aria-label": ui(title),
           "aria-invalid": Boolean(problem),
           "aria-describedby": problem ? key + "-issue" : undefined,
         };
@@ -215,20 +231,22 @@ export function Fields({
             className={type === "textarea" ? "sm:col-span-2" : "min-w-0"}
           >
             <label className="font-medium" htmlFor={key}>
-              {title}
+              {ui(title)}
             </label>
             {Array.isArray(type) ? (
               <select {...props} onChange={(e) => change(key, e.target.value)}>
                 {type.map((v) => (
                   <option key={v} value={v}>
-                    {(
-                      {
-                        EXPIRY: "Fixed expiry",
-                        RENEWAL: "Retention / renewal",
-                        NONE: "No specified expiry",
-                        UNKNOWN: "Unknown",
-                      } as Values
-                    )[v] ?? v}
+                    {ui(
+                      (
+                        {
+                          EXPIRY: "Fixed expiry",
+                          RENEWAL: "Retention / renewal",
+                          NONE: "No specified expiry",
+                          UNKNOWN: "Unknown",
+                        } as Values
+                      )[v] ?? v,
+                    )}
                   </option>
                 ))}
               </select>
@@ -248,7 +266,7 @@ export function Fields({
             )}
             {problem && (
               <p id={key + "-issue"} className="text-red-700 dark:text-red-300">
-                {problem}
+                {ui(problem)}
               </p>
             )}
           </div>

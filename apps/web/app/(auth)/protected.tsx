@@ -1,4 +1,6 @@
 "use client";
+import { useCopy, useIndia } from "@/i18n/copy";
+
 import { useEffect, useState } from "react";
 import { Button, Card, Skeleton } from "@pharmora/ui";
 import { ShieldCheck } from "lucide-react";
@@ -12,6 +14,9 @@ type Session = {
   createdAt: string;
 };
 export function Protected({ area }: { area: "super-admin" | "security" }) {
+  const ui = useCopy();
+  const india = useIndia();
+
   const [profile, set] = useState<Profile>(),
     [sessions, list] = useState<Session[]>([]),
     [error, fail] = useState(""),
@@ -78,7 +83,7 @@ export function Protected({ area }: { area: "super-admin" | "security" }) {
   if (!profile)
     return error ? (
       <p role="alert">
-        {error} <Link href="/login">Sign in</Link>
+        {ui(error)} <Link href="/login">{ui("Sign in")}</Link>
       </p>
     ) : (
       <Skeleton className="h-40" />
@@ -87,7 +92,7 @@ export function Protected({ area }: { area: "super-admin" | "security" }) {
     <div className="space-y-6">
       <ShieldCheck className="text-blue-500" size={44} />
       <h1 className="font-bold text-3xl">
-        {security ? "Account security" : "Super-admin access confirmed"}
+        {security ? ui("Account security") : ui("Super-admin access confirmed")}
       </h1>
       <p className="break-words text-secondary">
         {profile.fullName} · {profile.email}
@@ -103,41 +108,43 @@ export function Protected({ area }: { area: "super-admin" | "security" }) {
       {security &&
         profile.onboardingStatus === "PENDING" &&
         profile.platformRole === "USER" && (
-          <Link href="/onboarding">Resume pharmacy setup</Link>
+          <Link href="/onboarding">{ui("Resume pharmacy setup")}</Link>
         )}
       {security ? (
         <>
           <Card className="p-5 space-y-4">
-            <h2 className="text-xl font-bold">Active sessions</h2>
+            <h2 className="text-xl font-bold">{ui("Active sessions")}</h2>
             {sessions.map((s) => (
               <div key={s.id} className="border-t pt-4 text-sm break-words">
-                <strong>{s.current ? "This device" : "Other session"}</strong>
+                <strong>
+                  {s.current ? ui("This device") : ui("Other session")}
+                </strong>
                 <p className="text-secondary">
-                  {s.userAgent} · {new Date(s.createdAt).toLocaleString()}
+                  {s.userAgent} · {india.date(s.createdAt)}
                 </p>
                 <Button
                   variant="ghost"
                   disabled={busy}
                   onClick={() => act("sessions/" + s.id, s)}
                 >
-                  Revoke session
+                  {ui("Revoke session")}
                 </Button>
               </div>
             ))}
             <Button disabled={busy} onClick={() => act("logout-all")}>
-              Sign out everywhere
+              {ui("Sign out everywhere")}
             </Button>
           </Card>
           <Form mode="change-password" />
         </>
       ) : (
         <Button asChild>
-          <Link href="/account/security">Account security</Link>
+          <Link href="/account/security">{ui("Account security")}</Link>
         </Button>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{ui(error)}</p>}
       <Button variant="ghost" disabled={busy} onClick={() => act("logout")}>
-        Sign out
+        {ui("Sign out")}
       </Button>
     </div>
   );

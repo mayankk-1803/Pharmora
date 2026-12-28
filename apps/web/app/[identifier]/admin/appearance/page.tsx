@@ -1,4 +1,6 @@
 "use client";
+import { useCopy } from "@/i18n/copy";
+
 import { useState, useRef, useEffect } from "react";
 import { motion, MotionConfig } from "motion/react";
 import {
@@ -50,6 +52,8 @@ function Editor({
   presets: Design[];
   reload: () => void;
 }) {
+  const ui = useCopy();
+
   const { request } = useOwner();
   const [saved, save] = useState(initial),
     [draft, set] = useState(initial),
@@ -83,7 +87,18 @@ function Editor({
   const dirty = JSON.stringify(d) !== JSON.stringify(saved.design);
   useDirty(dirty);
   const ratio = contrast(d.footerBackground, d.footerText);
-  const valid = ratio >= 4.5 && !/[<>]/.test(d.heading + d.description);
+  const valid =
+    ratio >= 4.5 &&
+    !/[<>]/.test(
+      [
+        d.heading,
+        d.description,
+        d.headingHi,
+        d.descriptionHi,
+        d.footerNote,
+        d.footerNoteHi,
+      ].join(""),
+    );
   function update(patch: Partial<Design>) {
     notify("");
     fail("");
@@ -119,16 +134,16 @@ function Editor({
         design: { ...d, [slot]: result.id },
         images: { ...draft.images, [slot]: result.src },
       });
-      notify("Image ready. Save the draft to keep it.");
+      notify(ui("Image ready. Save the draft to keep it."));
     });
   }
   function commit(reset = false) {
     if (
       reset &&
       !confirm(
-        "Replace your saved draft and unsaved edits with " +
+        ui("Replace your saved draft and unsaved edits with ") +
           names[d.preset] +
-          " defaults?",
+          ui(" defaults?"),
       )
     )
       return;
@@ -141,7 +156,7 @@ function Editor({
       );
       save(next);
       set(next);
-      notify(reset ? "Preset defaults saved." : "Draft saved.");
+      notify(reset ? ui("Preset defaults saved.") : ui("Draft saved."));
     });
   }
   const navigate: Navigate = (p, q) => {
@@ -154,7 +169,7 @@ function Editor({
     <div
       tabIndex={0}
       ref={frame}
-      aria-label="Interactive website preview"
+      aria-label={ui("Interactive website preview")}
       role="region"
       className={
         "overflow-auto bg-muted min-w-0 " + (full ? "flex-1" : "h-[70dvh] p-2")
@@ -184,14 +199,14 @@ function Editor({
   );
   const picker = (
     <select
-      aria-label="Preview page"
+      aria-label={ui("Preview page")}
       className="rounded-xl bg-card border px-3 min-h-10 text-sm"
       value={page}
       onChange={(e) => navigate(e.target.value as SitePage, {})}
     >
       {keys.map((k) => (
         <option key={k} value={k}>
-          {pages[k]}
+          {ui(pages[k])}
         </option>
       ))}
     </select>
@@ -200,8 +215,8 @@ function Editor({
     <MotionConfig reducedMotion="user">
       <div className="grid min-w-0 gap-4">
         <Title
-          title="Website Studio"
-          subtitle="Private draft · Changes stay private when saved."
+          title={ui("Website Studio")}
+          subtitle={ui("Private draft · Changes stay private when saved.")}
         >
           <div className="flex flex-wrap gap-2 items-center">
             <span
@@ -212,10 +227,10 @@ function Editor({
               }
             >
               {busy
-                ? "Working…"
+                ? ui("Working…")
                 : dirty
-                  ? "Unsaved changes"
-                  : "Revision " + saved.revision}
+                  ? ui("Unsaved changes")
+                  : ui("Revision ") + saved.revision}
             </span>
             <Button
               variant="ghost"
@@ -223,43 +238,43 @@ function Editor({
               onClick={() => commit(true)}
             >
               <RotateCcw size={16} />
-              Reset to default
+              {ui("Reset to default")}
             </Button>
             <Button
               disabled={busy || !dirty || !valid}
               onClick={() => commit()}
             >
               <Save size={16} />
-              Save draft
+              {ui("Save draft")}
             </Button>
           </div>
         </Title>
-        {notice && <p role="status">{notice}</p>}
+        {notice && <p role="status">{ui(notice)}</p>}
         {error && (
           <div role="alert" className="p-3 rounded-xl border bg-card">
-            {error}{" "}
+            {ui(error)}{" "}
             <button
               disabled={busy}
               className="underline"
               onClick={() => {
                 if (
                   !dirty ||
-                  confirm("Discard local edits and load the latest draft?")
+                  confirm(ui("Discard local edits and load the latest draft?"))
                 )
                   reload();
               }}
             >
-              Load latest draft
+              {ui("Load latest draft")}
             </button>
           </div>
         )}
         {!valid && (
           <p role="alert">
             {ratio < 4.5
-              ? "Footer contrast is " +
+              ? ui("Footer contrast is ") +
                 ratio.toFixed(2) +
-                ":1. Adjust text or background to reach 4.5:1."
-              : "Use plain text without angle brackets."}
+                ui(":1. Adjust text or background to reach 4.5:1.")
+              : ui("Use plain text without angle brackets.")}
           </p>
         )}
         <div className="grid min-w-0 gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] items-start">
@@ -267,7 +282,7 @@ function Editor({
             disabled={busy}
             className="min-w-0 rounded-2xl border bg-card text-sm shadow-sm overflow-auto max-h-[40dvh] lg:max-h-[78dvh]"
           >
-            <legend className="sr-only">Customize website</legend>
+            <legend className="sr-only">{ui("Customize website")}</legend>
             <Customize
               d={d}
               presets={presets}
@@ -280,14 +295,14 @@ function Editor({
               {picker}
               <div
                 role="group"
-                aria-label="Preview size"
+                aria-label={ui("Preview size")}
                 className="flex items-center rounded-xl bg-muted p-1"
               >
                 {devices.map(([label, Icon, w]) => (
                   <button
                     key={w}
-                    title={label + " · " + w + " px"}
-                    aria-label={label}
+                    title={ui(label) + " · " + w + ui(" px")}
+                    aria-label={ui(label)}
                     aria-pressed={width === w}
                     onClick={() => resize(w)}
                     className="p-2 rounded-lg aria-pressed:bg-card aria-pressed:shadow-sm"
@@ -301,7 +316,7 @@ function Editor({
                 aria-pressed={fit}
                 onClick={() => setFit(!fit)}
               >
-                Fit width
+                {ui("Fit width")}
               </button>
               <Button
                 className="ml-auto"
@@ -312,7 +327,7 @@ function Editor({
                 }}
               >
                 <Maximize2 size={16} />
-                Full preview
+                {ui("Full preview")}
               </Button>
             </div>
             {!full && preview}
@@ -320,20 +335,20 @@ function Editor({
         </div>
         <dialog
           ref={dialog}
-          aria-label="Full website preview"
+          aria-label={ui("Full website preview")}
           className="m-auto max-w-none max-h-none w-screen h-dvh open:flex flex-col bg-card text-foreground"
           onClose={() => expand(false)}
         >
           <div className="flex flex-wrap items-center gap-3 p-2 border-b">
             {full && picker}
-            <span className="text-xs">Private preview</span>
+            <span className="text-xs">{ui("Private preview")}</span>
             <Button
               variant="ghost"
               className="ml-auto"
               onClick={() => dialog.current?.close()}
             >
               <X size={16} />
-              Close
+              {ui("Close")}
             </Button>
           </div>
           {full && preview}

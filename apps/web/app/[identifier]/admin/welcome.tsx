@@ -1,4 +1,6 @@
 "use client";
+import { useCopy } from "@/i18n/copy";
+
 import {
   useContext,
   createContext,
@@ -33,6 +35,8 @@ export const Workspace = createContext<{
   base: string;
 } | null>(null);
 export function ViewSite() {
+  const ui = useCopy();
+
   const ctx = useContext(Workspace);
   if (!ctx?.data.website) return null;
   return (
@@ -41,7 +45,7 @@ export function ViewSite() {
       className="inline-flex items-center gap-2 text-secondary rounded-xl border px-3 min-h-11"
     >
       <ExternalLink size={16} />
-      Preview website
+      {ui("Preview website")}
     </Link>
   );
 }
@@ -71,6 +75,8 @@ function Frame({
   profile: Profile;
   children: ReactNode;
 }) {
+  const ui = useCopy();
+
   const [compact, toggle] = useState(false),
     [error, fail] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -95,14 +101,14 @@ function Frame({
         href="/account/security"
       >
         <ShieldCheck size={18} />
-        Account security
+        {ui("Account security")}
       </Link>
       <button
         className="flex items-center gap-3 p-3 hover:bg-muted rounded-xl w-full"
         onClick={logout}
       >
         <LogOut size={18} />
-        Sign out
+        {ui("Sign out")}
       </button>
     </>
   );
@@ -126,10 +132,10 @@ function Frame({
             variant="ghost"
             aria-label={
               mobile
-                ? "Close navigation"
+                ? ui("Close navigation")
                 : small
-                  ? "Expand sidebar"
-                  : "Collapse sidebar"
+                  ? ui("Expand sidebar")
+                  : ui("Collapse sidebar")
             }
             onClick={() =>
               mobile ? dialog.current?.close() : toggle(!compact)
@@ -149,7 +155,7 @@ function Frame({
             </div>
           </div>
         )}
-        <nav aria-label="Workspace" className="flex-1">
+        <nav aria-label={ui("Workspace")} className="flex-1">
           {sections.map((s) => {
             const soon =
               s.path &&
@@ -164,10 +170,10 @@ function Frame({
                 "qr",
                 "imports",
               ].includes(s.path);
-            const label = s.label + (soon ? " · Coming soon" : "");
+            const label = ui(s.label) + (soon ? ui(" · Coming soon") : "");
             const link = (
               <Link
-                aria-label={label}
+                aria-label={ui(label)}
                 aria-current={active === s ? "page" : undefined}
                 onClick={() => dialog.current?.close()}
                 className="flex items-center gap-2.5 rounded-xl px-3 min-h-11 text-secondary font-medium hover:bg-muted aria-[current]:bg-primary aria-[current]:text-white"
@@ -176,8 +182,10 @@ function Frame({
                 <s.icon size={18} />
                 {!small && (
                   <>
-                    {s.label}
-                    {soon && <span className="ml-auto text-xs">Soon</span>}
+                    {ui(s.label)}
+                    {soon && (
+                      <span className="ml-auto text-xs">{ui("Soon")}</span>
+                    )}
                   </>
                 )}
               </Link>
@@ -186,10 +194,10 @@ function Frame({
               <div key={s.path}>
                 {s.group && !small && (
                   <p className="px-3 mt-4 mb-1 text-[11px] font-bold uppercase tracking-wider text-secondary">
-                    {s.group}
+                    {ui(s.group)}
                   </p>
                 )}
-                {small ? <Tooltip label={label}>{link}</Tooltip> : link}
+                {small ? <Tooltip label={ui(label)}>{link}</Tooltip> : link}
               </div>
             );
           })}
@@ -197,15 +205,22 @@ function Frame({
         <div className="border-t pt-2">
           {small ? (
             <>
-              <Tooltip label="Account security">
+              <Tooltip label={ui("Account security")}>
                 <Button asChild variant="ghost">
-                  <Link aria-label="Account security" href="/account/security">
+                  <Link
+                    aria-label={ui("Account security")}
+                    href="/account/security"
+                  >
                     <ShieldCheck size={18} />
                   </Link>
                 </Button>
               </Tooltip>
-              <Tooltip label="Sign out">
-                <Button variant="ghost" aria-label="Sign out" onClick={logout}>
+              <Tooltip label={ui("Sign out")}>
+                <Button
+                  variant="ghost"
+                  aria-label={ui("Sign out")}
+                  onClick={logout}
+                >
                   <LogOut size={18} />
                 </Button>
               </Tooltip>
@@ -231,7 +246,7 @@ function Frame({
           </motion.aside>
           <dialog
             ref={dialog}
-            aria-label="Pharmacy navigation"
+            aria-label={ui("Pharmacy navigation")}
             onClick={(e) => {
               if (e.target === e.currentTarget) dialog.current?.close();
             }}
@@ -244,7 +259,7 @@ function Frame({
               <Button
                 className="lg:hidden"
                 variant="ghost"
-                aria-label="Open navigation"
+                aria-label={ui("Open navigation")}
                 onClick={() => dialog.current?.showModal()}
               >
                 <Menu size={20} />
@@ -252,21 +267,21 @@ function Frame({
               <div className="min-w-0 mr-auto">
                 <strong className="block truncate">{data.pharmacy.name}</strong>
                 <nav
-                  aria-label="Breadcrumb"
+                  aria-label={ui("Breadcrumb")}
                   className="text-xs text-secondary truncate"
                 >
-                  <Link href={base}>Home</Link> / {active?.label}
+                  <Link href={base}>{ui("Home")}</Link> / {ui(active?.label)}
                 </nav>
               </div>
               <span className="bg-muted rounded-full px-2 py-1 text-xs font-semibold capitalize">
-                {data.website?.status.toLowerCase() ?? "No site"}
+                {ui(data.website?.status.toLowerCase() ?? "No site")}
               </span>
               <div className="hidden md:block">
                 <ViewSite />
               </div>
               <Button
                 variant="ghost"
-                aria-label="Toggle theme"
+                aria-label={ui("Toggle theme")}
                 onClick={() =>
                   setTheme(resolvedTheme === "dark" ? "light" : "dark")
                 }
@@ -288,7 +303,7 @@ function Frame({
                 }}
               >
                 <summary
-                  aria-label="Account menu"
+                  aria-label={ui("Account menu")}
                   className="flex cursor-pointer items-center gap-2"
                 >
                   <span className="grid place-items-center size-11 rounded-full bg-blue-900 text-white font-bold">
@@ -307,7 +322,7 @@ function Frame({
                       className="block p-3 underline"
                       href="/account/security"
                     >
-                      Switch pharmacy
+                      {ui("Switch pharmacy")}
                     </Link>
                   )}
                   {account}
@@ -316,7 +331,7 @@ function Frame({
             </header>
             {error && (
               <p role="alert" className="p-4">
-                Could not sign out. Try again.
+                {ui("Could not sign out. Try again.")}
               </p>
             )}
             <main className="max-w-[1480px] mx-auto p-4 sm:p-7 xl:p-9">

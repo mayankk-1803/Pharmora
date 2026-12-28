@@ -1,9 +1,13 @@
 "use client";
+import { useCopy } from "@/i18n/copy";
+
 import { Plus, Moon, Sun } from "lucide-react";
 import { Button, useTheme } from "@pharmora/ui";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 export default function Layout({ children }: { children: React.ReactNode }) {
+  const ui = useCopy();
+
   const { resolvedTheme, setTheme } = useTheme(),
     reduce = useReducedMotion();
   return (
@@ -20,7 +24,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <Button
             variant="ghost"
             className="lg:hover:bg-white/15"
-            aria-label="Toggle theme"
+            aria-label={ui("Toggle theme")}
             onClick={() =>
               setTheme(resolvedTheme === "dark" ? "light" : "dark")
             }
@@ -98,9 +102,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             />
           </svg>
           <h2 className="text-4xl xl:text-5xl tracking-tight font-bold leading-tight">
-            The Digital Era
+            {ui("The Digital Era")}
             <br />
-            of Pharmacy.
+            {ui("of Pharmacy.")}
           </h2>
         </div>
       </aside>

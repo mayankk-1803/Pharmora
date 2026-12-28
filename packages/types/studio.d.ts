@@ -18,6 +18,10 @@ export interface Design {
   alignment: "left" | "center" | "right";
   sticky: boolean;
   heading: string;
+  headingHi?: string;
+  descriptionHi?: string;
+  footerNote?: string;
+  footerNoteHi?: string;
   description: string;
   logo: string;
   heroImage: string;

@@ -1,4 +1,6 @@
 "use client";
+import { useCopy } from "@/i18n/copy";
+
 import { useState } from "react";
 import { Button, Card } from "@pharmora/ui";
 import type {
@@ -24,6 +26,8 @@ function Switch({
   checked: boolean;
   set: (v: boolean) => void;
 }) {
+  const ui = useCopy();
+
   return (
     <label className="flex gap-2 items-center min-h-11 cursor-pointer">
       <input
@@ -32,7 +36,7 @@ function Switch({
         checked={checked}
         onChange={(e) => set(e.target.checked)}
       />
-      {label}
+      {ui(label)}
     </label>
   );
 }
@@ -45,11 +49,17 @@ function Business({
   save: (body: object) => void;
   busy: boolean;
 }) {
+  const ui = useCopy();
+
   const [about, describe] = useState(initial.about),
     [logo, showLogo] = useState(initial.logo),
     [whatsapp, allow] = useState(initial.whatsapp);
   const [services, offer] = useState(initial.services.join("\n")),
     [facilities, provide] = useState(initial.facilities.join("\n"));
+  const [servicesHi, offerHi] = useState(initial.servicesHi?.join("\n") ?? ""),
+    [facilitiesHi, provideHi] = useState(
+      initial.facilitiesHi?.join("\n") ?? "",
+    );
   const lines = (s: string) =>
     s
       .split("\n")
@@ -70,38 +80,45 @@ function Business({
           logo,
           whatsapp,
           services: lines(services),
+          servicesHi: servicesHi.split("\n"),
+          facilitiesHi: facilitiesHi.split("\n"),
           facilities: lines(facilities),
         });
       }}
     >
-      <h3 className="font-bold">Business details</h3>
+      <h3 className="font-bold">{ui("Business details")}</h3>
       <p>
-        Business name, type, address, business contacts and hours appear
-        automatically. Review optional details again after editing the pharmacy
-        profile.
+        {ui(
+          "Business name, type, address, business contacts and hours appear automatically. Review optional details again after editing the pharmacy profile.",
+        )}
       </p>
       <Switch
-        label="Show description, establishment year and hospital details"
+        label={ui("Show description, establishment year and hospital details")}
         checked={about}
         set={describe}
       />
       {initial.hasWhatsapp && (
-        <Switch label="Show business WhatsApp" checked={whatsapp} set={allow} />
+        <Switch
+          label={ui("Show business WhatsApp")}
+          checked={whatsapp}
+          set={allow}
+        />
       )}
       {initial.hasLogo && (
         <Switch
-          label="Approve a public thumbnail of the current logo"
+          label={ui("Approve a public thumbnail of the current logo")}
           checked={logo}
           set={showLogo}
         />
       )}
       <p className="text-secondary">
-        Only list services and facilities you provide. Enter one per line, up to
-        20 per field and 80 characters per line.
+        {ui(
+          "Only list services and facilities you provide. Enter one per line, up to 20 per field and 80 characters per line.",
+        )}
       </p>
       <div className="grid sm:grid-cols-2 gap-3">
         <label>
-          Services
+          {ui("Services")}
           <textarea
             className={control}
             rows={4}
@@ -110,7 +127,7 @@ function Business({
           />
         </label>
         <label>
-          Facilities
+          {ui("Facilities")}
           <textarea
             rows={4}
             className={control}
@@ -119,8 +136,33 @@ function Business({
           />
         </label>
       </div>
+      <p>
+        {ui(
+          "Match Hindi entries to English lines. Leave a line blank to use English.",
+        )}
+      </p>
+      <div className="grid sm:grid-cols-2 gap-3">
+        <label>
+          {ui("Services in Hindi")}
+          <textarea
+            className={control}
+            rows={4}
+            value={servicesHi}
+            onChange={(e) => offerHi(e.target.value)}
+          />
+        </label>
+        <label>
+          {ui("Facilities in Hindi")}
+          <textarea
+            className={control}
+            rows={4}
+            value={facilitiesHi}
+            onChange={(e) => provideHi(e.target.value)}
+          />
+        </label>
+      </div>
       <Button disabled={busy} className="justify-self-start">
-        Save business display
+        {ui("Save business display")}
       </Button>
     </form>
   );
@@ -134,6 +176,8 @@ function Choices({
   save: (body: object) => void;
   busy: boolean;
 }) {
+  const ui = useCopy();
+
   const [page, go] = useState(1);
   const { value, pending } = useResource<StockPage<DisplayChoice>>(
     "website/choices?kind=" + kind + "&page=" + page + "&limit=8",
@@ -141,13 +185,13 @@ function Choices({
   return (
     <section className="grid gap-3">
       <h3 className="font-bold">
-        {kind === "licences" ? "Drug licences" : "Active pharmacists"}
+        {kind === "licences" ? ui("Drug licences") : ui("Active pharmacists")}
       </h3>
       {!value ? (
         pending
       ) : (
         <>
-          {!value.items.length && <p>No eligible records.</p>}
+          {!value.items.length && <p>{ui("No eligible records.")}</p>}
           {value.items.map((r) => {
             const update = (approved: boolean, photo: boolean) =>
               save({
@@ -161,7 +205,7 @@ function Choices({
             return (
               <div key={r.id} className="border-t py-3 grid gap-2">
                 <p>
-                  {r.label} · {r.approved ? "Approved" : "Private"}
+                  {r.label} · {r.approved ? ui("Approved") : ui("Private")}
                 </p>
                 <div className="flex gap-2 flex-wrap">
                   <Button
@@ -169,7 +213,9 @@ function Choices({
                     variant="ghost"
                     onClick={() => update(!r.approved, false)}
                   >
-                    {r.approved ? "Hide record" : "Approve public details"}
+                    {r.approved
+                      ? ui("Hide record")
+                      : ui("Approve public details")}
                   </Button>
                   {r.approved && r.hasPhoto && (
                     <Button
@@ -178,8 +224,8 @@ function Choices({
                       onClick={() => update(true, !r.photo)}
                     >
                       {r.photo
-                        ? "Hide photo"
-                        : "Approve public photo thumbnail"}
+                        ? ui("Hide photo")
+                        : ui("Approve public photo thumbnail")}
                     </Button>
                   )}
                 </div>
@@ -193,14 +239,14 @@ function Choices({
                 variant="ghost"
                 onClick={() => go(page - 1)}
               >
-                Previous
+                {ui("Previous")}
               </Button>
               <Button
                 disabled={page * value.limit >= value.total}
                 variant="ghost"
                 onClick={() => go(page + 1)}
               >
-                Next
+                {ui("Next")}
               </Button>
             </div>
           )}
@@ -210,6 +256,8 @@ function Choices({
   );
 }
 export function Display({ updated }: { updated: Saved }) {
+  const ui = useCopy();
+
   const { request } = useOwner();
   const { value, pending, reload } =
     useResource<DisplaySettings>("website/display");
@@ -234,18 +282,19 @@ export function Display({ updated }: { updated: Saved }) {
   }
   return (
     <Card className="p-5 grid gap-6">
-      <h2 className="text-xl font-bold">Public display preferences</h2>
+      <h2 className="text-xl font-bold">{ui("Public display preferences")}</h2>
       <p>
-        Approve only details you have permission to display. Record approvals
-        include licence or registration numbers, issuing authority and dates.
-        Pharmacist profiles also include names, qualifications and designation.
-        Edits require renewed approval. Original files stay private.
+        {ui(
+          "Approve only details you have permission to display. Record approvals include licence or registration numbers, issuing authority and dates. Pharmacist profiles also include names, qualifications and designation. Edits require renewed approval. Original files stay private.",
+        )}
       </p>
-      <p role="status">{note}</p>
+      <p role="status">{ui(note)}</p>
       {value ? (
         <>
           <Business initial={value} save={save} busy={busy} />
-          <p className="text-secondary">Record choices save immediately.</p>
+          <p className="text-secondary">
+            {ui("Record choices save immediately.")}
+          </p>
           <Choices
             key={"l" + revision}
             kind="licences"

@@ -1,4 +1,6 @@
 "use client";
+import { useCopy, useIndia } from "@/i18n/copy";
+
 import { useState } from "react";
 import { Button, Card } from "@pharmora/ui";
 import type {
@@ -11,13 +13,7 @@ import type {
 import { Block, control, useResource } from "../controls";
 import { Uploads } from "../uploads";
 import { moves, type Open } from "./editor";
-export const when = (value?: string) =>
-  value
-    ? new Date(value).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) +
-      " IST"
-    : "No movements";
-const price = (n: number | null) =>
-  n == null ? "—" : "₹" + (n / 100).toFixed(2);
+
 export function pack(m: Medicine) {
   return [
     m.packaging,
@@ -36,10 +32,12 @@ export function Pager({
   data: StockPage<unknown>;
   change: (n: number) => void;
 }) {
+  const ui = useCopy();
+
   const { page, total, limit } = data;
   return (
     <nav
-      aria-label="Results pages"
+      aria-label={ui("Results pages")}
       className="flex flex-wrap items-center justify-between gap-2"
     >
       <Button
@@ -47,22 +45,25 @@ export function Pager({
         disabled={page === 1}
         onClick={() => change(page - 1)}
       >
-        Previous
+        {ui("Previous")}
       </Button>
       <span>
-        {total} results · Page {page} of {Math.max(1, Math.ceil(total / limit))}
+        {total} {ui("results · Page")} {page} {ui("of")}{" "}
+        {Math.max(1, Math.ceil(total / limit))}
       </span>
       <Button
         variant="ghost"
         disabled={page * limit >= total}
         onClick={() => change(page + 1)}
       >
-        Next
+        {ui("Next")}
       </Button>
     </nav>
   );
 }
 export function Status({ item }: { item: InventoryItem }) {
+  const ui = useCopy();
+
   return (
     <span
       className={
@@ -74,11 +75,14 @@ export function Status({ item }: { item: InventoryItem }) {
             : "bg-muted text-foreground")
       }
     >
-      {item.status.replaceAll("_", " ")}
+      {ui(item.status.replaceAll("_", " "))}
     </span>
   );
 }
 export function ProductDetails({ med, open }: { med: Medicine; open: Open }) {
+  const india = useIndia();
+  const ui = useCopy();
+
   return (
     <Block title={med.name}>
       <div className="grid gap-4">
@@ -86,21 +90,29 @@ export function ProductDetails({ med, open }: { med: Medicine; open: Open }) {
           {med.generic} · {med.form} · {med.category}
         </p>
         <p className="whitespace-pre-line">{med.composition}</p>
-        {med.brand && <p>Brand · {med.brand}</p>}
+        {med.brand && (
+          <p>
+            {ui("Brand ·")} {med.brand}
+          </p>
+        )}
         <p>{pack(med)}</p>
         <p>
-          Made by {med.manufacturer}{" "}
-          {med.marketer && " · Marketed by " + med.marketer}
+          {ui("Made by")} {med.manufacturer}{" "}
+          {med.marketer && ui(" · Marketed by ") + med.marketer}
         </p>
         <p>
-          Barcode {med.barcode || "—"} · SKU {med.sku || "—"} · Product ID{" "}
-          {med.productId || "—"}
+          {ui("Barcode")} {med.barcode || "—"} {ui("· SKU")} {med.sku || "—"}{" "}
+          {ui("· Product ID")} {med.productId || "—"}
         </p>
-        <p>Owner classification · {med.classification || "Unspecified"}</p>
+        <p>
+          {ui("Owner classification ·")}{" "}
+          {med.classification || ui("Unspecified")}
+        </p>
         {med.description && <p>{med.description}</p>}
         <p className="text-secondary">
-          {med.archivedAt ? "Archived" : "Active"} · Created{" "}
-          {when(med.createdAt)} · Updated {when(med.updatedAt)}
+          {med.archivedAt ? ui("Archived") : ui("Active")} {ui("· Created")}{" "}
+          {india.stamp(med.createdAt) ?? ui("No movements")} {ui("· Updated")}{" "}
+          {india.stamp(med.updatedAt) ?? ui("No movements")}
         </p>
         <Uploads
           path={"medicines/" + med.id + "/media"}
@@ -112,11 +124,11 @@ export function ProductDetails({ med, open }: { med: Medicine; open: Open }) {
           {!med.archivedAt && (
             <>
               <Button onClick={() => open({ kind: "medicine", med })}>
-                Edit medicine
+                {ui("Edit medicine")}
               </Button>
               {!med.linked && (
                 <Button onClick={() => open({ kind: "attach", med })}>
-                  Add to inventory
+                  {ui("Add to inventory")}
                 </Button>
               )}
             </>
@@ -125,7 +137,7 @@ export function ProductDetails({ med, open }: { med: Medicine; open: Open }) {
             variant="ghost"
             onClick={() => open({ kind: "state", row: med })}
           >
-            {med.archivedAt ? "Restore" : "Archive"}
+            {med.archivedAt ? ui("Restore") : ui("Archive")}
           </Button>
         </div>
       </div>
@@ -139,6 +151,9 @@ export function History({
   item?: InventoryItem;
   batch?: StockBatch;
 }) {
+  const ui = useCopy();
+  const india = useIndia();
+
   const [page, go] = useState(1),
     [type, filter] = useState("");
   const path =
@@ -150,9 +165,11 @@ export function History({
     (type ? "&type=" + type : "");
   const { value, pending } = useResource<StockPage<Movement>>(path);
   return (
-    <Block title={batch ? "History · " + batch.number : "Movement history"}>
+    <Block
+      title={batch ? ui("History · ") + batch.number : ui("Movement history")}
+    >
       <label>
-        Movement type
+        {ui("Movement type")}
         <select
           className={control + " mb-4"}
           value={type}
@@ -161,10 +178,10 @@ export function History({
             go(1);
           }}
         >
-          <option value="">All movements</option>
+          <option value="">{ui("All movements")}</option>
           {moves.map((t) => (
             <option key={t} value={t}>
-              {t.replaceAll("_", " ")}
+              {ui(t.replaceAll("_", " "))}
             </option>
           ))}
         </select>
@@ -174,32 +191,37 @@ export function History({
       ) : (
         <>
           {!value.items.length && (
-            <p>No movements recorded for this selection.</p>
+            <p>{ui("No movements recorded for this selection.")}</p>
           )}
           {value.items.map((r) => (
             <article key={r.id} className="border-t py-4 grid gap-1">
               <h3 className="font-bold">
-                {r.medicineName} · {r.type.replaceAll("_", " ")}{" "}
-                {r.batchNumber && " · Batch " + r.batchNumber}
+                {r.medicineName} · {ui(r.type.replaceAll("_", " "))}{" "}
+                {r.batchNumber && ui(" · Batch ") + r.batchNumber}
               </h3>
               <p>
-                {r.entered} {r.unit} × {r.factor} = {r.quantity} {r.baseUnit}
+                {india.number(r.entered)} {r.unit} × {r.factor} ={" "}
+                {india.number(r.quantity)} {r.baseUnit}
               </p>
               <p>
-                On hand {r.previous} → {r.resulting} · Damaged{" "}
-                {r.previousDamaged} → {r.damaged} · Quarantined{" "}
-                {r.previousQuarantined} → {r.quarantined}
+                {ui("On hand")} {india.number(r.previous)} →{" "}
+                {india.number(r.resulting)} {ui("· Damaged")}{" "}
+                {india.number(r.previousDamaged)} → {india.number(r.damaged)}{" "}
+                {ui("· Quarantined")} {india.number(r.previousQuarantined)} →{" "}
+                {india.number(r.quarantined)}
               </p>
               {r.batchId && (
                 <p>
-                  Batch on hand {r.batchBefore} → {r.batchAfter} · Damaged{" "}
-                  {r.batchDamagedBefore} → {r.batchDamagedAfter} · Quarantined{" "}
+                  {ui("Batch on hand")} {r.batchBefore} → {r.batchAfter}{" "}
+                  {ui("· Damaged")} {r.batchDamagedBefore} →{" "}
+                  {r.batchDamagedAfter} {ui("· Quarantined")}{" "}
                   {r.batchQuarantinedBefore} → {r.batchQuarantinedAfter}
                 </p>
               )}
               <p>{r.reason}</p>
               <small className="text-secondary">
-                {when(r.createdAt)} · Actor {r.actorId} · Entry {r.id}
+                {india.stamp(r.createdAt) ?? ui("No movements")} {ui("· Actor")}{" "}
+                {r.actorId} {ui("· Entry")} {r.id}
               </small>
             </article>
           ))}
@@ -218,6 +240,8 @@ function Actions({
   batch?: StockBatch;
   open: Open;
 }) {
+  const ui = useCopy();
+
   return (
     <div className="flex flex-wrap gap-1">
       {[
@@ -230,7 +254,7 @@ function Actions({
           variant={type === "STOCK_IN" ? "default" : "ghost"}
           onClick={() => open({ kind: "move", item, batch, type })}
         >
-          {label}
+          {ui(label)}
         </Button>
       ))}
     </div>
@@ -245,23 +269,27 @@ function Batches({
   open: Open;
   history: (batch: StockBatch) => void;
 }) {
+  const ui = useCopy();
+  const india = useIndia();
+
   const [page, go] = useState(1);
   const { value, pending } = useResource<StockPage<StockBatch>>(
     "inventory/" + item.id + "/batches?page=" + page,
   );
   return (
-    <Block title="Batches by expiry">
+    <Block title={ui("Batches by expiry")}>
       <div className="grid gap-4">
         <p>
-          First expiry, first out · {item.fefo ?? "No eligible batch"} · Warning
-          window {item.warningDays} days
+          {ui("First expiry, first out ·")}{" "}
+          {item.fefo ?? ui("No eligible batch")} {ui("· Warning window")}{" "}
+          {item.warningDays} {ui("days")}
         </p>
         {!item.archivedAt && (
           <Button
             className="justify-self-start"
             onClick={() => open({ kind: "batch", item })}
           >
-            Add batch
+            {ui("Add batch")}
           </Button>
         )}
         {!value ? (
@@ -269,23 +297,27 @@ function Batches({
         ) : (
           <>
             {!value.items.length && (
-              <p>Add a batch before recording opening stock.</p>
+              <p>{ui("Add a batch before recording opening stock.")}</p>
             )}
             {value.items.map((b) => (
               <Card key={b.id} className="p-4 grid gap-3">
                 <h3 className="font-bold">
-                  {b.number} · {b.status} · Expires {b.expiry}
+                  {b.number} · {ui(b.status)} {ui("· Expires")}{" "}
+                  {india.day(b.expiry)}
                 </h3>
                 <p>
-                  {b.available} available / {b.onHand} on hand · {b.damaged}{" "}
-                  damaged · {b.quarantined} quarantined
+                  {india.number(b.available)} {ui("available /")}{" "}
+                  {india.number(b.onHand)} {ui("on hand ·")}{" "}
+                  {india.number(b.damaged)} {ui("damaged ·")}{" "}
+                  {india.number(b.quarantined)} {ui("quarantined")}
                 </p>
                 <p className="text-secondary">
-                  Received {b.received} · Made {b.manufactured || "—"} ·
-                  Supplier {b.supplier || "—"} · MRP {price(b.mrp)} · Purchase{" "}
-                  {price(b.purchase)}{" "}
-                  {b.ptr != null && " · PTR " + price(b.ptr)}{" "}
-                  {b.ptc != null && " · PTC " + price(b.ptc)}
+                  {ui("Received")} {india.day(b.received)} {ui("· Made")}{" "}
+                  {india.day(b.manufactured) || "—"} {ui("· Supplier")}{" "}
+                  {b.supplier || "—"} {ui("· MRP")} {india.currency(b.mrp)}{" "}
+                  {ui("· Purchase")} {india.currency(b.purchase)}{" "}
+                  {b.ptr != null && ui(" · PTR ") + india.currency(b.ptr)}{" "}
+                  {b.ptc != null && ui(" · PTC ") + india.currency(b.ptc)}
                 </p>
                 {!item.archivedAt && <Actions {...{ item, batch: b, open }} />}
                 <div className="flex flex-wrap">
@@ -294,11 +326,11 @@ function Batches({
                       variant="ghost"
                       onClick={() => open({ kind: "batch", item, batch: b })}
                     >
-                      Edit batch
+                      {ui("Edit batch")}
                     </Button>
                   )}
                   <Button variant="ghost" onClick={() => history(b)}>
-                    Batch history
+                    {ui("Batch history")}
                   </Button>
                 </div>
               </Card>
@@ -311,6 +343,9 @@ function Batches({
   );
 }
 export function Details({ id, open }: { id: string; open: Open }) {
+  const ui = useCopy();
+  const india = useIndia();
+
   const { value: item, pending } = useResource<InventoryItem>(
     "inventory/" + id,
   );
@@ -325,7 +360,7 @@ export function Details({ id, open }: { id: string; open: Open }) {
           className="justify-self-start"
           onClick={() => select(undefined)}
         >
-          Back to batches
+          {ui("Back to batches")}
         </Button>
         <History item={item} batch={batch} />
       </>
@@ -339,24 +374,31 @@ export function Details({ id, open }: { id: string; open: Open }) {
             {m.generic} · {m.manufacturer} · {pack(m)}
           </p>
           <p className="text-lg font-bold">
-            {item.available} available / {item.onHand} on hand
+            {india.number(item.available)} {ui("available /")}{" "}
+            {india.number(item.onHand)} {ui("on hand")}
           </p>
           <p>
-            {item.damaged} damaged · {item.quarantined} quarantined ·{" "}
-            {item.soon} expiring batches · {item.expired} expired batches
+            {india.number(item.damaged)} {ui("damaged ·")}{" "}
+            {india.number(item.quarantined)} {ui("quarantined ·")} {item.soon}{" "}
+            {ui("expiring batches ·")} {item.expired} {ui("expired batches")}
           </p>
           <p>
-            Low at {item.threshold} · {item.location || "Location unset"} ·{" "}
-            {item.visible ? "Show future availability" : "Hidden"} ·{" "}
-            {item.tracked ? "By batch" : "Untracked"}
+            {ui("Low at")} {india.number(item.threshold)} ·{" "}
+            {item.location || ui("Location unset")} ·{" "}
+            {item.visible ? ui("Show future availability") : ui("Hidden")} ·{" "}
+            {item.tracked ? ui("By batch") : ui("Untracked")}
           </p>
           <p>
-            MRP {price(item.mrp)} · Purchase {price(item.purchase)} · Hospital{" "}
-            {price(item.hospital)}{" "}
-            {item.ptr != null && " · PTR " + price(item.ptr)}{" "}
-            {item.ptc != null && " · PTC " + price(item.ptc)}
+            {ui("MRP")} {india.currency(item.mrp)} {ui("· Purchase")}{" "}
+            {india.currency(item.purchase)} {ui("· Hospital")}{" "}
+            {india.currency(item.hospital)}{" "}
+            {item.ptr != null && ui(" · PTR ") + india.currency(item.ptr)}{" "}
+            {item.ptc != null && ui(" · PTC ") + india.currency(item.ptc)}
           </p>
-          <p>Stock updated · {when(item.lastStockUpdatedAt)}</p>
+          <p>
+            {ui("Stock updated ·")}{" "}
+            {india.stamp(item.lastStockUpdatedAt) ?? ui("No movements")}
+          </p>
           {!item.archivedAt && !item.tracked && (
             <Actions item={item} open={open} />
           )}
@@ -366,14 +408,14 @@ export function Details({ id, open }: { id: string; open: Open }) {
                 variant="ghost"
                 onClick={() => open({ kind: "settings", item })}
               >
-                Edit settings
+                {ui("Edit settings")}
               </Button>
             )}
             <Button
               variant="ghost"
               onClick={() => open({ kind: "state", row: item })}
             >
-              {item.archivedAt ? "Restore" : "Archive"}
+              {item.archivedAt ? ui("Restore") : ui("Archive")}
             </Button>
           </div>
         </div>
