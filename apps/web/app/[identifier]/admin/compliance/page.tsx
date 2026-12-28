@@ -1,0 +1,353 @@
+"use client";
+import { useState, useRef } from "react";
+import { ClipboardCheck, ArrowLeft, RefreshCw } from "lucide-react";
+import { Button, Card } from "@pharmora/ui";
+import type {
+  ReadinessSummary,
+  Finding,
+  ReportCard,
+  StockPage,
+} from "@pharmora/types";
+import {
+  useOwner,
+  useResource,
+  Title,
+  refreshDashboard,
+  message,
+  control,
+} from "../controls";
+import {
+  categories,
+  severities,
+  labels,
+  Saved,
+  Issue,
+  Rule,
+  Critical,
+  Overview,
+  type RuleRow,
+  stamp,
+  readable,
+} from "./panels";
+const tabs = {
+  overview: "Overview",
+  findings: "Recommendations",
+  rules: "Rule details",
+  reports: "History",
+};
+type Tab = keyof typeof tabs;
+const statuses = ["CRITICAL", "NEEDS_ATTENTION", "UNABLE_TO_ASSESS"];
+const empty = {
+  category: "",
+  severity: "",
+  status: "",
+  from: "",
+  to: "",
+  q: "",
+};
+type Filters = typeof empty;
+type Result = StockPage<Finding | ReportCard | RuleRow> & {
+  summary?: ReadinessSummary;
+};
+function FiltersPanel({
+  tab,
+  filters,
+  apply,
+}: {
+  tab: Tab;
+  filters: Filters;
+  apply: (v: Filters) => void;
+}) {
+  const [values, set] = useState(filters);
+  function props(key: keyof Filters) {
+    return {
+      className: control,
+      value: values[key],
+      onChange: (e: { target: { value: string } }) =>
+        set({ ...values, [key]: e.target.value }),
+    };
+  }
+  const history = tab === "reports";
+  const options = history
+    ? [
+        "Excellent",
+        "Good",
+        "Needs Improvement",
+        "Critical Attention",
+        "Incomplete",
+        "No applicable rules",
+      ]
+    : tab === "rules"
+      ? [...statuses, "SATISFIED", "NOT_APPLICABLE"]
+      : statuses;
+  return (
+    <form
+      className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 border bg-card p-4 rounded-2xl"
+      onSubmit={(e) => {
+        e.preventDefault();
+        apply(values);
+      }}
+    >
+      {!history && (
+        <label>
+          Search {tab === "rules" ? "rules" : "findings"}
+          <input type="search" maxLength={80} {...props("q")} />
+        </label>
+      )}
+      <label>
+        Category
+        <select {...props("category")}>
+          <option value="">All categories</option>
+          {categories.map((c) => (
+            <option value={c} key={c}>
+              {labels[c]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Severity
+        <select {...props("severity")}>
+          <option value="">All severities</option>
+          {severities.map((v) => (
+            <option key={v}>{v}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Status
+        <select {...props("status")}>
+          <option value="">All statuses</option>
+          {options.map((v) => (
+            <option key={v} value={v}>
+              {history ? v : readable(v)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {tab !== "rules" && (
+        <>
+          <label>
+            {history ? "Assessed" : "Due"} from
+            <input
+              type="date"
+              max={values.to || undefined}
+              {...props("from")}
+            />
+          </label>
+          <label>
+            Through
+            <input
+              type="date"
+              min={values.from || undefined}
+              {...props("to")}
+            />
+          </label>
+        </>
+      )}
+      <div className="flex flex-wrap gap-2 items-end">
+        <Button>Apply filters</Button>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            set(empty);
+            apply(empty);
+          }}
+        >
+          Clear
+        </Button>
+      </div>
+    </form>
+  );
+}
+export default function Compliance() {
+  const { request, data } = useOwner();
+  const [tab, choose] = useState<Tab>("overview"),
+    [filters, set] = useState(empty),
+    [page, go] = useState(1),
+    [report, view] = useState(""),
+    [busy, lock] = useState(false),
+    [error, fail] = useState(""),
+    [notice, tell] = useState("");
+  const key = useRef<string | null>(null);
+  const params = new URLSearchParams({ page: String(page), limit: "10" });
+  for (const [k, v] of Object.entries(filters)) if (v) params.set(k, v);
+  const { value, pending, reload } = useResource<Result>(
+    "compliance/" + (tab === "overview" ? "findings" : tab) + "?" + params,
+  );
+  function switchTo(t: Tab, filter: Partial<Filters> = {}) {
+    set({ ...empty, ...filter });
+    go(1);
+    choose(t);
+    view("");
+    tell("");
+  }
+  async function assess() {
+    if (busy) return;
+    lock(true);
+    fail("");
+    tell("");
+    try {
+      key.current ??= crypto.randomUUID();
+      const r = await request<{ id: string }>("compliance/assess", "POST", {
+        idempotencyKey: key.current,
+      });
+      key.current = null;
+      view(r.id);
+      tell("Assessment saved.");
+      reload();
+      refreshDashboard();
+    } catch (e) {
+      fail(message(e));
+    } finally {
+      lock(false);
+    }
+  }
+  const critical =
+    value?.summary?.critical ?? data.metrics.compliance?.critical ?? 0;
+  return (
+    <div className="grid min-w-0 gap-5 wrap-anywhere">
+      <Title
+        title="Compliance Readiness"
+        subtitle="For internal review only. These assessments do not establish legal or regulatory compliance."
+      >
+        <Button onClick={assess} disabled={busy}>
+          <ClipboardCheck size={18} />
+          {busy ? "Assessing…" : "Run Assessment"}
+        </Button>
+      </Title>
+      {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
+      {report ? (
+        <>
+          <Button
+            className="justify-self-start"
+            variant="ghost"
+            onClick={() => {
+              view("");
+              tell("");
+            }}
+          >
+            <ArrowLeft size={16} />
+            Back to {tabs[tab]}
+          </Button>
+          <Saved id={report} />
+        </>
+      ) : (
+        <>
+          <nav aria-label="Readiness views" className="flex flex-wrap gap-2">
+            {(Object.keys(tabs) as Tab[]).map((t) => (
+              <Button
+                key={t}
+                variant={t === tab ? "default" : "ghost"}
+                aria-pressed={t === tab}
+                onClick={() => switchTo(t)}
+              >
+                {tabs[t]}
+              </Button>
+            ))}
+            <Button
+              variant="ghost"
+              onClick={() => {
+                reload();
+                refreshDashboard();
+              }}
+            >
+              <RefreshCw size={16} />
+              Refresh
+            </Button>
+          </nav>
+          <Critical
+            count={critical}
+            review={() => switchTo("findings", { severity: "CRITICAL" })}
+          />
+          {tab !== "overview" && (
+            <FiltersPanel
+              key={tab + JSON.stringify(filters)}
+              tab={tab}
+              filters={filters}
+              apply={(v) => switchTo(tab, v)}
+            />
+          )}
+          {!value ? (
+            pending
+          ) : (
+            <>
+              {tab === "overview" && value.summary && (
+                <Overview
+                  summary={value.summary}
+                  filter={(category) => switchTo("findings", { category })}
+                />
+              )}
+              <h2 className="text-xl font-bold">
+                {tab === "overview" ? "Current recommendations" : tabs[tab]} ·{" "}
+                {value.total}
+              </h2>
+              {!value.items.length && (
+                <Card className="p-5">
+                  {tab === "reports"
+                    ? "No saved assessments match this view. Run Assessment to save a snapshot."
+                    : tab === "rules"
+                      ? "No matching rules."
+                      : "No findings match this view."}
+                </Card>
+              )}
+              {value.items.map((r, i) =>
+                "overallScore" in r ? (
+                  <Card
+                    key={r.id}
+                    className="flex flex-wrap gap-4 p-5 justify-between items-center"
+                  >
+                    <div>
+                      <strong>
+                        {stamp(r.evaluatedAt)} · {r.overallScore ?? "—"}/100
+                      </strong>
+                      <p>
+                        {r.readinessStatus} · {r.assessmentCoverage ?? "—"}%
+                        coverage
+                      </p>
+                      <p>
+                        {r.critical} critical · {r.outstanding} recommendations
+                      </p>
+                    </div>
+                    <Button onClick={() => view(r.id)}>View report</Button>
+                  </Card>
+                ) : "evaluatorKey" in r ? (
+                  <Rule row={r} key={r.ruleCode} />
+                ) : (
+                  <Issue row={r} key={r.ruleCode + "-" + i + "-" + r.record} />
+                ),
+              )}
+              {(value.total > value.limit || page > 1) && (
+                <nav
+                  className="flex flex-wrap gap-3 justify-between items-center"
+                  aria-label="Results pages"
+                >
+                  <Button
+                    variant="ghost"
+                    disabled={page === 1}
+                    onClick={() => go(page - 1)}
+                  >
+                    Previous
+                  </Button>
+                  <span>
+                    Page {page} of{" "}
+                    {Math.max(1, Math.ceil(value.total / value.limit))}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    disabled={page * value.limit >= value.total}
+                    onClick={() => go(page + 1)}
+                  >
+                    Next
+                  </Button>
+                </nav>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

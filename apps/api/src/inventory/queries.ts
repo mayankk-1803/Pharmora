@@ -44,9 +44,11 @@ const inventoryFields = {
 };
 const tally = (cond: object) => ({ $sum: { $cond: [cond, 1, 0] } });
 const eq = (status: string) => tally({ $eq: ["$status", status] });
-export function balances(scope: Scope): PipelineStage.FacetPipelineStage[] {
-  const now = new Date(),
-    dates = (days: number) => windowDates("Asia/Kolkata", days, now);
+export function balances(
+  scope: Scope,
+  now = new Date(),
+): PipelineStage.FacetPipelineStage[] {
+  const dates = (days: number) => windowDates("Asia/Kolkata", days, now);
   const { today } = dates(30);
   // Only subtract the unheld portion of expired batches. Holds are already deducted from the parent.
   const expired = { $lt: ["$end", today] };

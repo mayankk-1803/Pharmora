@@ -1,3 +1,4 @@
+import { ComplianceModule } from "../compliance/module";
 import { InventoryModule } from "../inventory/module";
 import { ManagementModule } from "../management/module";
 import {
@@ -80,7 +81,17 @@ class DashboardDto implements Dashboard {
         expired: 0,
         lastUpdate: null,
       },
-      compliance: { available: false, score: null },
+      compliance: {
+        overallScore: null,
+        assessmentCoverage: null,
+        readinessStatus: "Incomplete",
+        critical: 0,
+        outstanding: 0,
+        upcoming: 0,
+        licenceExpiries: 0,
+        registrationExpiries: 0,
+        lastAssessment: null,
+      },
     },
   })
   metrics!: Dashboard["metrics"];
@@ -106,7 +117,7 @@ class DashboardController {
   }
 }
 @Module({
-  imports: [StoreModule, InventoryModule, ManagementModule],
+  imports: [StoreModule, ComplianceModule, InventoryModule, ManagementModule],
   controllers: [DashboardController],
   providers: [DashboardService],
 })

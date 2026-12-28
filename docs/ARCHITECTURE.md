@@ -29,3 +29,7 @@ ManagementModule provides branch-scoped profile and record operations. Dashboard
 Next renders published sites on request using the configured internal API origin without forwarding owner credentials. Browser requests stay on the existing same-origin API. WebsiteModule separates anonymous GET handlers from owner-only preview and display operations. Both use the same scoped rendering service and web components. Website eligibility precedes all page data. Public and preview reads bypass shared caches.
 
 The directory joins visible inventory to active catalogue records in the same tenant and pharmacy. It reuses inventory balance calculations and projects only public fields. Approval versions bind optional details to their source records. A separate attached-asset thumbnail allows display without disclosing the provider key. The existing Store creates indexes. See [website contracts](PUBLIC_WEBSITES.md).
+
+## Module 09
+
+ComplianceModule reads scoped pharmacy, credential and media metadata, reuses inventory balance calculations and website preferences, and selects the newest version of each internal rule. Typed evaluators run on the server. Live reads do not persist findings. Assessment creation uses the existing Redis limiter, unique scoped request and time-window indexes and an Atlas transaction for report and audit creation. DashboardService consumes a limited readiness summary. No public website service consumes assessment data. See the [readiness API](COMPLIANCE.md) and [scoring](COMPLIANCE_RULES.md).

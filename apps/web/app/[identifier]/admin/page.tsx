@@ -227,12 +227,51 @@ export default function Overview() {
           icon={ShieldCheck}
           label="Compliance Readiness"
           value={
-            metrics.compliance.available
-              ? String(metrics.compliance.score)
-              : "Coming soon"
+            metrics.compliance?.overallScore == null
+              ? "Incomplete"
+              : metrics.compliance.overallScore + "/100"
           }
         />
       </div>
+      <section className="grid gap-3">
+        <h2 className="font-bold text-lg">
+          <Link href={base + "/compliance"}>Internal readiness ↗</Link>
+        </h2>
+        {metrics.compliance ? (
+          <>
+            <p>
+              {metrics.compliance.readinessStatus} ·{" "}
+              {metrics.compliance.assessmentCoverage ?? "—"}% coverage · Last
+              assessment{" "}
+              {metrics.compliance.lastAssessment
+                ? date(metrics.compliance.lastAssessment)
+                : "None saved"}
+            </p>
+            {metrics.compliance.critical > 0 && (
+              <strong className="text-red-700 dark:text-red-300">
+                {metrics.compliance.critical} critical findings need attention
+              </strong>
+            )}
+            <Stats
+              items={[
+                ["Recommendations", metrics.compliance.outstanding],
+                ["Licence dates coming up", metrics.compliance.licenceExpiries],
+                [
+                  "Registration dates coming up",
+                  metrics.compliance.registrationExpiries,
+                ],
+                ["All upcoming warnings", metrics.compliance.upcoming],
+              ]}
+            />
+          </>
+        ) : (
+          <p>Readiness data is unavailable. Open the workspace to retry.</p>
+        )}
+        <p className="text-secondary">
+          Internal guidance only. Scores do not establish legal or regulatory
+          compliance.
+        </p>
+      </section>
       <section className="grid gap-3">
         <h2 className="font-bold text-lg">
           <Link href={base + "/inventory"}>Medicine Inventory ↗</Link>
@@ -312,6 +351,7 @@ export default function Overview() {
                 ["licences", "Add Drug Licence"],
                 ["pharmacists", "Manage Pharmacists"],
                 ["inventory", "Manage Inventory"],
+                ["compliance", "Review readiness"],
                 ["appearance", "Customize Website"],
                 ["qr", "Generate QR Code"],
               ].map(([path, label]) => {
@@ -333,6 +373,7 @@ export default function Overview() {
                           "licences",
                           "pharmacists",
                           "inventory",
+                          "compliance",
                         ].includes(path)
                           ? "Open →"
                           : "Coming soon"}

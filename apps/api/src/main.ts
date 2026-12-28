@@ -1,3 +1,4 @@
+import { ComplianceModule } from "./compliance/module";
 import { WebsiteModule } from "./websites/module";
 import { CatalogueModule, InventoryModule } from "./inventory/module";
 import { MediaModule } from "./media/module";
@@ -18,6 +19,7 @@ import { configure } from "./common/http";
     EnvironmentModule,
     AuthModule,
     OnboardingModule,
+    ComplianceModule,
     WebsiteModule,
     CatalogueModule,
     InventoryModule,

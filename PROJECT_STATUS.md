@@ -1,3 +1,23 @@
+# Module 09 — Compliance Readiness Engine
+
+| Measure                         | Status                                      |
+| ------------------------------- | ------------------------------------------- |
+| Total main modules              | 19                                          |
+| Implemented main modules        | 9                                           |
+| Completed additional submodules | 1                                           |
+| Total implemented stages        | 10                                          |
+| Remaining main modules          | 10                                          |
+| Implementation progress         | 47.4%                                       |
+| Module 09 implementation        | Complete                                    |
+| Verification                    | Deferred                                    |
+| Next module                     | Module 10 — Dynamic Website & Theme Builder |
+
+Implemented 35 internal rule definitions, pharmacy-scoped scoring and coverage, live recommendations, history and dashboard integration. Assessments do not establish legal or regulatory compliance. Modules 07–09 remain unverified. Existing websites stay in DRAFT. Module 10 has not started.
+
+[Implementation report](docs/MODULE_09_REPORT.md) · [Readiness guide](docs/COMPLIANCE.md) · [Rules](docs/COMPLIANCE_RULES.md)
+
+---
+
 # Module 08 — Public Pharmacy Websites
 
 | Measure                         | Status                                  |

@@ -1,3 +1,4 @@
+import { ComplianceService } from "../compliance/service";
 import { InventoryService } from "../inventory/service";
 import { Records } from "../management/records";
 import { completion } from "../management/profile";
@@ -15,6 +16,7 @@ const legacy: Record<string, string> = {
 
 const events: Record<string, string> = {
   ...legacy,
+  READINESS_ASSESSED: "Readiness assessment saved",
   WEBSITE_DISPLAY_UPDATED: "Website display preferences updated",
   VISIBILITY_UPDATED: "Inventory visibility updated",
   MEDICINE_CREATED: "Medicine added",
@@ -86,6 +88,7 @@ export class DashboardService {
     private db: Store,
     private records: Records,
     private inventory: InventoryService,
+    private compliance: ComplianceService,
   ) {}
   async read(
     tenantId: string,
@@ -103,44 +106,48 @@ export class DashboardService {
     ]);
     if (!p || !ready) throw new ForbiddenException();
     const scope = { tenantId, pharmacyId: p._id };
-    const [site, theme, logs, summary, inventory, logo] = await Promise.all([
-      this.db.websites
-        .findOne(scope)
-        .select("themeId status updatedAt publishedAt -_id")
-        .lean(),
-      this.db.themes.findOne(scope).select("preset").lean(),
-      this.db.logs
-        .find({
-          tenantId,
-          $or: [
-            { pharmacyId: p._id, event: { $in: Object.keys(events) } },
-            {
-              pharmacyId: { $exists: false },
-              event: { $in: Object.keys(legacy) },
-            },
-          ],
-        })
-        .sort({ createdAt: -1, _id: -1 })
-        .limit(5)
-        .select("event createdAt pharmacyId -_id")
-        .lean(),
-      this.records.summary(
-        { tenantId, pharmacyId: String(p._id) },
-        p.timezone ?? "Asia/Kolkata",
-        p.primaryPharmacist?.toString(),
-      ),
-      this.inventory.summary({ tenantId, pharmacyId: String(p._id) }),
-      this.db.assets
-        .findOne({
-          ...scope,
-          kind: "profile",
-          owner: p._id,
-          slot: "logo",
-          phase: "ATTACHED",
-        })
-        .select("_id")
-        .lean(),
-    ]);
+    const [site, theme, logs, summary, inventory, compliance, logo] =
+      await Promise.all([
+        this.db.websites
+          .findOne(scope)
+          .select("themeId status updatedAt publishedAt -_id")
+          .lean(),
+        this.db.themes.findOne(scope).select("preset").lean(),
+        this.db.logs
+          .find({
+            tenantId,
+            $or: [
+              { pharmacyId: p._id, event: { $in: Object.keys(events) } },
+              {
+                pharmacyId: { $exists: false },
+                event: { $in: Object.keys(legacy) },
+              },
+            ],
+          })
+          .sort({ createdAt: -1, _id: -1 })
+          .limit(5)
+          .select("event createdAt pharmacyId -_id")
+          .lean(),
+        this.records.summary(
+          { tenantId, pharmacyId: String(p._id) },
+          p.timezone ?? "Asia/Kolkata",
+          p.primaryPharmacist?.toString(),
+        ),
+        this.inventory.summary({ tenantId, pharmacyId: String(p._id) }),
+        this.compliance
+          .metrics({ scope: { tenantId, pharmacyId: String(p._id) }, userId })
+          .catch(() => null),
+        this.db.assets
+          .findOne({
+            ...scope,
+            kind: "profile",
+            owner: p._id,
+            slot: "logo",
+            phase: "ATTACHED",
+          })
+          .select("_id")
+          .lean(),
+      ]);
     const a = p.address;
     const address = [
       a?.addressLine1,
@@ -188,7 +195,7 @@ export class DashboardService {
       ),
       metrics: {
         inventory,
-        compliance: { available: false, score: null },
+        compliance,
       },
       recentActivity: logs.map((l) => ({
         description: events[l.event] + (l.pharmacyId ? "" : " · Workspace"),

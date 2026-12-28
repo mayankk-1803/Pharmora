@@ -12,6 +12,8 @@ Module 07 adds private [inventory management](docs/INVENTORY.md), the [medicine 
 
 Module 08 adds [pharmacy websites](docs/PUBLIC_WEBSITES.md) and a protected **Preview website** action in the owner dashboard. Existing drafts remain private. See the [implementation report](docs/MODULE_08_REPORT.md) for scope and deferred verification.
 
+Module 09 adds [internal readiness](docs/COMPLIANCE.md) with [versioned rules](docs/COMPLIANCE_RULES.md), live findings and assessment history. These internal indicators do not establish legal or regulatory compliance. [Implementation report](docs/MODULE_09_REPORT.md). Verification is deferred.
+
 ## Local setup
 
 Use Node 24.12 or newer within 24, pnpm 11.25.0, Git, Docker Desktop with Compose and access to the existing Atlas cluster. Run from the repository root in PowerShell.

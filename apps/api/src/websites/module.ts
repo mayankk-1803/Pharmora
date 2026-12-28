@@ -95,5 +95,6 @@ class PreviewController {
   imports: [StoreModule, MediaModule],
   controllers: [PublishedController, PreviewController],
   providers: [WebsiteService, DisplayService],
+  exports: [DisplayService],
 })
 export class WebsiteModule {}

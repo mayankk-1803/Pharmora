@@ -29,7 +29,7 @@ export interface Dashboard {
   };
   metrics: {
     inventory: import("./inventory").StockSummary;
-    compliance: { available: false; score: null };
+    compliance: import("./compliance").ReadinessMetrics | null;
   };
   recentActivity: { description: string; at: string }[];
 }

@@ -1,3 +1,4 @@
+import { reportSchema, ruleSchema } from "../compliance/schema";
 import {
   medicineSchema,
   inventorySchema,
@@ -108,6 +109,16 @@ export class Store {
     "pharmacists",
   );
   readonly assets = this.connection.model("Media", asset, "media_assets");
+  readonly complianceRules = this.connection.model(
+    "ComplianceRule",
+    ruleSchema,
+    "compliance_rules",
+  );
+  readonly reports = this.connection.model(
+    "ComplianceReport",
+    reportSchema,
+    "compliance_reports",
+  );
   readonly logs = this.connection.model("Audit", audit, "audit_logs");
   async log(event: string, userId: string, tenantId?: string) {
     await this.logs.create({ event, userId, tenantId });
@@ -125,6 +136,8 @@ export class Store {
         const store = new Store(db.connection);
         await Promise.all(
           [
+            store.complianceRules,
+            store.reports,
             store.users,
             store.tenants,
             store.pharmacies,

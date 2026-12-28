@@ -153,9 +153,13 @@ function Frame({
           {sections.map((s) => {
             const soon =
               s.path &&
-              !["profile", "licences", "pharmacists", "inventory"].includes(
-                s.path,
-              );
+              ![
+                "profile",
+                "licences",
+                "pharmacists",
+                "inventory",
+                "compliance",
+              ].includes(s.path);
             const label = s.label + (soon ? " · Coming soon" : "");
             const link = (
               <Link
