@@ -13,6 +13,8 @@ A valid readable pharmacy slug maps to six pages. A public request requires an a
 
 ## Private preview
 
+The owner preview loads the saved [Website Studio draft](MODULE_10_REPORT.md). Use `/[identifier]/admin/appearance` to edit it and preview unsaved changes. Draft styling, logo and hero images stay private. Public slug routes continue to read their existing theme fields.
+
 Choose **Preview website** in the dashboard, or open `/[identifier]/admin/website-preview` with the six-digit admin code. Switch viewport, navigate the site or refresh its data. Preview navigation stays inside the authenticated workspace. The desktop canvas can scroll horizontally in a narrow workspace.
 
 Under **Display preferences**, review public details before approving them.

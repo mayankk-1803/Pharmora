@@ -1,3 +1,17 @@
+# Module 10 — Pharmora Website Studio
+
+**Implemented in source · Verification deferred**
+
+10 of 19 main modules implemented (52.6%). Including Module 02.1, 11 stages are implemented. Nine main modules remain.
+
+Website Studio adds owner-only theme editing, four presets, six live preview pages, private draft images, revision conflicts, reset and audit events. The saved draft is separate from public theme fields. Existing sites remain unchanged.
+
+[Implementation evidence, API, file inventory and limitations](docs/MODULE_10_REPORT.md)
+
+Modules 07–10 remain unverified. No test generation, execution, final verification, database migration or deployment was performed for Module 10. No known implementation blocker. Module 11 — Smart Inventory Importing & OCR awaits explicit approval.
+
+---
+
 # Module 09 — Compliance Readiness Engine
 
 | Measure                         | Status                                      |

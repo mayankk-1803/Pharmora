@@ -6,6 +6,7 @@ import type { PharmacySite, SitePage } from "@pharmora/types";
 import { Title, useResource } from "../controls";
 import { Renderer, type Navigate } from "../../_site/renderer";
 import { query, type Search } from "../../_site/routes";
+import type { Draft } from "../../../../../../packages/types/studio";
 import { Display } from "./display";
 export default function Preview() {
   const [page, setPage] = useState<SitePage>("home"),
@@ -15,6 +16,7 @@ export default function Preview() {
     ),
     [editing, edit] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
+  const draft = useResource<Draft>("theme");
   const params = query(page, search);
   const { value, pending, reload } = useResource<PharmacySite>(
     "website/preview?section=" + page + (params ? "&" + params : ""),
@@ -61,7 +63,13 @@ export default function Preview() {
           <Smartphone size={17} />
           Mobile
         </Button>
-        <Button variant="ghost" onClick={reload}>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            reload();
+            draft.reload();
+          }}
+        >
           <RefreshCw size={16} />
           Refresh preview
         </Button>
@@ -76,14 +84,17 @@ export default function Preview() {
             mobile ? "mx-auto w-full max-w-[390px] shadow-lg" : "min-w-[1080px]"
           }
         >
-          {value ? (
+          {value && draft.value ? (
             <Renderer
               key={page + params}
               site={value}
+              draft={draft.value}
               page={page}
               search={search}
               navigate={navigate}
             />
+          ) : value ? (
+            draft.pending
           ) : (
             pending
           )}

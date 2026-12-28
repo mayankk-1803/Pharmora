@@ -56,7 +56,7 @@ export const sections = [
   {
     group: "Website management",
     path: "appearance",
-    label: "Appearance",
+    label: "Website Studio",
     icon: Palette,
     plan: "Personalize your website. Choose colours, typography and page layout.",
   },

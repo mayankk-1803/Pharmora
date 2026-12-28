@@ -1,3 +1,4 @@
+import { StudioModule } from "./themes/module";
 import { ComplianceModule } from "./compliance/module";
 import { WebsiteModule } from "./websites/module";
 import { CatalogueModule, InventoryModule } from "./inventory/module";
@@ -21,6 +22,7 @@ import { configure } from "./common/http";
     OnboardingModule,
     ComplianceModule,
     WebsiteModule,
+    StudioModule,
     CatalogueModule,
     InventoryModule,
     DashboardModule,

@@ -315,7 +315,10 @@ export function Medicines({ items }: { items: WebMedicine[] }) {
           pharmacy.
         </Card>
       ) : (
-        <div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
+        <div
+          data-medicines=""
+          className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3"
+        >
           {items.map((m, i) => (
             <Card key={i} className="p-5 flex flex-col gap-3">
               <div className="flex gap-2 justify-between flex-wrap items-center">

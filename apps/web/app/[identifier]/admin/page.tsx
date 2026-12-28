@@ -61,7 +61,8 @@ function planned(base: string, path: string, label: string) {
       href={base + "/" + path}
     >
       {label}
-      {path === "profile" ? "" : " · Soon"} <ArrowUpRight size={15} />
+      {path === "profile" || path === "appearance" ? "" : " · Soon"}{" "}
+      <ArrowUpRight size={15} />
     </Link>
   );
 }
@@ -374,6 +375,7 @@ export default function Overview() {
                           "pharmacists",
                           "inventory",
                           "compliance",
+                          "appearance",
                         ].includes(path)
                           ? "Open →"
                           : "Coming soon"}

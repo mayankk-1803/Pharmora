@@ -27,3 +27,88 @@
       filter 0.18s;
   }
 }
+
+.site[data-studio] {
+  font-family: var(--copy);
+  font-size: var(--copy-size);
+}
+.site[data-studio] :is(h1, h2, h3) {
+  font-family: var(--heading);
+}
+.site[data-studio] h1 {
+  font-size: min(var(--title-size), max(28px, 8cqw));
+}
+.site[data-studio] > div {
+  gap: var(--section-gap);
+}
+.site[data-layout="reading"] > div {
+  max-width: 60rem;
+}
+.site[data-layout="compact"] > div {
+  max-width: 72rem;
+  padding-block: 1rem;
+}
+.site[data-studio] .hero {
+  background: var(--brand);
+  color: var(--hero-ink);
+  border-top: 5px solid var(--accent);
+}
+.site[data-studio] .hero > div:first-child :is(p, span) {
+  color: inherit;
+  background: transparent;
+}
+.site[data-studio] :global(.bg-card) {
+  color: var(--foreground);
+}
+.site[data-studio] :global(.bg-primary) {
+  color: var(--button-ink);
+  filter: none;
+}
+.site[data-studio] :global(.text-primary) {
+  color: var(--foreground);
+}
+.site[data-studio] :global(.text-secondary) {
+  color: inherit;
+}
+.site[data-directory="list"] [data-medicines] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.site[data-studio] footer {
+  background: var(--foot);
+  color: var(--foot-ink);
+}
+.site[data-footer="center"] footer > div {
+  flex-direction: column;
+  text-align: center;
+}
+@container (min-width:64rem) {
+  .site[data-studio] > header > div > button:first-child {
+    margin-right: 0;
+  }
+  .site[data-studio] > header nav {
+    flex: 1;
+    justify-content: flex-end;
+  }
+  .site[data-align="left"] > header nav {
+    justify-content: flex-start;
+  }
+  .site[data-align="center"] > header nav {
+    justify-content: center;
+  }
+  .site[data-header="stacked"] > header > div {
+    flex-wrap: wrap;
+  }
+  .site[data-header="stacked"] > header > div > nav {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .site[data-header="stacked"] > header > div > button:first-child {
+    margin-right: auto;
+  }
+}
+
+.site[data-studio] :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px #111827;
+}

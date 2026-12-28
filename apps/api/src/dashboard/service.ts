@@ -16,6 +16,8 @@ const legacy: Record<string, string> = {
 
 const events: Record<string, string> = {
   ...legacy,
+  THEME_DRAFT_SAVED: "Website draft saved",
+  THEME_DRAFT_RESET: "Website draft reset",
   READINESS_ASSESSED: "Readiness assessment saved",
   WEBSITE_DISPLAY_UPDATED: "Website display preferences updated",
   VISIBILITY_UPDATED: "Inventory visibility updated",
@@ -112,7 +114,7 @@ export class DashboardService {
           .findOne(scope)
           .select("themeId status updatedAt publishedAt -_id")
           .lean(),
-        this.db.themes.findOne(scope).select("preset").lean(),
+        this.db.themes.findOne(scope).select("preset draft.preset").lean(),
         this.db.logs
           .find({
             tenantId,
@@ -183,7 +185,9 @@ export class DashboardService {
           ? {
               status: site.status,
               publicPath: "/" + p.slug,
-              theme: theme?._id.equals(site.themeId) ? theme.preset : null,
+              theme: theme?._id.equals(site.themeId)
+                ? (theme.draft?.preset ?? theme.preset)
+                : null,
               updatedAt: site.updatedAt?.toISOString() ?? null,
               publishedAt: site.publishedAt?.toISOString() ?? null,
             }

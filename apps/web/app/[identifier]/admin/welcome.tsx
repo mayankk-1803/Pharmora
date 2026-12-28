@@ -159,6 +159,7 @@ function Frame({
                 "pharmacists",
                 "inventory",
                 "compliance",
+                "appearance",
               ].includes(s.path);
             const label = s.label + (soon ? " · Coming soon" : "");
             const link = (

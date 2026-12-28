@@ -1,5 +1,7 @@
 "use client";
-import { useRef, type CSSProperties, type ReactNode } from "react";
+import Image from "next/image";
+import type { Draft, Block } from "../../../../../packages/types/studio";
+import { Fragment, useRef, type CSSProperties, type ReactNode } from "react";
 import { motion, MotionConfig } from "motion/react";
 import {
   Menu,
@@ -31,17 +33,35 @@ const field =
   "min-w-0 w-full min-h-11 rounded-xl border bg-card px-3 py-2 text-base text-foreground";
 const disclaimer =
   "Details supplied by the pharmacy owner. Pharmora has not independently verified these records.";
+const defaultOrder: Block[] = [
+  "medicines",
+  "amenities",
+  "credentials",
+  "visit",
+];
+const font = (name: string) =>
+  name === "Georgia"
+    ? "Georgia,serif"
+    : name === "Arial"
+      ? "Arial,sans-serif"
+      : name === "Inter"
+        ? '"Inter Variable",sans-serif'
+        : '"Plus Jakarta Sans Variable",sans-serif';
+import { ink, contrast } from "./colors";
 export function Renderer({
   site: s,
+  draft,
   page,
   search,
   navigate,
 }: {
   site: PharmacySite;
+  draft?: Draft;
   page: SitePage;
   search: Search;
   navigate?: Navigate;
 }) {
+  const d = draft?.design;
   const menu = useRef<HTMLDialogElement>(null);
   const { setTheme, resolvedTheme } = useTheme();
   const home = page === "home";
@@ -87,6 +107,26 @@ export function Renderer({
     "--paper": s.theme.background,
     "--ink": s.theme.text,
     "--radius": s.theme.radius + "px",
+    ...(d && {
+      "--brand": d.primary,
+      "--primary": d.secondary,
+      "--accent": d.accent,
+      "--paper": d.background,
+      "--ink": ink(d.background),
+      "--radius": d.radius + "px",
+      "--hero-ink": ink(d.primary),
+      "--button-ink": ink(d.secondary),
+      "--heading": font(d.headingFont),
+      "--copy": font(d.bodyFont),
+      "--title-size": d.headingSize + "px",
+      "--copy-size": d.bodySize + "px",
+      "--section-gap": d.spacing + "px",
+      "--foot": d.footerBackground,
+      "--foot-ink":
+        contrast(d.footerBackground, d.footerText) >= 4.5
+          ? d.footerText
+          : ink(d.footerBackground),
+    }),
   } as CSSProperties;
   function finder(advanced = false) {
     return (
@@ -187,9 +227,45 @@ export function Renderer({
       <HoursPanel hours={s.hours} />
     </div>
   );
+  const blocks = {
+    medicines: d?.showMedicines !== false && !!s.medicines?.items.length && (
+      <Section
+        title="Available medicines"
+        link={link("medicines", "Browse directory")}
+      >
+        <Medicines items={s.medicines.items} />
+      </Section>
+    ),
+    amenities: d?.showAmenities !== false && <Amenities site={s} />,
+    credentials: (s.primary || !!s.records?.items.length) && (
+      <div className="grid gap-6 @3xl:grid-cols-2">
+        {s.primary && (
+          <Section
+            title="Primary pharmacist"
+            link={link("pharmacist", "View team")}
+          >
+            <Credential record={s.primary} />
+            <small className="text-secondary">{disclaimer}</small>
+          </Section>
+        )}
+        {!!s.records?.items.length && (
+          <Section
+            title="Drug licences"
+            link={link("licence", "View licences")}
+          >
+            {s.records.items.map((r, i) => (
+              <Credential record={r} key={i} />
+            ))}
+            <small className="text-secondary">{disclaimer}</small>
+          </Section>
+        )}
+      </div>
+    ),
+    visit,
+  };
   const identity = (
     <>
-      <Portrait src={s.logo} />
+      <Portrait src={draft?.images.logo ?? s.logo} />
       <span className="leading-tight font-bold text-base">{s.name}</span>
     </>
   );
@@ -198,9 +274,19 @@ export function Renderer({
     <MotionConfig reducedMotion="user">
       <div
         className={styles.site + " @container wrap-anywhere min-w-0 text-base"}
+        data-studio={d ? "yes" : undefined}
+        data-layout={d?.layout}
+        data-directory={d?.directory}
+        data-footer={d?.footer}
+        data-header={d?.header}
+        data-align={d?.alignment}
         style={settings}
       >
-        <header className="bg-card border-b">
+        <header
+          className={
+            "bg-card border-b " + (d?.sticky ? "sticky top-0 z-10" : "")
+          }
+        >
           <div className="mx-auto max-w-7xl p-4 @2xl:px-8 flex items-center gap-2">
             {link(
               "home",
@@ -264,12 +350,12 @@ export function Renderer({
                 {type}
               </span>
               <h1 className="font-bold text-3xl @2xl:text-5xl leading-tight tracking-tight">
-                {home ? s.name : pages[page]}
+                {home ? d?.heading || s.name : pages[page]}
               </h1>
-              {!home && <p>{s.name}</p>}
-              {home && s.description && (
+              {(!home || d?.heading) && <p>{s.name}</p>}
+              {home && (d?.description || s.description) && (
                 <p className="text-blue-50 leading-relaxed whitespace-pre-line">
-                  {s.description}
+                  {d?.description || s.description}
                 </p>
               )}
               {s.address && (
@@ -288,52 +374,33 @@ export function Renderer({
                 )}
             </div>
             {home && (
-              <Card className="text-foreground grid gap-4 p-5 @lg:p-7">
-                <h2 className="text-xl font-bold">Find a medicine</h2>
-                {finder()}
-                <p className="text-secondary text-sm">
-                  Search by name or composition and confirm availability with
-                  the pharmacy.
-                </p>
-              </Card>
+              <div className="grid gap-4">
+                {draft?.images.heroImage && (
+                  <Image
+                    unoptimized
+                    width={640}
+                    height={360}
+                    alt=""
+                    className="w-full max-h-56 rounded-[var(--radius)] object-cover"
+                    src={draft.images.heroImage}
+                  />
+                )}
+                <Card className="text-foreground grid gap-4 p-5 @lg:p-7">
+                  <h2 className="text-xl font-bold">Find a medicine</h2>
+                  {finder()}
+                  <p className="text-secondary text-sm">
+                    Search by name or composition and confirm availability with
+                    the pharmacy.
+                  </p>
+                </Card>
+              </div>
             )}
           </section>
           {home && (
             <>
-              {!!s.medicines?.items.length && (
-                <Section
-                  title="Available medicines"
-                  link={link("medicines", "Browse directory")}
-                >
-                  <Medicines items={s.medicines.items} />
-                </Section>
-              )}
-              <Amenities site={s} />
-              {(s.primary || !!s.records?.items.length) && (
-                <div className="grid gap-6 @3xl:grid-cols-2">
-                  {s.primary && (
-                    <Section
-                      title="Primary pharmacist"
-                      link={link("pharmacist", "View team")}
-                    >
-                      <Credential record={s.primary} />
-                      <small className="text-secondary">{disclaimer}</small>
-                    </Section>
-                  )}
-                  {!!s.records?.items.length && (
-                    <Section
-                      title="Drug licences"
-                      link={link("licence", "View licences")}
-                    >
-                      {s.records.items.map((r, i) => (
-                        <Credential record={r} key={i} />
-                      ))}
-                      <small className="text-secondary">{disclaimer}</small>
-                    </Section>
-                  )}
-                </div>
-              )}
-              {visit}
+              {(d?.order ?? defaultOrder).map((k) => (
+                <Fragment key={k}>{blocks[k]}</Fragment>
+              ))}
             </>
           )}
           {page === "medicines" && (

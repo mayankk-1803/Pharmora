@@ -35,7 +35,7 @@ import { documentLimit, type Upload } from "./files";
 import { Cloud } from "./cloud";
 // Bound multipart buffering before Multer reads the body.
 @Injectable()
-class UploadCapacity implements NestInterceptor {
+export class UploadCapacity implements NestInterceptor {
   private active = 0;
   intercept(_ctx: ExecutionContext, next: CallHandler) {
     if (this.active >= 3)
