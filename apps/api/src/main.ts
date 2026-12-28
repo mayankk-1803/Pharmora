@@ -1,3 +1,4 @@
+import { PublishingModule } from "./publishing/module";
 import { SmartImportModule } from "./imports/module";
 import { StudioModule } from "./themes/module";
 import { ComplianceModule } from "./compliance/module";
@@ -24,6 +25,7 @@ import { configure } from "./common/http";
     ComplianceModule,
     WebsiteModule,
     StudioModule,
+    PublishingModule,
     SmartImportModule,
     CatalogueModule,
     InventoryModule,

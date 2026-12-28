@@ -43,7 +43,12 @@ export class Identifiers {
   }: IdentityInput): Promise<Proposal> {
     if (slug) {
       if (!valid(slug)) throw new BadRequestException();
-      return { slug, available: !(await this.db.pharmacies.exists({ slug })) };
+      return {
+        slug,
+        available:
+          !(await this.db.pharmacies.exists({ slug })) &&
+          !(await this.db.aliases.exists({ slug })),
+      };
     }
     const stem = normalize(name);
     const base = valid(stem)
@@ -60,6 +65,11 @@ export class Identifiers {
     const taken = await this.db.pharmacies.distinct("slug", {
       slug: { $in: [...options] },
     });
+    taken.push(
+      ...(await this.db.aliases.distinct("slug", {
+        slug: { $in: [...options] },
+      })),
+    );
     for (const candidate of options)
       if (valid(candidate) && !taken.includes(candidate))
         return { slug: candidate, available: true };

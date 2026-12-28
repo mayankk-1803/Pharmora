@@ -4,6 +4,7 @@ export const theme = new Schema(
   {
     tenantId: id,
     pharmacyId: id,
+    publicationLock: Number,
     draftRevision: { type: Number, default: 0 },
     updatedBy: Schema.Types.ObjectId,
     draft: {

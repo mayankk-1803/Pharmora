@@ -34,8 +34,9 @@ export interface WebRecord {
 }
 export interface PharmacySite {
   name: string;
+  publication?: import("./studio").Draft;
   slug: string;
-  status: "DRAFT" | "PUBLISHED";
+  status: "DRAFT" | "PUBLISHED" | "UNPUBLISHED" | "SUSPENDED";
   type: string;
   phone: string;
   email: string;

@@ -107,6 +107,7 @@ export class Onboarding {
             adminCode,
             tenantId,
           });
+          await this.db.aliases.create({ tenantId, pharmacyId: p._id, slug });
           await this.db.log("PHARMACY_CREATED", userId, tenantId);
           await this.db.memberships.create({
             tenantId,

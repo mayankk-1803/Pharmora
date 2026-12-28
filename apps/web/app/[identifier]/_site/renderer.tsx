@@ -438,6 +438,10 @@ export function Renderer({
           )}
         </motion.div>
         <footer className="border-t bg-card">
+          <p className="text-center text-sm pt-5 px-5">
+            For information only. Confirm medicine availability and pharmacy
+            details directly with the pharmacy.
+          </p>
           <div className="mx-auto max-w-7xl flex items-center flex-wrap justify-between gap-4 p-6">
             <div>
               <strong>{s.name}</strong>

@@ -1,3 +1,17 @@
+# Module 12 — Website Publishing Engine
+
+**Implemented in source · Verification deferred**
+
+12 of 19 main modules implemented (63.2%). Including Module 02.1, 13 stages are implemented. Seven main modules remain.
+
+Publishing adds owner review, readiness blockers and recommendations, explicit activation, draft isolation, unpublishing, immutable version history, rollback, media approval withdrawal and collision-safe public address changes. Current credentials, display permissions and inventory remain authoritative.
+
+[Implementation evidence, workflow, API, storage, files and limitations](docs/MODULE_12_REPORT.md)
+
+Modules 07–12 remain unverified. No tests were generated or executed for Module 12. No live publication, migration or deployment was performed. No known implementation blocker. Module 13 — QR Code Studio awaits explicit approval.
+
+---
+
 # Module 11 — Pharmora Smart Import
 
 **Implemented in source · Verification deferred**

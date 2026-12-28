@@ -48,7 +48,10 @@ class Studio {
   ) {}
   private async target(o: Owner) {
     const site = await this.db.websites
-      .findOne({ ...o.scope, status: { $in: ["DRAFT", "PUBLISHED"] } })
+      .findOne({
+        ...o.scope,
+        status: { $in: ["DRAFT", "PUBLISHED", "UNPUBLISHED", "SUSPENDED"] },
+      })
       .select("themeId")
       .lean();
     if (!site) throw new NotFoundException();
@@ -165,7 +168,12 @@ class Studio {
         }
         if (old[slot] && old[slot] !== draft[slot])
           await this.db.assets.updateOne(
-            { ...filter, _id: old[slot], phase: "ATTACHED" },
+            {
+              ...filter,
+              _id: old[slot],
+              phase: "ATTACHED",
+              publicationApproved: { $ne: true },
+            },
             { $set: { phase: "DELETE", retryAt: new Date() } },
           );
       }

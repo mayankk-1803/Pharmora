@@ -15,7 +15,7 @@ export interface Dashboard {
     profileComplete: boolean;
   };
   website: {
-    status: "DRAFT" | "PUBLISHED";
+    status: "DRAFT" | "PUBLISHED" | "UNPUBLISHED" | "SUSPENDED";
     theme: string | null;
     updatedAt: string | null;
     publishedAt: string | null;

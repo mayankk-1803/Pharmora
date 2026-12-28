@@ -1,3 +1,4 @@
+import { version as websiteVersion, alias } from "../publishing/schema";
 import { imports, errors, staging } from "../imports/schema";
 import { reportSchema, ruleSchema } from "../compliance/schema";
 import {
@@ -57,6 +58,12 @@ export class Store {
   );
   readonly drafts = this.connection.model("draft", draft, "onboarding_drafts");
   readonly themes = this.connection.model("theme", theme, "themes");
+  readonly versions = this.connection.model(
+    "WebsiteVersion",
+    websiteVersion,
+    "website_versions",
+  );
+  readonly aliases = this.connection.model("SlugAlias", alias, "slug_aliases");
   readonly websites = this.connection.model("website", website, "websites");
   readonly users = this.connection.model("User", user, "users");
   readonly memberships = this.connection.model(
@@ -159,6 +166,8 @@ export class Store {
             store.pharmacies,
             store.drafts,
             store.websites,
+            store.versions,
+            store.aliases,
             store.themes,
             store.memberships,
             store.sessions,

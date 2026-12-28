@@ -1,6 +1,6 @@
 # Pharmacy websites
 
-A valid readable pharmacy slug maps to six pages. A public request requires an active pharmacy, an active matching tenant, a PUBLISHED website and a publication date that has arrived. Missing and ineligible sites return no pharmacy data. Existing sites remain DRAFT. This module has no publishing action.
+A valid readable pharmacy slug maps to six pages. A public request requires an active pharmacy, an active matching tenant, a PUBLISHED website, a current publication version and a publication date that has arrived. Draft, unpublished and suspended sites return no public pharmacy data. Use [Publishing](MODULE_12_REPORT.md) at `/[identifier]/admin/publishing` to review, publish, unpublish, restore designs and change the public address.
 
 | Page          | Browser path         | GET under `/api/v1/public/pharmacies/:slug` |
 | ------------- | -------------------- | ------------------------------------------- |
@@ -13,7 +13,7 @@ A valid readable pharmacy slug maps to six pages. A public request requires an a
 
 ## Private preview
 
-The owner preview loads the saved [Website Studio draft](MODULE_10_REPORT.md). Use `/[identifier]/admin/appearance` to edit it and preview unsaved changes. Draft styling, logo and hero images stay private. Public slug routes continue to read their existing theme fields.
+The owner preview loads the saved [Website Studio draft](MODULE_10_REPORT.md). Use `/[identifier]/admin/appearance` to edit it and preview unsaved changes. Public slug routes read the activated design and approved images. A Studio save does not change the live design. Current approved business information, credentials and inventory remain dynamic. Historical addresses redirect to the current address only while the site is publicly accessible.
 
 Choose **Preview website** in the dashboard, or open `/[identifier]/admin/website-preview` with the six-digit admin code. Switch viewport, navigate the site or refresh its data. Preview navigation stays inside the authenticated workspace. The desktop canvas can scroll horizontally in a narrow workspace.
 

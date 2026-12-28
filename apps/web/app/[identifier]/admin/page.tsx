@@ -61,7 +61,9 @@ function planned(base: string, path: string, label: string) {
       href={base + "/" + path}
     >
       {label}
-      {path === "profile" || path === "appearance" ? "" : " · Soon"}{" "}
+      {["profile", "appearance", "publishing"].includes(path)
+        ? ""
+        : " · Soon"}{" "}
       <ArrowUpRight size={15} />
     </Link>
   );
@@ -78,11 +80,11 @@ function Website({ site, base }: { site: Dashboard["website"]; base: string }) {
   const [message, set] = useState("");
   if (!site)
     return <p>Website details are unavailable. No public page is active.</p>;
-  const url = "https://pharmora.in" + site.publicPath;
+  const url = new URL(site.publicPath, process.env.NEXT_PUBLIC_APP_URL).href;
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
-      set("Reserved link copied.");
+      set("Website link copied.");
     } catch {
       set("Select the address above to copy it manually.");
     }
@@ -91,8 +93,8 @@ function Website({ site, base }: { site: Dashboard["website"]; base: string }) {
     <>
       <div className="rounded-2xl bg-muted p-4 mb-5">
         <strong className="block mb-2">{url}</strong>
-        {site.status === "DRAFT"
-          ? "Reserved address · Your draft is private."
+        {site.status !== "PUBLISHED"
+          ? "This address is private."
           : "Published website"}
       </div>
       <Details

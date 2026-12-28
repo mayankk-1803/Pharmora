@@ -16,6 +16,12 @@ const legacy: Record<string, string> = {
 
 const events: Record<string, string> = {
   ...legacy,
+  WEBSITE_PUBLISHED: "Website published",
+  WEBSITE_UPDATED: "Website updates published",
+  WEBSITE_UNPUBLISHED: "Website unpublished",
+  WEBSITE_ROLLED_BACK: "Website design restored",
+  WEBSITE_SLUG_CHANGED: "Website address changed",
+  WEBSITE_IMAGE_REVOKED: "Website image revoked",
   IMPORT_UPLOADED: "Inventory import uploaded",
   IMPORT_REVISED: "Import review edited",
   IMPORT_APPROVED: "Inventory import approved",
@@ -189,7 +195,10 @@ export class DashboardService {
         profileComplete,
       },
       website:
-        site?.status === "DRAFT" || site?.status === "PUBLISHED"
+        site?.status === "DRAFT" ||
+        site?.status === "PUBLISHED" ||
+        site?.status === "UNPUBLISHED" ||
+        site?.status === "SUSPENDED"
           ? {
               status: site.status,
               publicPath: "/" + p.slug,

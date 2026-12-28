@@ -5,7 +5,7 @@ export default async function sitemap() {
   const entries = ["/", "/privacy", "/terms"].map((path) => ({
     url: base + path,
   }));
-  for (let page = 1; page <= 160; page++) {
+  for (let page = 1; page <= 100000; page++) {
     try {
       const res = await fetch(
         process.env.API_INTERNAL_URL +

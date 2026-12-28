@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import type { SitePage, PharmacySite } from "@pharmora/types";
 import { pages, sitePath, endpoint, query, type Search } from "./routes";
@@ -26,7 +26,14 @@ const load = cache(
     if ([400, 404].includes(response.status)) notFound();
     if (!response.ok) throw Error("Pharmacy unavailable");
     const data: PharmacySite = await response.json();
-    if (data.slug !== slug || data.status !== "PUBLISHED") notFound();
+    if (
+      data.status !== "PUBLISHED" ||
+      !data.publication ||
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(data.slug)
+    )
+      notFound();
+    if (data.slug !== slug)
+      redirect(sitePath(data.slug, page) + (params ? "?" + params : ""));
     return data;
   },
 );
@@ -106,7 +113,7 @@ export async function PublicPage(props: Params) {
           }}
         />
       )}
-      <Renderer {...{ site, page, search }} />
+      <Renderer {...{ site, page, search }} draft={site.publication} />
     </>
   );
 }

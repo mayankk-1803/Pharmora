@@ -55,6 +55,7 @@ export const asset = new Schema(
     kind: text,
     slot: text,
     key: { ...text, unique: true },
+    publicationApproved: Boolean,
     publicThumbnail: { type: String, select: false },
     providerId: String,
     by: id,

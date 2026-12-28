@@ -1,0 +1,427 @@
+"use client";
+import Link from "next/link";
+import { useState, useRef } from "react";
+import { Button, Card } from "@pharmora/ui";
+import {
+  Copy,
+  ExternalLink,
+  Globe,
+  History,
+  RefreshCw,
+  ArrowUpRight,
+} from "lucide-react";
+import { motion, MotionConfig } from "motion/react";
+import {
+  useResource,
+  useOwner,
+  Title,
+  control,
+  message,
+  refreshDashboard,
+} from "../controls";
+import { Review, type Summary, type Ask } from "./review";
+
+type Version = {
+  id: string;
+  version: number;
+  preset: string;
+  current: boolean;
+  publishedAt: string;
+  restoredFrom?: string;
+};
+const date = (value: string) =>
+  new Date(value).toLocaleString("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+export default function Publishing() {
+  const { value, pending, reload } = useResource<Summary>("publishing/status");
+  const [notice, notify] = useState("");
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="grid gap-5 min-w-0">
+        <Title
+          title="Website publishing"
+          subtitle="Review your saved design and manage public access."
+        >
+          <Button
+            variant="ghost"
+            onClick={() => {
+              notify("");
+              reload();
+            }}
+          >
+            <RefreshCw size={16} />
+            Refresh
+          </Button>
+        </Title>
+        {notice && (
+          <p role="status" className="rounded-xl p-3 bg-muted">
+            {notice}
+          </p>
+        )}
+        {value ? (
+          <Dashboard
+            summary={value}
+            done={(text) => {
+              notify(text);
+              reload();
+              refreshDashboard();
+            }}
+          />
+        ) : (
+          pending
+        )}
+      </div>
+    </MotionConfig>
+  );
+}
+function Dashboard({
+  summary: s,
+  done,
+}: {
+  summary: Summary;
+  done: (text: string) => void;
+}) {
+  const { request, base } = useOwner(),
+    modal = useRef<HTMLDialogElement>(null),
+    panel = useRef<HTMLDivElement>(null);
+  const [source, choose] = useState(""),
+    [busy, work] = useState(false),
+    [error, fail] = useState(""),
+    [feedback, say] = useState(""),
+    [page, turn] = useState(1);
+  const [prompt, setPrompt] = useState<{
+    path: string;
+    title: string;
+    detail: string;
+    body: object;
+  }>();
+  const [slug, edit] = useState(s.slug),
+    [checked, mark] = useState(""),
+    [result, report] = useState("");
+  const versions = useResource<Version[]>(
+    "publishing/versions?limit=6&page=" + page,
+  );
+  const live = s.status === "PUBLISHED",
+    suspended = s.status === "SUSPENDED";
+  const url = new URL("/" + s.slug, process.env.NEXT_PUBLIC_APP_URL).href;
+  const ask: Ask = (path, title, detail, body = {}) => {
+    setPrompt({ path, title, detail, body });
+    fail("");
+    modal.current?.showModal();
+  };
+  async function submit() {
+    if (!prompt || busy) return;
+    work(true);
+    fail("");
+    try {
+      await request(
+        "publishing/" + prompt.path,
+        prompt.path === "slug" ? "PATCH" : "POST",
+        { ...prompt.body, confirm: true, revision: s.revision },
+      );
+      modal.current?.close();
+      done(
+        prompt.path === "slug"
+          ? "Address changed. Previous addresses will redirect while published."
+          : prompt.path === "unpublish"
+            ? "Website unpublished. Public access is off."
+            : prompt.path.endsWith("revoke-image")
+              ? "Image approval withdrawn."
+              : "Website published. The new version is live.",
+      );
+    } catch (e) {
+      fail(message(e));
+    } finally {
+      work(false);
+    }
+  }
+  async function check() {
+    work(true);
+    report("");
+    mark("");
+    try {
+      const r = await request<{ available: boolean; slug: string }>(
+        "publishing/slug?slug=" + encodeURIComponent(slug),
+      );
+      if (r.available) mark(r.slug);
+      report(
+        r.available
+          ? "Available. Confirm to reserve this address."
+          : "Already reserved. Choose another address.",
+      );
+    } catch (e) {
+      report(message(e));
+    } finally {
+      work(false);
+    }
+  }
+  return (
+    <>
+      <motion.section
+        initial={{ opacity: 0.9, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="rounded-3xl p-5 sm:p-7 text-white bg-gradient-to-br from-blue-950 via-blue-900 to-blue-700 grid gap-5"
+      >
+        <div className="flex flex-wrap gap-3 items-center">
+          <Globe size={21} />
+          <span className="text-xs px-3 py-1.5 border border-white/30 rounded-full tracking-wider font-semibold">
+            {s.status}
+          </span>
+          <span className="text-sm text-blue-100 ml-auto">
+            {s.version
+              ? "Last published " + date(s.publishedAt!)
+              : "Never published"}
+          </span>
+        </div>
+        <div>
+          <p className="text-sm text-blue-100 mb-1">Public website address</p>
+          <strong className="text-xl sm:text-2xl wrap-anywhere">{url}</strong>
+        </div>
+        <div className="flex gap-3 items-center flex-wrap">
+          <button
+            className="flex gap-2 items-center rounded-xl bg-white px-4 py-3 text-blue-950 font-semibold text-sm"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(url);
+                say("Address copied.");
+              } catch {
+                say("Select the address above to copy it.");
+              }
+            }}
+          >
+            <Copy size={16} />
+            Copy URL
+          </button>
+          {live && (
+            <>
+              <a
+                href={"/" + s.slug}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 p-2 text-sm"
+              >
+                <ExternalLink size={16} />
+                Visit website
+              </a>
+              <button
+                disabled={busy}
+                className="text-sm font-semibold underline underline-offset-4 p-2 ml-auto"
+                onClick={() =>
+                  ask(
+                    "unpublish",
+                    "Unpublish website?",
+                    "All six pages and previous addresses will become inaccessible. Saved designs and publication history will be retained.",
+                  )
+                }
+              >
+                Unpublish website
+              </button>
+            </>
+          )}
+          <span role="status" className="text-sm">
+            {feedback}
+          </span>
+        </div>
+        <p className="border-t border-white/20 pt-4 text-sm">
+          {suspended
+            ? "Public access and publishing are suspended."
+            : (live ? "Live version " + s.version : "Public access is off") +
+              " · Draft revision " +
+              s.draftRevision +
+              " · " +
+              (s.changed
+                ? "Unpublished design changes"
+                : "Matches last publication")}
+        </p>
+      </motion.section>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-start">
+        <div ref={panel} tabIndex={-1} className="min-w-0 grid gap-4">
+          <div className="flex gap-4 text-sm flex-wrap">
+            {[
+              ["appearance", "Website Studio"],
+              ["website-preview", "Display preferences"],
+              ["compliance", "Readiness details"],
+            ].map(([path, name]) => (
+              <Link
+                key={path}
+                href={base + "/" + path}
+                className="font-semibold hover:underline"
+              >
+                {name} <ArrowUpRight className="inline" size={14} />
+              </Link>
+            ))}
+          </div>
+          <Review
+            key={source}
+            summary={s}
+            source={source}
+            busy={busy}
+            ask={ask}
+            clear={() => choose("")}
+          />
+        </div>
+        <div className="min-w-0 grid gap-5">
+          <Card className="p-5 grid gap-3">
+            <h2 className="text-lg font-bold flex items-center gap-2">
+              <History size={18} />
+              Publication history
+            </h2>
+            <p className="text-sm text-secondary">
+              Select a version to review the design, withdraw image approval or
+              restore an earlier publication.
+            </p>
+            {versions.value ? (
+              versions.value.length ? (
+                versions.value.map((v) => (
+                  <button
+                    key={v.id}
+                    aria-pressed={source === v.id}
+                    className="p-3 text-left rounded-xl border aria-pressed:bg-muted hover:bg-muted"
+                    onClick={() => {
+                      choose(v.id);
+                      panel.current?.focus();
+                      panel.current?.scrollIntoView({ block: "start" });
+                    }}
+                  >
+                    <strong>Version {v.version}</strong>
+                    {v.current && (
+                      <span className="float-right text-xs font-semibold">
+                        LIVE
+                      </span>
+                    )}
+                    <span className="block text-sm capitalize">
+                      {v.preset?.replaceAll("_", " ").toLowerCase()}{" "}
+                      {v.restoredFrom ? "· Rollback" : ""}
+                    </span>
+                    <span className="text-xs text-secondary">
+                      {date(v.publishedAt)}
+                    </span>
+                  </button>
+                ))
+              ) : (
+                <p className="text-secondary text-sm">
+                  No publications on this page.
+                </p>
+              )
+            ) : (
+              versions.pending
+            )}
+            {(page > 1 || s.version > 6) && (
+              <div className="flex gap-2 items-center">
+                <Button
+                  variant="ghost"
+                  disabled={page === 1}
+                  onClick={() => turn(page - 1)}
+                >
+                  Previous
+                </Button>
+                {page}
+                <Button
+                  variant="ghost"
+                  disabled={page * 6 >= s.version}
+                  onClick={() => turn(page + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            )}
+          </Card>
+          <Card className="grid gap-3 p-5 min-w-0">
+            <h2 className="font-bold text-lg">Website address</h2>
+            <p className="text-sm text-secondary">
+              Use lowercase letters, numbers and hyphens. Previous addresses
+              stay reserved. Your six-digit admin code stays the same.
+            </p>
+            <label className="text-sm font-semibold min-w-0">
+              Public slug
+              <input
+                className={control}
+                maxLength={80}
+                disabled={busy || suspended}
+                value={slug}
+                onChange={(e) => {
+                  edit(e.target.value);
+                  mark("");
+                  report("");
+                }}
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="ghost"
+                disabled={!slug || slug === s.slug || suspended || busy}
+                onClick={() => void check()}
+              >
+                Check availability
+              </Button>
+              <Button
+                disabled={!slug || checked !== slug || busy || suspended}
+                onClick={() =>
+                  ask(
+                    "slug",
+                    "Change public address?",
+                    "Switch from /" +
+                      s.slug +
+                      " to /" +
+                      slug +
+                      ". The old address will redirect to the new one while published and cannot be reused.",
+                    { slug },
+                  )
+                }
+              >
+                Change URL
+              </Button>
+            </div>
+            <p role="status" className="text-sm">
+              {result}
+            </p>
+            {s.aliases.length > 0 && (
+              <details>
+                <summary className="cursor-pointer text-sm font-semibold">
+                  Previous addresses ({s.aliases.length})
+                </summary>
+                {s.aliases.map((a) => (
+                  <p key={a.slug} className="mt-2 text-sm wrap-anywhere">
+                    /{a.slug} · {date(a.retiredAt)}
+                  </p>
+                ))}
+              </details>
+            )}
+          </Card>
+        </div>
+      </div>
+      <dialog
+        className="m-auto w-[min(92vw,28rem)] p-6 border rounded-2xl bg-card text-foreground backdrop:bg-slate-950/60"
+        ref={modal}
+        aria-labelledby="confirm-title"
+        onCancel={(e) => {
+          if (busy) e.preventDefault();
+        }}
+      >
+        <h2 id="confirm-title" className="font-bold text-xl">
+          {prompt?.title}
+        </h2>
+        <p className="my-4 wrap-anywhere">{prompt?.detail}</p>
+        {error && (
+          <p role="alert" className="mb-4 text-red-700 dark:text-red-300">
+            {error} Close and refresh to review the latest state.
+          </p>
+        )}
+        <div className="flex gap-2 justify-end">
+          <Button
+            variant="ghost"
+            disabled={busy}
+            onClick={() => modal.current?.close()}
+          >
+            Cancel
+          </Button>
+          <Button disabled={busy} onClick={() => void submit()}>
+            {busy ? "Saving…" : "Confirm"}
+          </Button>
+        </div>
+      </dialog>
+    </>
+  );
+}

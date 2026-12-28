@@ -73,6 +73,25 @@ export class ComplianceService {
       outcomes,
     };
   }
+  async publication(o: Owner) {
+    const { outcomes } = await this.current(o);
+    return outcomes
+      .filter(
+        ({ rule, status }) =>
+          status !== "NOT_APPLICABLE" &&
+          ["PROFILE", "LICENCES", "PHARMACISTS", "WEBSITE"].includes(
+            rule.category,
+          ),
+      )
+      .map(({ rule, status }) => ({
+        code: rule.ruleCode,
+        label: rule.name,
+        ok: status === "SATISFIED",
+        required:
+          rule.ruleCode === "WEB_BUSINESS" || rule.severity === "CRITICAL",
+        hint: rule.remediation,
+      }));
+  }
   async summary(o: Owner) {
     return (await this.current(o)).summary;
   }

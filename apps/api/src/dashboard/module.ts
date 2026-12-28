@@ -38,7 +38,8 @@ class PharmacyInfo implements DashboardPharmacy {
 }
 type DashboardPharmacy = Dashboard["pharmacy"];
 class Site {
-  @ApiProperty({ enum: ["DRAFT"] }) status!: "DRAFT";
+  @ApiProperty({ enum: ["DRAFT", "PUBLISHED", "UNPUBLISHED", "SUSPENDED"] })
+  status!: NonNullable<Dashboard["website"]>["status"];
   @ApiProperty() publicPath!: string;
   @ApiProperty({ type: String, nullable: true }) theme!: string | null;
   @ApiProperty({ type: String, nullable: true, format: "date-time" })

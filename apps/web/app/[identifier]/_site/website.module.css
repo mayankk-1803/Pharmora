@@ -112,3 +112,12 @@
   outline-offset: 1px;
   box-shadow: 0 0 0 5px #111827;
 }
+
+@container (min-width:64rem) {
+  .site[data-studio] > header > div > a:first-child {
+    margin-right: 0;
+  }
+  .site[data-header="stacked"] > header > div > a:first-child {
+    margin-right: auto;
+  }
+}

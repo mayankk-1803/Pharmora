@@ -1,3 +1,8 @@
+import {
+  checked,
+  credentialFilter,
+  resolveImages,
+} from "../publishing/configuration";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { Store } from "../auth/store";
 import { valid } from "../onboarding/identifiers";
@@ -14,6 +19,7 @@ import type { Kind } from "../../../../packages/types/management";
 import { z } from "zod";
 const published = () => ({
   status: "PUBLISHED" as const,
+  currentVersionId: { $type: "objectId" as const },
   publishedAt: { $type: "date" as const, $lte: new Date() },
 });
 const thumbnail = (value?: string | null) =>
@@ -30,11 +36,7 @@ export const sections = z.enum([
   "about",
   "contact",
 ]);
-const approved = {
-  archivedAt: null,
-  publicVersion: { $gte: 0 },
-  $expr: { $eq: ["$publicVersion", "$version"] },
-};
+
 @Injectable()
 export class WebsiteService {
   constructor(private db: Store) {}
@@ -42,6 +44,30 @@ export class WebsiteService {
     const { page, limit } = parse(paging, input);
     const rows = await this.db.websites.aggregate<{ slug: string }>([
       { $match: published() },
+      {
+        $lookup: {
+          from: "website_versions",
+          localField: "currentVersionId",
+          foreignField: "_id",
+          let: { site: "$_id", tenant: "$tenantId", pharmacy: "$pharmacyId" },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    { $eq: ["$tenantId", "$tenant"] },
+                    { $eq: ["$pharmacyId", "$pharmacy"] },
+                    { $eq: ["$websiteId", "$site"] },
+                  ],
+                },
+              },
+            },
+            { $project: { _id: 1 } },
+          ],
+          as: "activeVersion",
+        },
+      },
+      { $match: { "activeVersion.0": { $exists: true } } },
       {
         $lookup: {
           from: "tenants",
@@ -95,8 +121,7 @@ export class WebsiteService {
     const staff = kind === "pharmacists";
     const filter = {
       ...scope,
-      ...approved,
-      ...(staff ? { status: "ACTIVE" } : {}),
+      ...credentialFilter(staff),
       ...(onlyPrimary ? { _id: primary } : {}),
     };
     const model = this.db[kind];
@@ -156,10 +181,22 @@ export class WebsiteService {
   ): Promise<PharmacySite> {
     if (typeof target === "string" && !valid(target))
       throw new NotFoundException();
+    const alias =
+      typeof target === "string"
+        ? await this.db.aliases
+            .findOne({ slug: target, retiredAt: { $type: "date" } })
+            .select("tenantId pharmacyId")
+            .lean()
+        : null;
     const p = await this.db.pharmacies
       .findOne(
         typeof target === "string"
-          ? { slug: target, status: "ACTIVE" }
+          ? {
+              ...(alias
+                ? { _id: alias.pharmacyId, tenantId: alias.tenantId }
+                : { slug: target }),
+              status: "ACTIVE",
+            }
           : pharmacy(target),
       )
       .select(
@@ -175,10 +212,14 @@ export class WebsiteService {
           ...scope,
           ...(typeof target === "string"
             ? published()
-            : { status: { $in: ["DRAFT", "PUBLISHED"] } }),
+            : {
+                status: {
+                  $in: ["DRAFT", "PUBLISHED", "UNPUBLISHED", "SUSPENDED"],
+                },
+              }),
         })
         .select(
-          "themeId status services facilities aboutVersion whatsappVersion",
+          "themeId currentVersionId status services facilities aboutVersion whatsappVersion",
         )
         .lean(),
     ]);
@@ -206,7 +247,7 @@ export class WebsiteService {
     const data: PharmacySite = {
       slug: p.slug,
       name: p.name,
-      status: site.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT",
+      status: site.status as PharmacySite["status"],
       type: p.pharmacyType,
       phone: p.businessPhone,
       email: p.businessEmail,
@@ -229,6 +270,34 @@ export class WebsiteService {
         radius: Math.max(0, Math.min(32, theme?.borderRadius ?? 16)),
       },
     };
+    if (typeof target === "string") {
+      const version = await this.db.versions
+        .findOne({ ...scope, websiteId: site._id, _id: site.currentVersionId })
+        .select("publishedConfiguration versionNumber")
+        .lean();
+      const d = checked(version?.publishedConfiguration);
+      if (!version || !d) throw new NotFoundException();
+      const images = await resolveImages(
+        this.db,
+        scope,
+        String(site.themeId),
+        d,
+        true,
+      );
+      data.publication = {
+        design: { ...d, logo: "", heroImage: "" },
+        images,
+        revision: version.versionNumber,
+      };
+      data.theme = {
+        ...data.theme,
+        primary: d.primary,
+        action: d.secondary,
+        accent: d.accent,
+        background: d.background,
+        radius: d.radius,
+      };
+    }
     if (site.aboutVersion === v) {
       data.description = p.description ?? undefined;
       data.year = p.year ?? undefined;
@@ -270,6 +339,23 @@ export class WebsiteService {
         input,
       );
     else parse(z.strictObject({}), input);
+    if (
+      typeof target === "string" &&
+      (!(await this.db.websites.exists({
+        ...scope,
+        ...published(),
+        currentVersionId: site.currentVersionId,
+        publicationRevision: site.publicationRevision,
+      })) ||
+        !(await this.db.pharmacies.exists({
+          _id: p._id,
+          tenantId: p.tenantId,
+          slug: p.slug,
+          status: "ACTIVE",
+        })) ||
+        !(await this.db.tenants.exists({ _id: p.tenantId, status: "ACTIVE" })))
+    )
+      throw new NotFoundException();
     return data;
   }
 }
