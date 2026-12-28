@@ -1,0 +1,138 @@
+"use client";
+import { useState } from "react";
+import { Monitor, Smartphone, Search, MapPin, Plus, Check } from "lucide-react";
+const samples = [
+  ["Paracetamol", "Available"],
+  ["Cetirizine", "Unavailable"],
+  ["Oral rehydration salts", "Available"],
+];
+const colors = [
+  ["Royal blue", "#1e3a8a"],
+  ["Teal", "#115e59"],
+  ["Emerald", "#065f46"],
+  ["Slate", "#334155"],
+];
+export function Demo() {
+  const [compact, resize] = useState(false),
+    [color, paint] = useState(colors[0][1]),
+    [query, search] = useState("");
+  const rows = samples.filter(([name]) =>
+    name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  return (
+    <div className="mt-9">
+      <div className="flex flex-wrap justify-center gap-x-8 gap-y-3 items-center mb-6">
+        <div className="flex border rounded-xl p-1 bg-card">
+          {[Monitor, Smartphone].map((Icon, i) => (
+            <button
+              className={
+                "p-3 rounded-lg cursor-pointer " +
+                (compact === !!i ? "bg-muted" : "")
+              }
+              key={i}
+              onClick={() => resize(!!i)}
+              aria-label={i ? "Mobile preview" : "Desktop preview"}
+              aria-pressed={compact === !!i}
+            >
+              <Icon size={20} />
+            </button>
+          ))}
+        </div>
+        <div className="flex">
+          {colors.map(([name, value]) => (
+            <button
+              key={name}
+              aria-label={name}
+              title={name}
+              className="p-1.5 cursor-pointer"
+              aria-pressed={color === value}
+              onClick={() => paint(value)}
+            >
+              <span
+                className="size-8 rounded-full grid place-items-center text-white"
+                style={{ backgroundColor: value }}
+              >
+                {color === value && <Check size={18} />}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div
+        className={
+          "mx-auto overflow-hidden rounded-3xl border bg-card shadow-xl shadow-blue-950/5 transition-[max-width] duration-500 " +
+          (compact ? "max-w-[370px] ring-[6px] ring-slate-700" : "max-w-4xl")
+        }
+      >
+        {!compact && (
+          <div className="flex items-center gap-1.5 bg-background px-4 py-3 text-xs text-secondary">
+            <span aria-hidden="true" className="tracking-widest">
+              ●●●
+            </span>
+            <span className="mx-auto font-mono">pharmora.in/rose-hill</span>
+          </div>
+        )}
+        <div
+          style={{ backgroundColor: color }}
+          className="text-white p-6 transition-colors"
+        >
+          <div className="flex items-center gap-3 font-bold text-xl">
+            <Plus className="shrink-0" strokeWidth={4} />
+            Rose Hill Pharmacy
+          </div>
+          <div className="flex gap-2 items-center mt-3 text-sm">
+            <MapPin size={16} />4 Lake Road, Lucknow
+          </div>
+        </div>
+        <div
+          className={
+            "grid p-5 sm:p-7 gap-7 text-sm " +
+            (!compact ? "md:grid-cols-[1.5fr_1fr]" : "")
+          }
+        >
+          <div>
+            <label className="border rounded-xl flex items-center p-3 gap-2">
+              <Search size={19} />
+              <input
+                type="search"
+                className="w-full min-w-0"
+                aria-label="Search sample medicines"
+                placeholder="Search medicines"
+                value={query}
+                onChange={(e) => search(e.target.value)}
+              />
+            </label>
+            <div aria-live="polite">
+              {rows.map(([name, status]) => (
+                <div
+                  key={name}
+                  className="flex flex-wrap justify-between gap-2 border-b py-4"
+                >
+                  {name}
+                  <b
+                    style={{
+                      color: status === "Available" ? color : "#475569",
+                    }}
+                    className="text-xs bg-slate-100 rounded-md p-1"
+                  >
+                    {status}
+                  </b>
+                </div>
+              ))}
+              {!rows.length && (
+                <p className="py-4">No matching sample medicines.</p>
+              )}
+            </div>
+          </div>
+          <div className="rounded-xl bg-background p-5 leading-7">
+            <strong>Pharmacist</strong>
+            <p>Asha Rao (fictional)</p>
+            <strong>Drug licence</strong>
+            <p>Sample field only</p>
+            <p className="text-xs mt-4">Last updated 12 Jan 2026, 10:30 IST</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

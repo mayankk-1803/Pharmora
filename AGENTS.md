@@ -1,6 +1,7 @@
 # Pharmora engineering rules
 
-- Implement only the explicitly approved module. Update PROJECT_STATUS.md with changes, evidence and blockers. Module 03 covers onboarding and private tenant access. Wait for explicit approval before Module 04.
+- Implement only the explicitly approved module. Update PROJECT_STATUS.md with changes, evidence and blockers. Module 04 covers public marketing. Wait for explicit approval before Module 05.
+- Keep landing samples fictional and separate from tenant records. Label planned features clearly. Check slug collisions before adding platform paths and reserve those paths in the API.
 - Prohibit e-commerce, payments, ordering, shopping carts, customer accounts and delivery. Keep sites in DRAFT. No publishing, dashboard, inventory, licensing or staff management. Only create a pharmacy via authorized onboarding.
 - Use strict TypeScript, focused Nest modules, validated DTOs, shared UI tokens, keyboard accessibility, ESLint and Prettier. Keep infrastructure out of client bundles.
 - Keep requests relative to /api/v1 on one origin. Reserve readable slugs for public pharmacies, six-digit IDs for admin routing and /super-admin for platform administration. Authorize every tenant request in NestJS. Scope data by tenantId and verify active membership, tenant, pharmacy and role. Run test:onboarding against pharmora_test with local mail.

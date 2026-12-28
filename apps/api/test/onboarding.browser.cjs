@@ -73,6 +73,19 @@ async function main() {
         console.log(width, name, "OK");
       };
       await login("onboarding");
+      async function landingAction(label, target) {
+        await p.goto(origin);
+        const action = p
+          .locator("main")
+          .getByRole("link", { name: label })
+          .first();
+        await action.waitFor();
+        assert.equal(await action.getAttribute("href"), target);
+        assert.ok(!(await p.locator("body").innerText()).includes(user));
+        await action.click();
+        await p.waitForURL(origin + target);
+      }
+      await landingAction("Continue setup", "/onboarding");
       await inspect("pharmacy", "Tell us");
       await click("Next");
       await p
@@ -127,6 +140,8 @@ async function main() {
       await p.waitForURL(/\/\d{6}\/admin$/);
       await inspect("admin", "Rose Hill Pharmacy");
       const path = new URL(p.url()).pathname;
+      await landingAction("Go to dashboard", path);
+      await p.getByText("Welcome to pharmacy administration").waitFor();
       console.log(path, slug, "console errors", errors);
       assert.equal(errors, 0);
       await click("Toggle theme");
@@ -160,6 +175,7 @@ async function main() {
           { platformRole: "SUPER_ADMIN" },
         );
         await login("super-admin");
+        await landingAction("Go to dashboard", "/super-admin");
         await p.getByText("Super-admin access confirmed").waitFor();
       }
       assert.equal(errors, 0);

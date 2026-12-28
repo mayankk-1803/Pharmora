@@ -1,0 +1,293 @@
+html:has(.marketing) {
+  scroll-behavior: smooth;
+  scroll-padding-top: 76px;
+}
+.marketing {
+  background: var(--card);
+  --ink: #1d4ed8;
+}
+.dark .marketing {
+  --ink: #93c5fd;
+}
+.marketing .wrap {
+  width: min(1190px, 89%);
+  margin: auto;
+}
+.marketing nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  transition:
+    color 0.2s,
+    transform 0.2s;
+}
+.marketing:has(#features:target) header a[href="#features"],
+.marketing:has(#how:target) header a[href="#how"],
+.marketing:has(#preview:target) header a[href="#preview"],
+.marketing:has(#faq:target) header a[href="#faq"],
+.marketing nav a:not(.action):hover {
+  color: var(--ink);
+}
+.marketing .action {
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+  min-height: 46px;
+}
+.marketing .action:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 16px #2563eb24;
+}
+.marketing .intro {
+  background:
+    radial-gradient(ellipse at 80% 60%, var(--muted), transparent 65%),
+    linear-gradient(var(--card), var(--background));
+  border-bottom: 1px solid var(--border);
+}
+.intro .wrap {
+  padding-block: clamp(60px, 6vw, 105px);
+  gap: 16px;
+}
+.marketing .eyebrow {
+  color: var(--ink);
+  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.eyebrow:before {
+  content: "";
+  width: 28px;
+  height: 2px;
+  background: currentColor;
+}
+.marketing h1 {
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  font-size: clamp(40px, 5.2vw, 75px);
+  line-height: 1.09;
+  margin-top: 21px;
+}
+.marketing h1 span {
+  color: var(--primary);
+}
+.dark .marketing h1 span {
+  color: var(--accent);
+}
+.marketing p {
+  color: var(--secondary);
+  line-height: 1.7;
+}
+.marketing h2 {
+  font-size: clamp(30px, 3.1vw, 44px);
+  line-height: 1.18;
+  font-weight: 750;
+  letter-spacing: -0.045em;
+  margin: 14px 0 18px;
+}
+.marketing h3 {
+  font:
+    700 19px/1.35 "Plus Jakarta Sans Variable",
+    sans-serif;
+  letter-spacing: -0.025em;
+  margin-bottom: 9px;
+}
+.marketing #faq h3 {
+  font-size: 17px;
+  margin: 0;
+}
+.marketing .copy {
+  animation: arrive 0.6s ease-out;
+}
+.scene {
+  position: relative;
+  isolation: isolate;
+}
+.scene:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(#6291ed66 1px, transparent 1.6px) center/21px 21px;
+  mask-image: radial-gradient(ellipse, black 55%, transparent 74%);
+}
+.scene img {
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 17px 20px #2563eb17);
+}
+.float {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: clamp(11px, 1vw, 15px);
+  background: var(--card);
+  border: 1px solid var(--border);
+  padding: 1em 1.2em;
+  border-radius: 1.2em;
+  box-shadow: 0 13px 36px #163f9c20;
+  animation: drift 4s ease-in-out infinite alternate;
+}
+.float > svg,
+.symbol {
+  background: var(--muted);
+  color: var(--ink);
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 14px;
+  flex-shrink: 0;
+}
+.float small {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  color: var(--secondary);
+  margin-top: 3px;
+}
+.site {
+  top: 0;
+  left: 0;
+}
+.hours {
+  bottom: 4%;
+  right: 0;
+  animation-delay: -2s;
+}
+.blockspace {
+  padding-block: clamp(56px, 6vw, 96px);
+}
+.tint {
+  background: var(--background);
+}
+.bento {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 18px;
+  margin-top: 40px;
+}
+.bento > div {
+  grid-column: span 3;
+}
+.bento > div:nth-child(-n + 3) {
+  grid-column: span 4;
+}
+.bento article {
+  height: 100%;
+  padding: 26px;
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+}
+.bento article > div:first-child {
+  color: var(--ink);
+  font-weight: 600;
+  margin-bottom: 30px;
+}
+.bento > div:first-child article {
+  background: var(--royal);
+  color: white;
+}
+.bento > div:first-child article :is(p, div:first-child) {
+  color: #e1edff;
+}
+.bento p,
+.marketing .symbol + div p {
+  font-size: 15px;
+}
+@keyframes arrive {
+  from {
+    transform: translateY(12px);
+  }
+}
+@keyframes drift {
+  to {
+    transform: translateY(-7px);
+  }
+}
+@media (max-width: 1023px) {
+  .intro .wrap {
+    text-align: center;
+    gap: 40px;
+  }
+  .copy p,
+  .scene {
+    margin-inline: auto;
+  }
+  .copy > div:last-child {
+    justify-content: center;
+  }
+  .scene {
+    width: min(530px, 100%);
+  }
+  .bento > div:nth-child(n) {
+    grid-column: span 6;
+  }
+  .bento > div:first-child {
+    grid-column: span 12;
+  }
+  .marketing h1 {
+    font-size: clamp(36px, 10.8vw, 68px);
+  }
+}
+@media (max-width: 670px) {
+  .marketing .wrap {
+    width: 90%;
+  }
+  .bento {
+    display: block;
+  }
+  .bento > div {
+    margin-top: 16px;
+  }
+  .intro .wrap {
+    padding-block: 48px;
+  }
+  .copy p {
+    font-size: 16px;
+  }
+  .float {
+    font-size: 11px;
+    gap: 7px;
+    padding: 0.7em;
+  }
+  .float > svg {
+    width: 30px;
+    height: 30px;
+    padding: 6px;
+  }
+  .float small {
+    font-size: 10px;
+  }
+  .marketing .eyebrow {
+    font-size: 10px;
+  }
+  .copy .action {
+    font-size: 13px;
+    padding-inline: 12px;
+  }
+  .hours {
+    bottom: 0;
+  }
+}
+@media (max-width: 374px) {
+  .copy .action {
+    width: 100%;
+  }
+  .bento article {
+    padding: 20px;
+  }
+  .marketing h1 {
+    font-size: 10.6vw;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.marketing) {
+    scroll-behavior: auto;
+  }
+}

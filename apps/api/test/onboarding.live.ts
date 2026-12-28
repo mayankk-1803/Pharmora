@@ -48,7 +48,16 @@ for (const [label, patch] of Object.entries({
 test("normalize punctuation and spacing", () => {
   assert.equal(normalize("  Rose & Hill – Pharmacy!"), "rose-hill-pharmacy");
 });
-for (const slug of ["admin", "super-admin", "123456", "12-34", "../unsafe", ""])
+for (const slug of [
+  "admin",
+  "super-admin",
+  "privacy",
+  "terms",
+  "123456",
+  "12-34",
+  "../unsafe",
+  "",
+])
   test("reject slug " + slug, () => assert.ok(!valid(slug)));
 test("Atlas onboarding", async (t) => {
   const { app, db, mail, auth, email, admin, cleanup } = await fixture();

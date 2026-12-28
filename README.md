@@ -2,6 +2,8 @@
 
 The Digital Era of Pharmacy.
 
+The [landing website](http://localhost:3400) includes a fictional pharmacy preview. [Privacy](http://localhost:3400/privacy) and [terms](http://localhost:3400/terms) are drafts. See [landing page documentation](docs/LANDING_PAGE.md) for routing, SEO, browser checks and limitations.
+
 A multi-tenant pharmacy information, inventory display and compliance platform. Module 02 adds [sign-in](http://localhost:3400/login), [registration](http://localhost:3400/register) and account security. Verified users can [set up a pharmacy](http://localhost:3400/onboarding) and open its private administration page. Websites stay in draft. See [onboarding](docs/ONBOARDING.md) and [tenant boundaries](docs/MULTI_TENANCY.md).
 
 ## Local setup

@@ -62,6 +62,14 @@ function refresh(rejected = false) {
       pending = undefined;
     }));
 }
+// Public pages may resume an existing session without redirecting visitors.
+export async function landingDestination() {
+  if (!(await refresh())) return null;
+  let response = await request("me");
+  if (response.status === 401 && (await refresh(true)))
+    response = await request("me");
+  return response.ok ? destination(await response.json()) : null;
+}
 export async function api(
   path: string,
   method = "GET",

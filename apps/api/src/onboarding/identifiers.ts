@@ -7,7 +7,7 @@ import {
 import { Store } from "../auth/store";
 import type { IdentityInput, Proposal } from "./dto";
 const reserved = new Set(
-  "login register onboarding account super-admin admin api forgot-password reset-password verify-email resend-verification security health docs favicon robots sitemap next logout change-password".split(
+  "privacy terms login register onboarding account super-admin admin api forgot-password reset-password verify-email resend-verification security health docs favicon robots sitemap next logout change-password".split(
     " ",
   ),
 );

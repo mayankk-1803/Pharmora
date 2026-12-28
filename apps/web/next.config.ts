@@ -5,6 +5,11 @@ const config = {
   async headers() {
     return [
       {
+        source:
+          "/:path(login|register|forgot-password|reset-password|verify-email|onboarding|super-admin|account|api)/:rest*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
+      {
         source: "/:path*",
         headers: [
           { key: "Referrer-Policy", value: "no-referrer" },

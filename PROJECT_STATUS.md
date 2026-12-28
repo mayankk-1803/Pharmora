@@ -1,6 +1,28 @@
+# Module 04 — Public landing website
+
+COMPLETE locally. Module 05 awaits approval. No deployment, real email delivery, tenant changes or commercial features.
+
+The new home page replaces diagnostics with an illustrated introduction, six benefits, seven capabilities, an interactive fictional website, four setup steps, two pharmacy profiles, nine FAQs and account actions. Planned tools are labeled. Privacy and terms remain drafts for business and legal review. No business contact was configured. Read-only checks found no conflicting slugs in the three configured databases.
+
+## Verification
+
+- All 116 previous cases passed plus two new reserved slug cases. The 118 individual cases include 47 Jest, 26 authentication and 45 onboarding cases. Both live suites used pharmora_test and local mail.
+- Additional Chrome checks passed at 1440, 1024, 768, 390 and 320 pixels. Checked navigation, links, disclosures, device and color changes, sample search, theme switching, keyboard operation, accessible names, reduced motion and overflow. No final browser errors or missing assets. Signed-in fixture checks covered pending owners, completed owners and platform administrators.
+- Local production navigation load times were 434, 209, 218, 198 and 217 ms respectively. First contentful paint was 1512, 152, 160, 212 and 212 ms. These are single Chrome samples on loopback. No physical-device, formal accessibility or field performance audit was conducted.
+- ESLint, TypeScript and uncached Next and Nest builds passed. All three health routes returned HTTP 200 through both ports. An earlier browser check overlapped test server shutdown. Repeating it with the restored API passed.
+
+[Desktop](docs/screenshots/module04/landing1440.png) · [Mobile](docs/screenshots/module04/landing390.png) · [Documentation](docs/LANDING_PAGE.md)
+
+## Module 04 files
+
+- Added apps/web/app/landing/{content.ts, demo.tsx, document.tsx, interactions.tsx, style.css}, privacy/page.tsx, terms/page.tsx, robots.ts, sitemap.ts and share.png/route.tsx under apps/web/app, plus apps/web/public/pharmacy.svg.
+- Updated apps/web/app/page.tsx, apps/web/app/(auth)/client.ts, apps/web/next.config.ts and apps/api/src/onboarding/identifiers.ts.
+- Added apps/api/test/landing.browser.cjs and updated onboarding.browser.cjs and onboarding.live.ts in the same directory.
+- Updated AGENTS.md, README.md, PROJECT_STATUS.md and docs/ARCHITECTURE.md. Added docs/LANDING_PAGE.md and ten screenshots under docs/screenshots/module04.
+
 # Module 03 — Pharmacy onboarding and multi-tenancy
 
-COMPLETE locally. Module 04 awaits explicit approval. No public deployment or website publishing. No credentials or existing development account state changed.
+COMPLETE locally. No public deployment or website publishing. No credentials or existing development account state changed.
 
 - Verified owners can resume a versioned six-step draft, review their details and explicitly create a pharmacy. Finalization creates the tenant, owner membership, pharmacy, Clinical Premium theme, unpublished site and audit records in one Atlas transaction. The user remains USER.
 - Private administration uses active tenant and membership checks. Login routes completed owners to their pharmacy or offers authorized choices on account security. See [API and workflow](docs/ONBOARDING.md) and [tenant access](docs/MULTI_TENANCY.md).

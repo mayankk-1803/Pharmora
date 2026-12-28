@@ -8,6 +8,8 @@ Nest validates configuration before listening. GET /api/v1/health/live checks HT
 
 ## Single-domain routes on pharmora.in
 
+The public marketing surface consists of /, /privacy and /terms. The landing page renders server content with client interactions for session-aware actions, a fictional sample, anchored navigation and FAQs. No sample page is registered as a tenant. See [landing architecture and tests](LANDING_PAGE.md).
+
 - /sharma-medical-store resolves a readable public slug. Reject reserved segments and six-digit numeric slugs.
 - /583921/admin resolves a six-digit routing identifier, in the range 100000–999999. Require a verified tenant membership and role before accessing private records.
 - /super-admin is reserved for platform administration.
