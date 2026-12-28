@@ -1,0 +1,135 @@
+import {
+  Injectable,
+  ExecutionContext,
+  UnauthorizedException,
+  ForbiddenException,
+  HttpException,
+} from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import { ConfigService } from "@nestjs/config";
+import { parseCookie } from "cookie";
+import jwt from "jsonwebtoken";
+import { Store } from "../../auth/store";
+import { RedisService } from "../../redis/redis";
+import { digest } from "../utilities/tokens";
+import type { AuthRequest, Platform, Tenant } from "../types/auth";
+import type { Settings } from "../../config/security";
+const req = (c: ExecutionContext) => c.switchToHttp().getRequest<AuthRequest>();
+function meta<T>(r: Reflector, key: string, c: ExecutionContext) {
+  return r.getAllAndOverride<T>(key, [c.getHandler(), c.getClass()]);
+}
+@Injectable()
+export class JwtAuthGuard {
+  constructor(
+    private reflector: Reflector,
+    private store: Store,
+    private config: ConfigService,
+    private redis: RedisService,
+  ) {}
+  async canActivate(c: ExecutionContext) {
+    const r = req(c),
+      s = this.config.getOrThrow<Settings>("security");
+    if (!["GET", "HEAD", "OPTIONS"].includes(r.method)) {
+      if (r.headers.origin !== s.origin || r.headers["x-pharmora"] !== "1")
+        throw new ForbiddenException();
+      const action = c.getHandler().name;
+      const prefix =
+        "pharmora:" + this.config.get("DB_NAME") + ":" + action + ":";
+      if (!(await this.redis.limit(prefix + digest(r.ip || "local"), 60)))
+        throw new HttpException("Rate limit", 429);
+      if (
+        typeof r.body?.email === "string" &&
+        !(await this.redis.limit(
+          prefix + digest(r.body.email.trim().toLowerCase()),
+          ["forgot", "resend"].includes(action) ? 3 : 8,
+        ))
+      )
+        throw new HttpException("Rate limit", 429);
+    }
+    if (meta<boolean>(this.reflector, "public", c)) return true;
+    let claims;
+    try {
+      claims = jwt.verify(
+        parseCookie(r.headers.cookie || "").pa || "",
+        s.secret,
+        { issuer: s.issuer, audience: s.audience, algorithms: ["HS256"] },
+      );
+    } catch {
+      throw new UnauthorizedException();
+    }
+    if (
+      typeof claims === "string" ||
+      !claims.exp ||
+      !claims.sub ||
+      typeof claims.sid !== "string"
+    )
+      throw new UnauthorizedException();
+    const [session, user] = await Promise.all([
+      this.store.sessions.exists({
+        _id: claims.sid,
+        userId: claims.sub,
+        revokedAt: null,
+        expiresAt: { $gt: new Date() },
+      }),
+      this.store.users.findOne({
+        _id: claims.sub,
+        status: "ACTIVE",
+        emailVerifiedAt: { $ne: null },
+      }),
+    ]);
+    if (!session || !user) throw new UnauthorizedException();
+    r.identity = {
+      id: user.id,
+      platformRole: user.platformRole,
+      sessionId: claims.sid,
+    };
+    return true;
+  }
+}
+@Injectable()
+export class PlatformRolesGuard {
+  constructor(private reflector: Reflector) {}
+  canActivate(c: ExecutionContext) {
+    return (
+      meta<Platform[]>(this.reflector, "platform", c)?.includes(
+        req(c).identity?.platformRole,
+      ) ?? true
+    );
+  }
+}
+@Injectable()
+export class TenantMembershipGuard {
+  constructor(
+    private reflector: Reflector,
+    private store: Store,
+  ) {}
+  async canActivate(c: ExecutionContext) {
+    const r = req(c),
+      tenantId = r.params.tenantId;
+    if (!meta<Tenant[]>(this.reflector, "tenant", c) && tenantId === undefined)
+      return true;
+    if (
+      !r.identity ||
+      typeof tenantId !== "string" ||
+      !/^[a-f\d]{24}$/i.test(tenantId)
+    )
+      return false;
+    const m = await this.store.memberships.findOne({
+      userId: r.identity.id,
+      tenantId,
+      status: "ACTIVE",
+    });
+    if (!m) return false;
+    r.tenantRole = m.role;
+    return true;
+  }
+}
+@Injectable()
+export class TenantRolesGuard {
+  constructor(private reflector: Reflector) {}
+  canActivate(c: ExecutionContext) {
+    const roles = meta<Tenant[]>(this.reflector, "tenant", c),
+      role = req(c).tenantRole;
+    return !roles || (!!role && roles.includes(role));
+  }
+}

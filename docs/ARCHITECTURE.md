@@ -4,7 +4,7 @@ apps/web serves the App Router and rewrites relative /api/v1 requests to NestJS 
 
 packages/ui provides theme, layout and component sources. packages/types holds response contracts, packages/validation checks web settings and packages/config holds the strict TypeScript base. Root ESLint, Prettier defaults and Turbo tasks cover the workspace.
 
-Nest validates configuration before listening. GET /api/v1/health/live checks HTTP liveness. GET /api/v1/health and /api/v1/health/ready concurrently ping the selected Atlas database and Redis. A failed dependency returns 503 with an opaque request ID. Mongoose opens lazily, sharing the initial connection attempt. Compose persists Redis data in a named volume. BullMQ receives connection settings without queues, workers or scheduled tasks.
+Nest validates configuration before listening. GET /api/v1/health/live checks HTTP liveness. GET /api/v1/health and /api/v1/health/ready concurrently ping the selected Atlas database and Redis. A failed dependency returns 503 with an opaque request ID. The auth store opens Mongoose and establishes its indexes at startup. Atlas is required for a cold start. After startup the health module checks dependencies independently. Compose persists Redis data in a named volume. BullMQ receives connection settings without queues, workers or scheduled tasks.
 
 ## Reserved future routes on pharmora.in
 
@@ -12,4 +12,8 @@ Nest validates configuration before listening. GET /api/v1/health/live checks HT
 - /583921/admin resolves a six-digit routing identifier, preserving leading zeroes. Require a verified tenant membership and role before accessing private records.
 - /super-admin is reserved for platform administration.
 
-Resolve both pharmacy identifiers to a canonical tenant ObjectId. Scope queries, indexes, cache keys and future jobs to that tenant. These routes and business entities remain unimplemented.
+Resolve both pharmacy identifiers to a canonical tenant ObjectId. Scope queries, indexes, cache keys and future jobs to that tenant. The super-admin route now confirms access only. Pharmacy routing and business entities remain pending.
+
+## Module 02
+
+The App Router auth route group shares the clinical split layout, React Hook Form and Zod forms, and a same-origin client. Protected pages initially render a shell and load authorized data from Nest. The Nest auth module wires global JWT, platform, membership and tenant role guards, the mail module and a shared Mongoose store. User, membership and audit schemas are grouped by domain. Account creation, credential changes and refresh rotation use Atlas transactions. Mail is sent after a successful commit. See [authentication](AUTHENTICATION.md).

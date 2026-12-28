@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { AuthModule } from "./auth/auth.module";
 import { Module, ConsoleLogger } from "@nestjs/common";
 import { NestFactory, APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
@@ -10,12 +11,13 @@ import { configure } from "./common/http";
 @Module({
   imports: [
     EnvironmentModule,
+    AuthModule,
     HealthModule,
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 120 }]),
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
-class AppModule {}
+export class AppModule {}
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: new ConsoleLogger({ json: true }),
@@ -26,4 +28,4 @@ async function bootstrap() {
   app.enableShutdownHooks();
   await app.listen(c.getOrThrow<number>("PORT"), "127.0.0.1");
 }
-void bootstrap();
+if (require.main === module) void bootstrap();

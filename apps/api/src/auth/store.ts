@@ -1,0 +1,90 @@
+import { Module } from "@nestjs/common";
+import mongoose, { Schema, Connection } from "mongoose";
+import { Database, DatabaseModule } from "../database/database";
+import { user } from "../users/schema";
+import { membership } from "../memberships/schema";
+import { audit } from "../audit-logs/schema";
+const base = {
+  userId: { type: Schema.Types.ObjectId, required: true },
+  tokenHash: { type: String, required: true, unique: true },
+  expiresAt: { type: Date, required: true, expires: 0 },
+} as const;
+const oneTime = new Schema(
+  { ...base, usedAt: Date },
+  { timestamps: { createdAt: true, updatedAt: false } },
+);
+oneTime.index(
+  { userId: 1 },
+  {
+    unique: true,
+    name: "one_per_user",
+    partialFilterExpression: { usedAt: null },
+  },
+);
+const session = new Schema(
+  {
+    ...base,
+    sessionFamilyId: { type: String, index: true, required: true },
+    revokedAt: Date,
+    replacedBySessionId: Schema.Types.ObjectId,
+    userAgent: String,
+  },
+  { timestamps: true },
+);
+session.index({ userId: 1, revokedAt: 1 });
+mongoose.set("transactionAsyncLocalStorage", true);
+export class Store {
+  constructor(readonly connection: Connection) {}
+  readonly users = this.connection.model("User", user, "users");
+  readonly memberships = this.connection.model(
+    "Membership",
+    membership,
+    "memberships",
+  );
+  readonly sessions = this.connection.model(
+    "Session",
+    session,
+    "refresh_sessions",
+  );
+  readonly resets = this.connection.model(
+    "Reset",
+    oneTime,
+    "password_reset_tokens",
+  );
+  readonly verifications = this.connection.model(
+    "Verification",
+    oneTime,
+    "email_verification_tokens",
+  );
+  readonly logs = this.connection.model("Audit", audit, "audit_logs");
+  async log(event: string, userId: string) {
+    await this.logs.create({ event, userId });
+  }
+}
+@Module({
+  imports: [DatabaseModule],
+  providers: [
+    {
+      provide: Store,
+      inject: [Database],
+      useFactory: async (db: Database) => {
+        if (!(await db.ping()))
+          throw Error("Atlas unavailable during authentication initialization");
+        const store = new Store(db.connection);
+        await Promise.all(
+          [
+            store.users,
+            store.memberships,
+            store.sessions,
+            store.resets,
+            store.verifications,
+            store.logs,
+          ].map((m) => m.createIndexes()),
+        );
+        return store;
+      },
+    },
+  ],
+  exports: [Store],
+})
+export class StoreModule {}

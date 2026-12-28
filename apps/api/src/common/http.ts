@@ -17,18 +17,16 @@ class Errors implements ExceptionFilter {
     const res = host.switchToHttp().getResponse<Response>();
     const status = error instanceof HttpException ? error.getStatus() : 500;
     res.setHeader("Cache-Control", "no-store");
-    res
-      .status(status)
-      .json({
-        statusCode: status,
-        message:
-          status === 503
-            ? "Service unavailable"
-            : status >= 500
-              ? "Internal server error"
-              : "Request rejected",
-        requestId: res.getHeader("X-Request-Id"),
-      });
+    res.status(status).json({
+      statusCode: status,
+      message:
+        status === 503
+          ? "Service unavailable"
+          : status >= 500
+            ? "Internal server error"
+            : "Request rejected",
+      requestId: res.getHeader("X-Request-Id"),
+    });
   }
 }
 export function configure(app: NestExpressApplication, development: boolean) {
@@ -36,6 +34,7 @@ export function configure(app: NestExpressApplication, development: boolean) {
   app.use((req: Request, res: Response, next: NextFunction) => {
     const requestId = randomUUID(),
       start = Date.now();
+    res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("X-Request-Id", requestId);
     res.on("finish", () =>
       Logger.log(
@@ -78,7 +77,14 @@ export function configure(app: NestExpressApplication, development: boolean) {
       app,
       SwaggerModule.createDocument(
         app,
-        new DocumentBuilder().setTitle("Pharmora").setVersion("1").build(),
+        new DocumentBuilder()
+          .setTitle("Pharmora")
+          .setVersion("1")
+          .setDescription(
+            "For mutations send X-Pharmora: 1 from the configured frontend origin. Cookies are issued by login and refresh.",
+          )
+          .addCookieAuth("pa", { type: "apiKey", in: "cookie" }, "pa")
+          .build(),
       ),
     );
 }

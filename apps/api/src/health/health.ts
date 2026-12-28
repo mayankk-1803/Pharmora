@@ -1,3 +1,4 @@
+import { Public } from "../common/decorators/auth";
 import {
   Module,
   Controller,
@@ -8,6 +9,7 @@ import {
 import { ApiOkResponse, ApiServiceUnavailableResponse } from "@nestjs/swagger";
 import { Database, DatabaseModule } from "../database/database";
 import { RedisService, RedisModule } from "../redis/redis";
+@Public()
 @Controller("health")
 export class HealthController {
   constructor(

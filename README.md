@@ -2,7 +2,7 @@
 
 The Digital Era of Pharmacy.
 
-A multi-tenant pharmacy information, inventory display and compliance platform. Module 01 supplies a development welcome page and infrastructure only.
+A multi-tenant pharmacy information, inventory display and compliance platform. Module 02 adds [sign-in](http://localhost:3400/login), [registration](http://localhost:3400/register) and account security. Pharmacy setup remains pending.
 
 ## Local setup
 
@@ -15,7 +15,9 @@ if (!(Test-Path apps/web/.env.local)) { Copy-Item apps/web/.env.example apps/web
 docker compose up -d --wait
 ```
 
-Set MONGODB_URI privately in apps/api/.env. Use the complete Atlas SRV URI with URL-encoded credentials and no database path. Keep the example database names. The root .env.example is a reference only. The API reads apps/api/.env and Next reads apps/web/.env.local. API_INTERNAL_URL is server-only. Restart after configuration changes and rebuild Next after changing public values or rewrites.
+Module 02.1 uses the official EmailJS Node SDK. In apps/api/.env, explicitly select `MAIL_PROVIDER=local` for private development capture or set `MAIL_PROVIDER=emailjs` and supply five values in the API environment file. Use `EMAILJS_SERVICE_ID`, `EMAILJS_PUBLIC_KEY`, `EMAILJS_PRIVATE_KEY`, `EMAILJS_VERIFICATION_TEMPLATE_ID` and `EMAILJS_RESET_PASSWORD_TEMPLATE_ID`. Each template uses `to_email`, `to_name`, `expiry_minutes` and exactly one of `verification_url` or `reset_url`. The API generates links from FRONTEND_URL. Only verification and recovery links use email. Password changes and completed resets revoke sessions and record audit events without sending notifications. See [dashboard and template setup](docs/AUTHENTICATION.md#emailjs-setup). Production accepts EmailJS only. Automated authentication tests force local delivery.
+
+Follow [authentication setup](docs/AUTHENTICATION.md) to generate JWT_ACCESS_SECRET once, find verification messages in the private mailbox when using local mode and provision an administrator. Set MONGODB_URI privately in apps/api/.env. Use the complete Atlas SRV URI with URL-encoded credentials and no database path. Keep the example database names. The root .env.example is a reference only. The API reads apps/api/.env and Next reads apps/web/.env.local. API_INTERNAL_URL is server-only. Restart after configuration changes and rebuild Next after changing public values or rewrites.
 
 ```powershell
 pnpm dev
@@ -27,6 +29,7 @@ Open [web](http://localhost:3400), [API health](http://localhost:3401/api/v1/hea
 
 Next.js App Router, React, Tailwind, local shadcn/ui-style Radix components, Lucide and Motion share strict TypeScript with NestJS REST, Mongoose, ioredis and BullMQ. Turborepo coordinates pnpm workspaces.
 
+- `pnpm --filter @pharmora/api test:auth` runs live authentication tests in pharmora_test with isolated fixtures and Redis.
 - `pnpm test` runs Jest and Supertest with isolated service doubles.
 - `pnpm --filter @pharmora/api test:services` checks Redis and BullMQ, pings Atlas and writes and reads a marker in a unique pharmora_test collection before dropping that collection. Missing credentials fail this check.
 - `pnpm typecheck`, `pnpm lint`, `pnpm format` and `pnpm build` check types, lint, format and compile both apps.

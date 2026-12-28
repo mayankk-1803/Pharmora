@@ -1,0 +1,12 @@
+import type { Request } from "express";
+export type Platform = "USER" | "SUPER_ADMIN";
+export type Tenant = "PHARMACY_OWNER" | "PHARMACIST" | "STAFF";
+export interface Identity {
+  id: string;
+  sessionId: string;
+  platformRole: Platform;
+}
+export interface AuthRequest extends Request {
+  identity: Identity;
+  tenantRole?: Tenant;
+}

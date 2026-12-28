@@ -21,6 +21,17 @@ export class RedisService {
     });
     this.client.on("error", () => {});
   }
+  async limit(key: string, max: number) {
+    const count = await this.client.eval(
+      "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],60) end; return n",
+      1,
+      key,
+    );
+    return Number(count) <= max;
+  }
+  async reserveMailSlot(key: string) {
+    return (await this.client.set(key, "1", "PX", 1100, "NX")) === "OK";
+  }
   async ping() {
     try {
       return (await this.client.ping()) === "PONG";

@@ -3,7 +3,7 @@ import { ConfigService } from "@nestjs/config";
 import mongoose from "mongoose";
 @Injectable()
 export class Database {
-  private connection = mongoose.createConnection();
+  readonly connection = mongoose.createConnection();
   private pending?: Promise<void>;
   private closed = false;
   constructor(private config: ConfigService) {}

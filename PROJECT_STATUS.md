@@ -1,6 +1,50 @@
+# Module 02.1 — EmailJS integration
+
+INCOMPLETE — EmailJS accepted the authorized verification resend. Inbox receipt confirmed by the operator. Activation confirmed in pharmora_dev. Live password recovery and login remain pending. Module 03 has not started.
+
+- Installed @emailjs/nodejs 5.0.2 only in the API. Removed nodemailer and its types after replacing the local JSON transport. Nest injects the official SDK and applies a shared Redis send gate.
+- Mail uses saved account addresses, fixed template IDs and trusted FRONTEND_URL fragments. Registration and resend share a verification template. Recovery uses a reset template. These are the only two templates. Completed resets and authenticated password changes send no email. Session revocation, reset-link invalidation and audit events remain enabled.
+- The development API uses MAIL_PROVIDER=emailjs. All five settings passed startup validation. The verification and reset templates receive to_email, to_name, expiry_minutes and the corresponding action URL. Production rejects local delivery. Automated authentication tests select the in-memory provider. See [EmailJS setup](docs/AUTHENTICATION.md#emailjs-setup).
+- Two-template regression verification passed all 73 individual cases. Jest passed 47 and the Atlas suite passed 26 scenarios plus its parent test. Two obsolete third-template cases were removed. Registration, verification, resend, recovery, password changes, revocation and audits passed. Tests confirmed no additional email after reset or password change. EmailJS responses were simulated, including invalid credentials, temporary failures and rate limiting.
+- Verified both local JSON messages include HTML and text. Verified real Redis slot exclusion and expiry, Atlas test collection read/write and cleanup, BullMQ readiness, and all six direct and proxied health checks at HTTP 200. Lint, both type checks and both production builds passed.
+- One authorized live registration in pharmora_dev returned HTTP 202. After an initial 403, the operator enabled server-side requests. The single authorized resend returned HTTP 202 and the EmailJS SDK returned HTTP 200. The operator confirmed inbox receipt and verification. The earlier status update at 06:48 UTC preceded the successful transaction. On 2026-12-28 at 06:49:06 UTC the matching token was consumed, the unique development account was verified and EMAIL_VERIFIED was recorded. No manual account update or further email was needed. The frontend now requires a direct HTTP 204 to show verification success. The original random password was process-local and is unavailable. A live reset and subsequent login, replay and session checks remain outstanding.
+
+---
+
+# Module 02 — Authentication and authorization
+
+Implementation and local verification complete. Module 03 has not started.
+
+## Delivered
+
+- Registration with verified email, Argon2id passwords, recovery, password changes, current profile and active session controls. Owner accounts start as USER with PENDING onboarding and no tenant.
+- Signed access cookies, opaque rotating refresh families, transactional revocation, replay detection, Redis throttling, origin checks, audit records and controlled super-admin CLI.
+- Global Nest guards for platform permissions and active tenant membership. Login, registration, recovery, verification, temporary onboarding, administrator confirmation and account security pages use the existing same-origin rewrite.
+- Confirmed indexes on all six auth collections in pharmora_dev. See [database](docs/DATABASE.md) and [authentication](docs/AUTHENTICATION.md).
+
+## Verification
+
+| Check                   | Actual result                                                                                                                                                                                                                                                                                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Jest                    | 23 passed in three suites including all 15 Module 01 cases                                                                                                                                                                                                                                                                                                |
+| Live Node and Supertest | 26 cases plus their parent test passed (27 reported), zero failures. Includes the actual administrator CLI, token and credential expiry cases, ownership, replay, concurrency, role checks, tenant isolation, suspension and activation.                                                                                                                  |
+| Atlas, Redis and BullMQ | Live test against pharmora_test passed, temporary collection dropped. Redis PONG and BullMQ ready. Authentication fixtures removed by ID.                                                                                                                                                                                                                 |
+| API and proxy           | All three health paths returned 200 directly and through Next. Degraded fixture returned 503 for health and readiness while liveness stayed 200. Swagger 200.                                                                                                                                                                                             |
+| Browser                 | Chrome 1440 × 960 and mobile emulation 390 × 844 on all eight routes. Verified registration, verification and password recovery on desktop, then login, reload, refresh, redirects, security and logout on both. Zero console errors, warnings, failed requests or horizontal overflow in final runs. Checked form labels, button names and field errors. |
+| Mail                    | The original local transport produced HTML and text. In-memory link flows passed. External SMTP delivery unverified.                                                                                                                                                                                                                                      |
+| Quality                 | ESLint clean, both TypeScript checks passed, both production builds passed with cache bypassed.                                                                                                                                                                                                                                                           |
+
+## Runtime and limitations
+
+Local Next on 3400 and Nest on 3401 use Redis on 6382 and pharmora_dev. Access cookies use /api/v1 and refresh cookies use /api/v1/auth. Both are HttpOnly and SameSite=Lax. Local HTTP uses Secure=false. Production validation requires secure cookies, HTTPS and SMTP. No development super-admin was seeded. Real provisioning requires the operator command in the authentication guide.
+
+Atlas must be available for auth index initialization at cold start. Mail delivery has no durable retries. A shared proxy IP can affect rate limits. Mobile tests used emulation and accessibility checks were limited to browser smoke tests. No public deployment, pharmacy setup, routing IDs, dashboards or business features were added. Wait for explicit approval before Module 03.
+
+---
+
 # Module 01 — Foundation and infrastructure
 
-Implementation and live verification complete. Module 02 has not started.
+Historical verification before authentication was added.
 
 ## Delivered
 
@@ -23,4 +67,4 @@ Implementation and live verification complete. Module 02 has not started.
 
 ## Local runtime and scope
 
-Compiled Next frontend and Nest API started locally with the development database. Use the README commands after stopping the running servers or rebooting. No production database access, local MongoDB, business collections or public deployment. Browser tests used mobile emulation. Jest requires Node VM modules and ESLint 9 is deprecated. No outstanding Module 01 verification blockers. Await explicit approval before Module 02.
+Compiled Next frontend and Nest API started locally with the development database. Use the README commands after stopping the running servers or rebooting. No production database access, local MongoDB, business collections or public deployment. Browser tests used mobile emulation. Jest requires Node VM modules and ESLint 9 is deprecated. No outstanding Module 01 verification blockers. Module 02 was subsequently approved.
