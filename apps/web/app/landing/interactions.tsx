@@ -103,7 +103,7 @@ export function Navigation() {
   );
   const actions = (
     <>
-      {!url && <a href="/login">Sign in</a>}
+      {!url && <Link href="/login">Sign in</Link>}
       <Action />
     </>
   );

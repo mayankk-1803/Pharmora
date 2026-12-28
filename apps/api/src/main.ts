@@ -1,3 +1,4 @@
+import { DashboardModule } from "./dashboard/module";
 import "reflect-metadata";
 import { OnboardingModule } from "./onboarding/module";
 import { AuthModule } from "./auth/auth.module";
@@ -14,6 +15,7 @@ import { configure } from "./common/http";
     EnvironmentModule,
     AuthModule,
     OnboardingModule,
+    DashboardModule,
     HealthModule,
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 120 }]),
   ],

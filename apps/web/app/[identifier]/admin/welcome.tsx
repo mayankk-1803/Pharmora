@@ -1,64 +1,310 @@
 "use client";
-import { MapPin, Store, LockKeyhole } from "lucide-react";
-import { Card } from "@pharmora/ui";
+import { createContext, useState, useRef, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import Link from "next/link";
+import {
+  Plus,
+  Menu,
+  X,
+  PanelLeft,
+  ShieldCheck,
+  LogOut,
+  ChevronDown,
+  Moon,
+  Sun,
+  Store,
+  ExternalLink,
+} from "lucide-react";
+import { motion, MotionConfig, useReducedMotion } from "motion/react";
+import { Button, Tooltip, useTheme } from "@pharmora/ui";
+import type { Dashboard } from "@pharmora/types";
 import { Private } from "../../private";
-type Context = {
-  name: string;
-  location: string;
-  adminCode: string;
-  pharmacyType: string;
-  onboardingStatus: string;
-  slug: string;
-  websiteStatus: string;
-};
-export default function Admin({ code }: { code: string }) {
+import { api, type Profile } from "../../(auth)/client";
+import { sections } from "./sections";
+export const Workspace = createContext<{
+  data: Dashboard;
+  profile: Profile;
+  base: string;
+} | null>(null);
+export function ViewSite() {
   return (
-    <Private<Context> path={"pharmacies/admin-context/" + code}>
-      {(p) => (
-        <Card className="overflow-hidden">
-          <div className="p-6 sm:p-10 bg-linear-to-br from-[#10265c] to-blue-700 text-white">
-            <Store size={32} />
-            <p className="mt-6 text-blue-100">
-              Welcome to pharmacy administration
-            </p>
-            <h1 className="mt-2 text-3xl font-bold">{p.name}</h1>
-            <p className="flex items-start gap-2 mt-4">
-              <MapPin className="shrink-0" size={18} />
-              {p.location}
-            </p>
-          </div>
-          <div className="p-6 sm:p-10">
-            <dl className="grid gap-5 sm:grid-cols-3">
-              {[
-                ["Admin code", p.adminCode],
-                ["Pharmacy type", p.pharmacyType],
-                ["Onboarding", p.onboardingStatus],
-              ].map(([title, value]) => (
-                <div key={title}>
-                  <dt className="text-secondary text-sm">{title}</dt>
-                  <dd className="capitalize font-semibold mt-1">
-                    {value.toLowerCase()}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            <div className="rounded-2xl bg-muted p-5 mt-8">
-              <strong className="flex items-center gap-2">
-                <LockKeyhole size={17} />
-                Website ·{" "}
-                <span className="capitalize">
-                  {p.websiteStatus.toLowerCase()}
-                </span>
+    <button
+      disabled
+      title="Public websites are not available yet"
+      className="inline-flex items-center gap-2 text-secondary rounded-xl border px-3 min-h-11"
+    >
+      <ExternalLink size={16} />
+      View Website
+    </button>
+  );
+}
+export default function Admin({
+  code,
+  children,
+}: {
+  code: string;
+  children: ReactNode;
+}) {
+  return (
+    <Private<Dashboard> dashboard path={"pharmacies/" + code + "/dashboard"}>
+      {(data, profile) => (
+        <Frame data={data} profile={profile}>
+          {children}
+        </Frame>
+      )}
+    </Private>
+  );
+}
+function Frame({
+  data,
+  profile,
+  children,
+}: {
+  data: Dashboard;
+  profile: Profile;
+  children: ReactNode;
+}) {
+  const [compact, toggle] = useState(false),
+    [error, fail] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const { resolvedTheme, setTheme } = useTheme();
+  const base = "/" + data.pharmacy.adminCode + "/admin",
+    path = usePathname(),
+    active = sections.find((s) => path === base + (s.path ? "/" + s.path : ""));
+  const reduced = useReducedMotion();
+  async function logout() {
+    try {
+      await api("logout", "POST", undefined, true, profile.id);
+      location.replace("/login");
+    } catch {
+      dialog.current?.close();
+      fail(true);
+    }
+  }
+  const account = (
+    <>
+      <Link
+        className="flex items-center gap-3 p-3 hover:bg-muted rounded-xl"
+        href="/account/security"
+      >
+        <ShieldCheck size={18} />
+        Account security
+      </Link>
+      <button
+        className="flex items-center gap-3 p-3 hover:bg-muted rounded-xl w-full"
+        onClick={logout}
+      >
+        <LogOut size={18} />
+        Sign out
+      </button>
+    </>
+  );
+  function nav(mobile: boolean) {
+    const small = !mobile && compact;
+    return (
+      <div className="flex flex-col h-full overflow-y-auto p-3 gap-3">
+        <div className="flex items-center gap-2 px-1">
+          {!small && (
+            <>
+              <Plus
+                strokeWidth={4}
+                className="size-8 bg-primary text-white p-1 rounded-xl"
+              />
+              <strong className="text-xl tracking-tight mr-auto">
+                Pharmora
               </strong>
-              <p className="mt-2">https://pharmora.in/{p.slug}</p>
-              <p className="text-secondary mt-2 text-sm">
-                Your website has not been published. This address is reserved
-                for future use.
+            </>
+          )}
+          <Button
+            variant="ghost"
+            aria-label={
+              mobile
+                ? "Close navigation"
+                : small
+                  ? "Expand sidebar"
+                  : "Collapse sidebar"
+            }
+            onClick={() =>
+              mobile ? dialog.current?.close() : toggle(!compact)
+            }
+          >
+            {mobile ? <X size={19} /> : <PanelLeft size={19} />}
+          </Button>
+        </div>
+        {!small && (
+          <div className="rounded-xl bg-muted p-3 flex items-center gap-3">
+            <Store className="shrink-0" size={20} />
+            <div className="truncate">
+              <strong>{data.pharmacy.name}</strong>
+              <p className="font-mono text-xs text-secondary">
+                #{data.pharmacy.adminCode}
               </p>
             </div>
           </div>
-        </Card>
-      )}
-    </Private>
+        )}
+        <nav aria-label="Workspace" className="flex-1">
+          {sections.map((s) => {
+            const label = s.label + (s.path ? " · Coming soon" : "");
+            const link = (
+              <Link
+                aria-label={label}
+                aria-current={active === s ? "page" : undefined}
+                onClick={() => dialog.current?.close()}
+                className="flex items-center gap-2.5 rounded-xl px-3 min-h-11 text-secondary font-medium hover:bg-muted aria-[current]:bg-primary aria-[current]:text-white"
+                href={base + (s.path ? "/" + s.path : "")}
+              >
+                <s.icon size={18} />
+                {!small && (
+                  <>
+                    {s.label}
+                    {s.path && <span className="ml-auto text-xs">Soon</span>}
+                  </>
+                )}
+              </Link>
+            );
+            return (
+              <div key={s.path}>
+                {s.group && !small && (
+                  <p className="px-3 mt-4 mb-1 text-[11px] font-bold uppercase tracking-wider text-secondary">
+                    {s.group}
+                  </p>
+                )}
+                {small ? <Tooltip label={label}>{link}</Tooltip> : link}
+              </div>
+            );
+          })}
+        </nav>
+        <div className="border-t pt-2">
+          {small ? (
+            <>
+              <Tooltip label="Account security">
+                <Button asChild variant="ghost">
+                  <Link aria-label="Account security" href="/account/security">
+                    <ShieldCheck size={18} />
+                  </Link>
+                </Button>
+              </Tooltip>
+              <Tooltip label="Sign out">
+                <Button variant="ghost" aria-label="Sign out" onClick={logout}>
+                  <LogOut size={18} />
+                </Button>
+              </Tooltip>
+            </>
+          ) : (
+            account
+          )}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <MotionConfig reducedMotion="user">
+      <Workspace.Provider value={{ data, profile, base }}>
+        <div className="flex min-h-dvh bg-background text-sm wrap-anywhere">
+          <motion.aside
+            initial={false}
+            animate={{ width: compact ? 76 : 272 }}
+            transition={{ duration: reduced ? 0 : 0.18 }}
+            className="hidden lg:block sticky top-0 h-dvh shrink-0 bg-card border-r"
+          >
+            {nav(false)}
+          </motion.aside>
+          <dialog
+            ref={dialog}
+            aria-label="Pharmacy navigation"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) dialog.current?.close();
+            }}
+            className="m-0 h-dvh max-h-none w-72 bg-card text-foreground backdrop:bg-slate-950/40"
+          >
+            {nav(true)}
+          </dialog>
+          <div className="min-w-0 flex-1">
+            <header className="bg-card border-b px-3 sm:px-7 py-3 flex items-center gap-1 sm:gap-4">
+              <Button
+                className="lg:hidden"
+                variant="ghost"
+                aria-label="Open navigation"
+                onClick={() => dialog.current?.showModal()}
+              >
+                <Menu size={20} />
+              </Button>
+              <div className="min-w-0 mr-auto">
+                <strong className="block truncate">{data.pharmacy.name}</strong>
+                <nav
+                  aria-label="Breadcrumb"
+                  className="text-xs text-secondary truncate"
+                >
+                  <Link href={base}>Home</Link> / {active?.label}
+                </nav>
+              </div>
+              <span className="bg-muted rounded-full px-2 py-1 text-xs font-semibold capitalize">
+                {data.website?.status.toLowerCase() ?? "No site"}
+              </span>
+              <div className="hidden md:block">
+                <ViewSite />
+              </div>
+              <Button
+                variant="ghost"
+                aria-label="Toggle theme"
+                onClick={() =>
+                  setTheme(resolvedTheme === "dark" ? "light" : "dark")
+                }
+              >
+                <Moon size={18} className="dark:hidden" />
+                <Sun size={18} className="hidden dark:block" />
+              </Button>
+              <details
+                className="relative"
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.currentTarget.open = false;
+                    e.currentTarget.querySelector("summary")?.focus();
+                  }
+                }}
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget))
+                    e.currentTarget.open = false;
+                }}
+              >
+                <summary
+                  aria-label="Account menu"
+                  className="flex cursor-pointer items-center gap-2"
+                >
+                  <span className="grid place-items-center size-11 rounded-full bg-blue-900 text-white font-bold">
+                    {profile.fullName
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((w) => w[0])
+                      .join("")}
+                  </span>
+                  <ChevronDown className="hidden sm:block" size={16} />
+                </summary>
+                <div className="absolute z-10 right-0 top-full mt-2 w-60 bg-card shadow-xl border rounded-2xl p-2">
+                  <strong className="block p-3">{profile.fullName}</strong>
+                  {profile.pharmacies.length > 1 && (
+                    <Link
+                      className="block p-3 underline"
+                      href="/account/security"
+                    >
+                      Switch pharmacy
+                    </Link>
+                  )}
+                  {account}
+                </div>
+              </details>
+            </header>
+            {error && (
+              <p role="alert" className="p-4">
+                Could not sign out. Try again.
+              </p>
+            )}
+            <main className="max-w-[1480px] mx-auto p-4 sm:p-7 xl:p-9">
+              {children}
+            </main>
+          </div>
+        </div>
+      </Workspace.Provider>
+    </MotionConfig>
   );
 }

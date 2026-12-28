@@ -14,7 +14,7 @@ The public marketing surface consists of /, /privacy and /terms. The landing pag
 - /583921/admin resolves a six-digit routing identifier, in the range 100000–999999. Require a verified tenant membership and role before accessing private records.
 - /super-admin is reserved for platform administration.
 
-Resolve both pharmacy identifiers to a canonical tenant ObjectId. Scope queries, indexes, cache keys and future jobs to that tenant. The super-admin route now confirms access only. Next serves /[identifier]/admin with noindex metadata. Only the NestJS context endpoint returns private pharmacy details. The public slug route remains unimplemented. See [onboarding](ONBOARDING.md) and [multi-tenancy](MULTI_TENANCY.md).
+Resolve both pharmacy identifiers to a canonical tenant ObjectId. Scope queries, indexes, cache keys and future jobs to that tenant. The super-admin route now confirms access only. Next serves /[identifier]/admin with noindex metadata. NestJS returns private pharmacy details through the existing context endpoint and the [owner dashboard aggregate](DASHBOARD.md). The public slug route remains unimplemented. See [onboarding](ONBOARDING.md) and [multi-tenancy](MULTI_TENANCY.md).
 
 ## Module 02
 

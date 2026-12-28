@@ -18,7 +18,7 @@ import { Store, StoreModule } from "../auth/store";
 import { Tenants, TenantsModule } from "../tenants/module";
 import { CurrentUser, TenantRoles } from "../common/decorators/auth";
 import type { Identity, AuthRequest } from "../common/types/auth";
-class Code {
+export class Code {
   @ApiProperty() @Matches(/^[1-9]\d{5}$/) adminCode!: string;
 }
 class Choice extends Code {

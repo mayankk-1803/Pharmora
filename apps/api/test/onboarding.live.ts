@@ -227,6 +227,58 @@ test("Atlas onboarding", async (t) => {
     );
     assert.ok(!(await db.drafts.exists({ userId })));
   });
+  const dashboard = "pharmacies/" + p.adminCode + "/dashboard";
+  await t.test(
+    "dashboard requires session and conceals malformed or unknown codes",
+    async () => {
+      await http.get(base + dashboard).expect(401);
+      await get("pharmacies/012345/dashboard").expect(403);
+      let code = 100000;
+      while (await db.pharmacies.exists({ adminCode: String(code) })) code++;
+      await get("pharmacies/" + code + "/dashboard").expect(403);
+    },
+  );
+  await t.test("owner dashboard contract and privacy", async () => {
+    const { body } = await get(dashboard)
+      .expect(200)
+      .expect("Cache-Control", /no-store/);
+    assert.equal(body.pharmacy.name, data.name);
+    assert.equal(body.website.theme, "CLINICAL_PREMIUM");
+    assert.equal(body.website.status, "DRAFT");
+    assert.equal(body.website.publicPath, "/" + p.slug);
+    assert.equal(body.setup.percentage, 100);
+    assert.deepEqual(body.metrics, {
+      inventory: { available: false, count: null },
+      compliance: { available: false, score: null },
+    });
+    assert.doesNotMatch(
+      JSON.stringify(body),
+      /tenantId|userId|_id|password|token|session|themeId/i,
+    );
+    assert.equal(body.recentActivity.length, 5);
+    for (const item of body.recentActivity)
+      assert.deepEqual(Object.keys(item).sort(), ["at", "description"]);
+  });
+  for (const role of ["STAFF", "PHARMACIST"])
+    await t.test("deny dashboard to " + role, async () => {
+      await db.memberships.updateOne({ tenantId, userId }, { role });
+      try {
+        await get(dashboard).expect(403);
+      } finally {
+        await db.memberships.updateOne(
+          { tenantId, userId },
+          { role: "PHARMACY_OWNER" },
+        );
+      }
+    });
+  await t.test("deny suspended pharmacy", async () => {
+    await db.pharmacies.updateOne({ tenantId }, { status: "SUSPENDED" });
+    try {
+      await get(dashboard).expect(403);
+    } finally {
+      await db.pharmacies.updateOne({ tenantId }, { status: "ACTIVE" });
+    }
+  });
   await t.test("private context", async () => {
     await http.get(base + path).expect(401);
     await get("pharmacies/admin-context/000123").expect(403);
@@ -235,11 +287,13 @@ test("Atlas onboarding", async (t) => {
   await t.test("suspended", async () => {
     await db.tenants.updateOne({ _id: tenantId }, { status: "SUSPENDED" });
     await get(path).expect(403);
+    await get(dashboard).expect(403);
     assert.deepEqual((await get("pharmacies/me")).body, []);
     await db.tenants.updateOne({ _id: tenantId }, { status: "ACTIVE" });
   });
   await t.test("inactive", async () => {
     await db.memberships.updateOne({ tenantId }, { status: "INACTIVE" });
+    await get(dashboard).expect(403);
     await get(path).expect(403);
     await db.memberships.updateOne({ tenantId }, { status: "ACTIVE" });
   });
@@ -282,6 +336,7 @@ test("Atlas onboarding", async (t) => {
   });
   await t.test("cross tenant denied", async () => {
     await get(path, b).expect(403);
+    await get(dashboard, b).expect(403);
   });
   await t.test(
     "only active owner choices in multi-tenant selector",
@@ -308,6 +363,37 @@ test("Atlas onboarding", async (t) => {
     await db.users.updateOne({ _id: b.id }, { platformRole: "SUPER_ADMIN" });
     await get(path, b).expect(403);
     await get("onboarding/status", b).expect(403);
+  });
+  await t.test(
+    "activity excludes other tenants and security events",
+    async () => {
+      const other = await db.tenants
+        .findOne({ createdByUserId: b.id })
+        .orFail();
+      await db.log("LOGIN", userId, tenantId.toString());
+      await db.log("TENANT_CREATED", b.id, other.id);
+      const { body } = await get(dashboard).expect(200);
+      assert.equal(
+        body.recentActivity[0].description,
+        "Pharmacy onboarding completed",
+      );
+      assert.ok(
+        body.recentActivity.every(
+          (v: { description: string }) => v.description,
+        ),
+      );
+    },
+  );
+  await t.test("missing theme retains website", async () => {
+    await db.themes.deleteOne({ tenantId, pharmacyId: p._id });
+    assert.equal((await get(dashboard).expect(200)).body.website.theme, null);
+  });
+  await t.test("missing website and empty activity", async () => {
+    await db.websites.deleteOne({ tenantId, pharmacyId: p._id });
+    await db.logs.deleteMany({ tenantId, userId });
+    const { body } = await get(dashboard).expect(200);
+    assert.equal(body.website, null);
+    assert.deepEqual(body.recentActivity, []);
   });
   await t.test("required indexes", async () => {
     for (const [collection, key] of [

@@ -1,3 +1,27 @@
+# Module 05 — Pharmacy Owner Dashboard
+
+COMPLETE locally. Module 06 awaits explicit approval. No deployment, publishing, new business collections or production data changes.
+
+| Measure                         | Status                                                    |
+| ------------------------------- | --------------------------------------------------------- |
+| Total main modules              | 19                                                        |
+| Completed main modules          | 5                                                         |
+| Completed additional submodules | 1                                                         |
+| Total completed stages          | 6                                                         |
+| Remaining main modules          | 14                                                        |
+| Development progress            | 26.3%                                                     |
+| Next module                     | Module 06 — Pharmacy Profile, Drug Licences & Pharmacists |
+
+## Changes and evidence
+
+- Added the owner-only dashboard aggregate, shared contract, private responsive layout, overview and twelve planned sections. Reused the existing login, owner selection, refresh, onboarding and tenant guards. The reserved website address stays private in DRAFT. Setup excludes unavailable steps.
+- Baseline passed 118 individual cases (47 Jest, 26 authentication, 45 onboarding). Final passed 128 (49 Jest, 26 authentication, 53 onboarding including dashboard). The two live suite totals were 27 and 54 including parent tests. Used pharmora_test and local mail. Verified owner access, role and tenant denial, suspended records, missing data, safe activity and setup counts.
+- pnpm lint, typecheck, test and build passed. Redis, BullMQ and the isolated Atlas TLS read/write probe passed. Restarted the local built apps after stale asset references. Health and readiness returned 200, OpenAPI included the dashboard, an anonymous dashboard API call returned 401 and a malformed nested URL returned 404.
+- Chrome checked 320, 375, 768, 1024, 1440 and 1920 px without horizontal page overflow. Desktop and touch flows covered onboarding, returning login, link copying, draft restrictions, navigation, active state, drawer focus, theme, account security, logout and cross-tenant denial. Missing website and activity were tested with isolated records. Loading and retry used an intercepted 503. Landing regression passed at five widths.
+- No known blocking issue. Authenticated Chrome traffic used test forwarding on separate ports. No physical-device or independent accessibility audit. Activity remains tenant-wide. No public site renderer exists.
+
+[Implementation and verification](docs/DASHBOARD.md) · [Desktop](docs/screenshots/module05/dashboard1440.png) · [Mobile](docs/screenshots/module05/dashboard375.png)
+
 # Module 04 — Public landing website
 
 COMPLETE locally. Module 05 awaits approval. No deployment, real email delivery, tenant changes or commercial features.

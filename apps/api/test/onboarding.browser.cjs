@@ -1,6 +1,8 @@
 const {
   chromium,
 } = require("../../../.turbo/browser/node_modules/playwright-core");
+const isolated = process.env.DASHBOARD_BROWSER === "1";
+if (isolated) process.env.FRONTEND_URL = "http://localhost:3450";
 const { fixture } = require("./fixture.ts");
 const { random } = require("../src/common/utilities/tokens.ts");
 const assert = require("node:assert/strict");
@@ -9,10 +11,10 @@ async function main() {
   const { app, cleanup, email, admin, auth, mail, db } = await fixture();
   let b;
   try {
-    await app.listen(3401, "127.0.0.1");
+    await app.listen(isolated ? 3451 : 3401, "127.0.0.1");
     b = await chromium.launch({ channel: "chrome" });
     const pass = random(),
-      origin = "http://localhost:3400";
+      origin = isolated ? "http://localhost:3450" : "http://localhost:3400";
     let first = "";
     for (const width of [1440, 390]) {
       const mobile = width === 390,
@@ -30,14 +32,27 @@ async function main() {
         hasTouch: mobile,
       });
       p.setDefaultTimeout(14000);
-      let errors = 0,
+      if (isolated)
+        await p.route("**/api/v1/**", async (route) => {
+          const url = new URL(route.request().url());
+          url.port = "3451";
+          await route.fulfill({
+            response: await route.fetch({ url: url.href }),
+          });
+        });
+      let simulated = false,
+        errors = 0,
         denial = false;
       p.on("pageerror", (e) => {
         console.log("err", e.name);
         errors++;
       });
       p.on("console", (m) => {
-        if (m.type() === "error" && !(denial && m.text().includes("403")))
+        if (
+          m.type() === "error" &&
+          !(simulated && m.text().includes("503")) &&
+          !(denial && m.text().includes("403"))
+        )
           errors++;
       });
       p.on("response", (r) => {
@@ -138,21 +153,110 @@ async function main() {
       await click("Create pharmacy");
       await inspect("created", "Pharmacy created");
       await p.waitForURL(/\/\d{6}\/admin$/);
-      await inspect("admin", "Rose Hill Pharmacy");
+      await inspect("admin", "Test Owner");
+      await p.getByText("Rose Hill Pharmacy", { exact: true }).last().waitFor();
+      await p.getByText("Pharmacy onboarding completed").waitFor();
+      assert.ok(
+        await p
+          .getByRole("button", { name: "View Website" })
+          .last()
+          .isDisabled(),
+      );
+      step = "dashboard";
+      if (!mobile) {
+        await p
+          .context()
+          .grantPermissions(["clipboard-read", "clipboard-write"], { origin });
+        await click("Copy Website Link");
+        await p.getByText("Reserved link copied.").waitFor();
+        assert.equal(
+          await p.evaluate(() => navigator.clipboard.readText()),
+          "https://pharmora.in/" + slug,
+        );
+        await click("Collapse sidebar");
+        await click("Expand sidebar");
+        for (const w of [320, 375, 768, 1024, 1920, 1440]) {
+          await p.setViewportSize({ width: w, height: 900 });
+          await p.evaluate(() => window.scrollTo(0, 0));
+          await inspect("dashboard" + w + "-", "Test Owner");
+        }
+      } else {
+        await click("Open navigation");
+        await p.keyboard.press("Escape");
+        assert.ok(
+          await p
+            .getByLabel("Open navigation")
+            .evaluate((el) => el === document.activeElement),
+        );
+        await click("Open navigation");
+      }
+      const profileLink = p.getByRole("link", {
+        name: "Pharmacy Profile · Coming soon",
+        exact: true,
+      });
+      await profileLink.click();
+      await p.getByRole("heading", { name: "Pharmacy Profile" }).waitFor();
+      if (mobile) await click("Open navigation");
+      assert.equal(await profileLink.getAttribute("aria-current"), "page");
+      if (mobile) await click("Close navigation");
+      await p.getByRole("link", { name: "Back to Dashboard" }).click();
+      await p.getByText("Pharmacy onboarding completed").waitFor();
       const path = new URL(p.url()).pathname;
       await landingAction("Go to dashboard", path);
-      await p.getByText("Welcome to pharmacy administration").waitFor();
+      await p.getByText("Pharmacy onboarding completed").waitFor();
       console.log(path, slug, "console errors", errors);
       assert.equal(errors, 0);
       await click("Toggle theme");
-      await inspect("dark", "Rose Hill Pharmacy");
-      await p.getByLabel("Account security").click();
+      await inspect("dark", "Test Owner");
+      await p.getByLabel("Account menu").click();
+      await p.locator("details").getByText("Account security").click();
+      await p.getByRole("heading", { name: "Account security" }).waitFor();
       await click("Sign out");
       await p.waitForURL("**/login");
       await p.goto(origin + path);
       await p.waitForURL("**/login");
       await login(path.slice(1));
-      await p.getByText("Welcome to pharmacy administration").waitFor();
+      await p.getByText("Pharmacy onboarding completed").waitFor();
+      if (!mobile) {
+        await p.getByLabel("Account menu").click();
+        await p.locator("details").getByText("Sign out").click();
+        await p.waitForURL("**/login");
+        await login(path.slice(1));
+        await p.getByText("Pharmacy onboarding completed").waitFor();
+      }
+      if (!mobile) {
+        step = "empty and retry";
+        const owner = await db.users.findOne({ email: user }).orFail();
+        const tenant = await db.tenants
+          .findOne({ createdByUserId: owner._id })
+          .orFail();
+        await db.websites.deleteOne({ tenantId: tenant._id });
+        await db.logs.deleteMany({ tenantId: tenant._id, userId: owner._id });
+        await p.reload();
+        await p.getByText("No pharmacy activity yet.").waitFor();
+        await p
+          .getByText("Website details are unavailable.", { exact: false })
+          .waitFor();
+        let release;
+        const gate = new Promise((resolve) => {
+          release = resolve;
+        });
+        await p.route(
+          "**/dashboard",
+          async (route) => {
+            await gate;
+            await route.fulfill({ status: 503 });
+          },
+          { times: 1 },
+        );
+        await p.reload();
+        await p.getByText("Loading dashboard").waitFor();
+        simulated = true;
+        release();
+        await click("Retry");
+        await p.getByText("No pharmacy activity yet.").waitFor();
+        simulated = false;
+      }
       console.log("login errors", errors);
       assert.equal(errors, 0);
       if (first) {
@@ -187,6 +291,6 @@ async function main() {
   }
 }
 main().catch((e) => {
-  console.log("failed at", step, e.name);
+  console.log("failed at", step, e.name, e.message.split("\n")[0]);
   process.exitCode = 1;
 });

@@ -1,0 +1,31 @@
+export interface Dashboard {
+  pharmacy: {
+    name: string;
+    adminCode: string;
+    slug: string;
+    pharmacyType: string;
+    address: string;
+    businessPhone: string;
+    businessEmail: string;
+    onboardingStatus: "COMPLETED";
+    profileComplete: boolean;
+  };
+  website: {
+    status: "DRAFT";
+    theme: string | null;
+    updatedAt: string | null;
+    publishedAt: string | null;
+    publicPath: string;
+  } | null;
+  setup: {
+    completed: number;
+    total: number;
+    percentage: number;
+    items: { label: string; state: "Completed" | "Pending" | "Unavailable" }[];
+  };
+  metrics: {
+    inventory: { available: false; count: null };
+    compliance: { available: false; score: null };
+  };
+  recentActivity: { description: string; at: string }[];
+}

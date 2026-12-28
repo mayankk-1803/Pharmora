@@ -45,10 +45,12 @@ export function Private<T>({
   path,
   children,
   setup = false,
+  dashboard = false,
 }: {
   path: string;
   children: (data: T, p: Profile) => ReactNode;
   setup?: boolean;
+  dashboard?: boolean;
 }) {
   const [state, set] = useState<{ profile: Profile; data: T }>(),
     [error, fail] = useState("");
@@ -60,6 +62,10 @@ export function Private<T>({
       try {
         const p: Profile = await api("me");
         if (!live || n !== sequence) return;
+        if (dashboard && p.onboardingStatus === "PENDING") {
+          location.replace(destination(p));
+          return;
+        }
         if (setup && destination(p) !== "/onboarding") {
           location.replace(destination(p));
           return;
@@ -83,6 +89,7 @@ export function Private<T>({
       if (e.persisted) location.reload();
     }
     function check() {
+      if (dashboard) set(undefined);
       if (document.visibilityState === "visible") void load();
     }
     document.addEventListener("visibilitychange", check);
@@ -92,7 +99,20 @@ export function Private<T>({
       document.removeEventListener("visibilitychange", check);
       window.removeEventListener("pageshow", restore);
     };
-  }, [path, setup]);
+  }, [path, setup, dashboard]);
+  if (dashboard && state)
+    return (
+      <div key={state.profile.id}>{children(state.data, state.profile)}</div>
+    );
+  if (dashboard && !error)
+    return (
+      <main role="status" className="p-6 grid gap-6 lg:ml-64">
+        <span className="sr-only">Loading dashboard</span>
+        <Skeleton className="h-20" />
+        <Skeleton className="h-36" />
+        <Skeleton className="h-96" />
+      </main>
+    );
   return (
     <Shell>
       {state ? (
@@ -100,6 +120,11 @@ export function Private<T>({
       ) : error ? (
         <div role="alert">
           {error}{" "}
+          {dashboard && (
+            <Button className="m-3" onClick={() => location.reload()}>
+              Retry
+            </Button>
+          )}
           <Link className="underline" href="/account/security">
             Account security
           </Link>

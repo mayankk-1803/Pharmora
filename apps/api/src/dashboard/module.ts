@@ -1,0 +1,99 @@
+import {
+  Controller,
+  ForbiddenException,
+  Get,
+  Module,
+  Param,
+  Req,
+} from "@nestjs/common";
+import {
+  ApiCookieAuth,
+  ApiForbiddenResponse,
+  ApiUnauthorizedResponse,
+  ApiOkResponse,
+  ApiProperty,
+  ApiTags,
+  ApiParam,
+} from "@nestjs/swagger";
+import { StoreModule } from "../auth/store";
+import { TenantRoles } from "../common/decorators/auth";
+import type { AuthRequest } from "../common/types/auth";
+import { Code } from "../pharmacies/module";
+import { DashboardService } from "./service";
+import type { Dashboard } from "../../../../packages/types/dashboard";
+
+class PharmacyInfo implements DashboardPharmacy {
+  @ApiProperty() name!: string;
+  @ApiProperty() slug!: string;
+  @ApiProperty() adminCode!: string;
+  @ApiProperty() pharmacyType!: string;
+  @ApiProperty() address!: string;
+  @ApiProperty() businessPhone!: string;
+  @ApiProperty() businessEmail!: string;
+  @ApiProperty({ enum: ["COMPLETED"] }) onboardingStatus!: "COMPLETED";
+  @ApiProperty() profileComplete!: boolean;
+}
+type DashboardPharmacy = Dashboard["pharmacy"];
+class Site {
+  @ApiProperty({ enum: ["DRAFT"] }) status!: "DRAFT";
+  @ApiProperty() publicPath!: string;
+  @ApiProperty({ type: String, nullable: true }) theme!: string | null;
+  @ApiProperty({ type: String, nullable: true, format: "date-time" })
+  updatedAt!: string | null;
+  @ApiProperty({ type: String, nullable: true, format: "date-time" })
+  publishedAt!: string | null;
+}
+class Item {
+  @ApiProperty() label!: string;
+  @ApiProperty({ enum: ["Completed", "Pending", "Unavailable"] }) state!:
+    "Completed" | "Pending" | "Unavailable";
+}
+class Setup {
+  @ApiProperty() completed!: number;
+  @ApiProperty() total!: number;
+  @ApiProperty() percentage!: number;
+  @ApiProperty({ type: [Item] }) items!: Item[];
+}
+class Activity {
+  @ApiProperty() description!: string;
+  @ApiProperty({ format: "date-time" }) at!: string;
+}
+class DashboardDto implements Dashboard {
+  @ApiProperty() pharmacy!: PharmacyInfo;
+  @ApiProperty({ type: Site, nullable: true }) website!: Site | null;
+  @ApiProperty() setup!: Setup;
+  @ApiProperty({
+    type: Object,
+    example: {
+      inventory: { available: false, count: null },
+      compliance: { available: false, score: null },
+    },
+  })
+  metrics!: Dashboard["metrics"];
+  @ApiProperty({ type: [Activity] }) recentActivity!: Activity[];
+}
+@ApiTags("Owner dashboard")
+@ApiCookieAuth("pa")
+@Controller("pharmacies")
+class DashboardController {
+  constructor(private service: DashboardService) {}
+  @Get(":adminCode/dashboard")
+  @TenantRoles("PHARMACY_OWNER")
+  @ApiParam({
+    name: "adminCode",
+    schema: { type: "string", pattern: "^[1-9][0-9]{5}$" },
+  })
+  @ApiUnauthorizedResponse({ description: "Verified session required" })
+  @ApiForbiddenResponse({ description: "Workspace unavailable" })
+  @ApiOkResponse({ type: DashboardDto })
+  read(@Req() r: AuthRequest, @Param() p: Code) {
+    if (!r.authorizedTenantId) throw new ForbiddenException();
+    return this.service.read(r.authorizedTenantId, p.adminCode, r.identity.id);
+  }
+}
+@Module({
+  imports: [StoreModule],
+  controllers: [DashboardController],
+  providers: [DashboardService],
+})
+export class DashboardModule {}
