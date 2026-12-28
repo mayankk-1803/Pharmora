@@ -170,6 +170,32 @@ export function completion(p: Source): Completion {
 }
 export const publicBusinessFields =
   "name description businessPhone businessEmail address openingHours timezone";
+export function weeklyHours(
+  rows?:
+    | {
+        day: string;
+        mode: Hours["mode"];
+        opens?: string | null;
+        closes?: string | null;
+        intervals?: { opens?: string | null; closes?: string | null }[] | null;
+      }[]
+    | null,
+): Hours[] {
+  return days.map((day) => {
+    const h = rows?.find((h) => h.day === day);
+    return {
+      day,
+      mode: h?.mode ?? "CLOSED",
+      intervals:
+        h?.mode === "OPEN"
+          ? (h.intervals?.map((v) => ({
+              opens: v.opens ?? "",
+              closes: v.closes ?? "",
+            })) ?? [{ opens: h.opens ?? "", closes: h.closes ?? "" }])
+          : [],
+    };
+  });
+}
 @Injectable()
 export class Profiles {
   constructor(private db: Store) {}
@@ -189,20 +215,7 @@ export class Profiles {
       const v = flat[k as keyof typeof flat];
       fields[k] = typeof v === "string" ? v : "";
     }
-    const openingHours: Hours[] = days.map((day) => {
-      const h = p.openingHours?.find((h) => h.day === day);
-      return {
-        day,
-        mode: h?.mode ?? "CLOSED",
-        intervals:
-          h?.mode === "OPEN"
-            ? (h.intervals?.map((v) => ({
-                opens: v.opens ?? "",
-                closes: v.closes ?? "",
-              })) ?? [{ opens: h.opens ?? "", closes: h.closes ?? "" }])
-            : [],
-      };
-    });
+    const openingHours = weeklyHours(p.openingHours);
     return {
       fields,
       openingHours,

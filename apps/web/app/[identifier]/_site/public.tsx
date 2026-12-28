@@ -1,0 +1,112 @@
+import "server-only";
+import { cache } from "react";
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import type { SitePage, PharmacySite } from "@pharmora/types";
+import { pages, sitePath, endpoint, query, type Search } from "./routes";
+import { Renderer } from "./renderer";
+export type Params = {
+  params: Promise<{ identifier: string; page?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+const load = cache(
+  async (
+    slug: string,
+    page: SitePage,
+    params: string,
+  ): Promise<PharmacySite> => {
+    const response = await fetch(
+      process.env.API_INTERNAL_URL +
+        "/api/v1/public/pharmacies/" +
+        slug +
+        endpoint(page) +
+        (params ? "?" + params : ""),
+      { cache: "no-store", redirect: "error" },
+    );
+    if ([400, 404].includes(response.status)) notFound();
+    if (!response.ok) throw Error("Pharmacy unavailable");
+    const data: PharmacySite = await response.json();
+    if (data.slug !== slug || data.status !== "PUBLISHED") notFound();
+    return data;
+  },
+);
+async function resolve(props: Params) {
+  const { identifier: slug, page: segment } = await props.params;
+  if (
+    slug.length > 80 ||
+    !/^([a-z0-9]+-)*[a-z0-9]+$/.test(slug) ||
+    !/[a-z]/.test(slug) ||
+    (segment !== undefined &&
+      (segment === "home" || !Object.hasOwn(pages, segment)))
+  )
+    notFound();
+  const page = (segment ?? "home") as SitePage;
+  const raw = await props.searchParams;
+  const search: Search = {};
+  for (const key of ["page", "q", "sort", "category", "form"])
+    if (typeof raw[key] === "string") search[key] = raw[key];
+  const params = query(page, search);
+  const site = await load(slug, page, params);
+  const url = new URL(sitePath(slug, page), process.env.NEXT_PUBLIC_APP_URL)
+    .href;
+  return {
+    site,
+    url,
+    page,
+    search: Object.fromEntries(new URLSearchParams(params)),
+    filtered: !!params,
+  };
+}
+export async function metadataFor(props: Params): Promise<Metadata> {
+  const { site, page, url, filtered } = await resolve(props);
+  const title =
+    site.name +
+    " · " +
+    (page === "home"
+      ? site.type === "HOSPITAL"
+        ? "Hospital pharmacy"
+        : "Retail pharmacy"
+      : pages[page]);
+  const description = (
+    site.description || [title, site.address].filter(Boolean).join(" · ")
+  ).slice(0, 160);
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      title,
+      description,
+      url,
+      type: "website",
+      siteName: site.name,
+    },
+    robots: { index: !filtered, follow: true },
+  };
+}
+export async function PublicPage(props: Params) {
+  const { site, url, page, search } = await resolve(props);
+  const schema = {
+    "@context": "https://schema.org",
+    "@type": "Pharmacy",
+    url,
+    name: site.name,
+    address: site.address,
+    telephone: site.phone,
+    email: site.email,
+    description: site.description,
+  };
+  return (
+    <>
+      {page === "home" && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(schema).replace(/</g, "\\u003c"),
+          }}
+        />
+      )}
+      <Renderer {...{ site, page, search }} />
+    </>
+  );
+}

@@ -64,6 +64,7 @@ export const inventorySchema = new Schema(
   options,
 );
 inventorySchema.index({ ...keys, medicineId: 1 }, { unique: true });
+inventorySchema.index({ ...keys, visible: 1, archivedAt: 1, medicineId: 1 });
 inventorySchema.index({ ...keys, updatedAt: -1 });
 inventorySchema.index({ ...keys, archivedAt: 1, lastStockUpdatedAt: -1 });
 export const batchSchema = new Schema(

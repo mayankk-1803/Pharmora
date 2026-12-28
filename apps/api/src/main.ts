@@ -1,3 +1,4 @@
+import { WebsiteModule } from "./websites/module";
 import { CatalogueModule, InventoryModule } from "./inventory/module";
 import { MediaModule } from "./media/module";
 import { DashboardModule } from "./dashboard/module";
@@ -17,6 +18,7 @@ import { configure } from "./common/http";
     EnvironmentModule,
     AuthModule,
     OnboardingModule,
+    WebsiteModule,
     CatalogueModule,
     InventoryModule,
     DashboardModule,

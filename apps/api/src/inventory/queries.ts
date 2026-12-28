@@ -12,7 +12,7 @@ import type {
 import { files } from "../media/service";
 import { list, normalize } from "./rules";
 const oid = (id: string) => new Types.ObjectId(objectId(id));
-const scopeIds = (s: Scope) => ({
+export const scopeIds = (s: Scope) => ({
   tenantId: oid(s.tenantId),
   pharmacyId: oid(s.pharmacyId),
 });
@@ -44,7 +44,7 @@ const inventoryFields = {
 };
 const tally = (cond: object) => ({ $sum: { $cond: [cond, 1, 0] } });
 const eq = (status: string) => tally({ $eq: ["$status", status] });
-function balances(scope: Scope): PipelineStage[] {
+export function balances(scope: Scope): PipelineStage.FacetPipelineStage[] {
   const now = new Date(),
     dates = (days: number) => windowDates("Asia/Kolkata", days, now);
   const { today } = dates(30);
@@ -258,6 +258,13 @@ export function publicAvailability(item: InventoryItem) {
     generic,
     form,
     manufacturer,
+    composition: item.medicine.composition,
+    category: item.medicine.category,
+    packaging: item.medicine.packaging,
+    content: item.medicine.content,
+    baseUnit: item.medicine.baseUnit,
+    stripSize: item.medicine.stripSize,
+    boxSize: item.medicine.boxSize,
     status: item.status,
     lastUpdate: item.lastStockUpdatedAt ?? null,
   };

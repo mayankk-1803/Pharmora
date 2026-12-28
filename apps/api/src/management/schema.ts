@@ -23,10 +23,18 @@ const recordFields = {
   phone: String,
   archivedAt: { type: Date, default: null },
   version: { type: Number, default: 0 },
+  publicVersion: Number,
   mediaRevision: Number,
 };
 function records() {
   const schema = new Schema(recordFields, { timestamps: true });
+  schema.index({
+    tenantId: 1,
+    pharmacyId: 1,
+    archivedAt: 1,
+    publicVersion: 1,
+    name: 1,
+  });
   schema.index({ tenantId: 1, pharmacyId: 1, normalized: 1 }, { unique: true });
   schema.index({ tenantId: 1, pharmacyId: 1, archivedAt: 1, updatedAt: -1 });
   schema.index({
@@ -47,6 +55,7 @@ export const asset = new Schema(
     kind: text,
     slot: text,
     key: { ...text, unique: true },
+    publicThumbnail: { type: String, select: false },
     providerId: String,
     by: id,
     mime: text,

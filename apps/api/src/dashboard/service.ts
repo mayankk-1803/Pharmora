@@ -15,6 +15,7 @@ const legacy: Record<string, string> = {
 
 const events: Record<string, string> = {
   ...legacy,
+  WEBSITE_DISPLAY_UPDATED: "Website display preferences updated",
   VISIBILITY_UPDATED: "Inventory visibility updated",
   MEDICINE_CREATED: "Medicine added",
   MEDICINE_UPDATED: "Medicine updated",
@@ -171,7 +172,7 @@ export class DashboardService {
         profileComplete,
       },
       website:
-        site?.status === "DRAFT"
+        site?.status === "DRAFT" || site?.status === "PUBLISHED"
           ? {
               status: site.status,
               publicPath: "/" + p.slug,

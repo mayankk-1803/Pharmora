@@ -89,8 +89,10 @@ function Website({ site, base }: { site: Dashboard["website"]; base: string }) {
   return (
     <>
       <div className="rounded-2xl bg-muted p-4 mb-5">
-        <strong className="block mb-2">{url}</strong>Reserved address · Your
-        draft is private.
+        <strong className="block mb-2">{url}</strong>
+        {site.status === "DRAFT"
+          ? "Reserved address · Your draft is private."
+          : "Published website"}
       </div>
       <Details
         rows={[

@@ -10,6 +10,8 @@ Module 06 adds [profile and hours](docs/PHARMACY_PROFILE.md), [drug licences](do
 
 Module 07 adds private [inventory management](docs/INVENTORY.md), the [medicine catalogue](docs/MEDICINE_CATALOG.md) and [stock ledger](docs/STOCK_MANAGEMENT.md). Open Medicine Inventory from the owner dashboard. Implementation is complete. Testing and verification are deferred. See the [implementation report](docs/MODULE_07_REPORT.md).
 
+Module 08 adds [pharmacy websites](docs/PUBLIC_WEBSITES.md) and a protected **Preview website** action in the owner dashboard. Existing drafts remain private. See the [implementation report](docs/MODULE_08_REPORT.md) for scope and deferred verification.
+
 ## Local setup
 
 Use Node 24.12 or newer within 24, pnpm 11.25.0, Git, Docker Desktop with Compose and access to the existing Atlas cluster. Run from the repository root in PowerShell.

@@ -1,0 +1,29 @@
+.site {
+  background: var(--paper);
+  color: var(--ink);
+}
+:global(.dark) .site {
+  background: var(--background);
+  color: var(--foreground);
+}
+.hero {
+  background:
+    radial-gradient(
+      circle at 95% 12%,
+      color-mix(in srgb, var(--accent) 35%, transparent),
+      transparent 55%
+    ),
+    linear-gradient(
+      125deg,
+      var(--brand),
+      color-mix(in srgb, var(--brand) 55%, var(--primary))
+    );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site button,
+  .site a {
+    transition:
+      background-color 0.18s,
+      filter 0.18s;
+  }
+}

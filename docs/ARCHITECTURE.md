@@ -14,7 +14,7 @@ The public marketing surface consists of /, /privacy and /terms. The landing pag
 - /583921/admin resolves a six-digit routing identifier, in the range 100000–999999. Require a verified tenant membership and role before accessing private records.
 - /super-admin is reserved for platform administration.
 
-Resolve both pharmacy identifiers to a canonical tenant ObjectId. Scope queries, indexes, cache keys and future jobs to that tenant. The super-admin route now confirms access only. Next serves /[identifier]/admin with noindex metadata. NestJS returns private pharmacy details through the existing context endpoint and the [owner dashboard aggregate](DASHBOARD.md). The public slug route remains unimplemented. See [onboarding](ONBOARDING.md) and [multi-tenancy](MULTI_TENANCY.md).
+Resolve both pharmacy identifiers to a canonical tenant ObjectId. Scope queries, indexes, cache keys and future jobs to that tenant. The super-admin route now confirms access only. Next serves /[identifier]/admin with noindex metadata. NestJS returns private pharmacy details through the existing context endpoint and the [owner dashboard aggregate](DASHBOARD.md). Readable slugs resolve through the website module. See [onboarding](ONBOARDING.md) and [multi-tenancy](MULTI_TENANCY.md).
 
 ## Module 02
 
@@ -23,3 +23,9 @@ The App Router auth route group shares the clinical split layout, React Hook For
 ## Module 06
 
 ManagementModule provides branch-scoped profile and record operations. DashboardModule consumes its summary service. MediaModule encapsulates validated multipart uploads, MongoDB lifecycle state and the server-only Cloudinary adapter. The existing Store initializes the new indexes. Strict Zod schemas validate sparse and conditional request bodies alongside the existing Nest guards and global pipes. The shared web client supports multipart and authenticated binary responses. See [management architecture and manual review](PHARMACY_PROFILE.md) and [storage](MEDIA_STORAGE.md).
+
+## Module 08
+
+Next renders published sites on request using the configured internal API origin without forwarding owner credentials. Browser requests stay on the existing same-origin API. WebsiteModule separates anonymous GET handlers from owner-only preview and display operations. Both use the same scoped rendering service and web components. Website eligibility precedes all page data. Public and preview reads bypass shared caches.
+
+The directory joins visible inventory to active catalogue records in the same tenant and pharmacy. It reuses inventory balance calculations and projects only public fields. Approval versions bind optional details to their source records. A separate attached-asset thumbnail allows display without disclosing the provider key. The existing Store creates indexes. See [website contracts](PUBLIC_WEBSITES.md).

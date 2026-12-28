@@ -1,3 +1,23 @@
+# Module 08 — Public Pharmacy Websites
+
+| Measure                         | Status                                  |
+| ------------------------------- | --------------------------------------- |
+| Total main modules              | 19                                      |
+| Implemented main modules        | 8                                       |
+| Completed additional submodules | 1                                       |
+| Total implemented stages        | 9                                       |
+| Remaining main modules          | 11                                      |
+| Implementation progress         | 42.1%                                   |
+| Module 08 implementation        | Complete                                |
+| Verification                    | Deferred                                |
+| Next module                     | Module 09 — Compliance Readiness Engine |
+
+Implemented six slug-based pages, scoped public data, medicine availability, owner display preferences and protected previews. Existing websites remain DRAFT. No publishing or Module 09 work. Module 07 verification also remains deferred.
+
+[Implementation report](docs/MODULE_08_REPORT.md) · [Website and preview guide](docs/PUBLIC_WEBSITES.md)
+
+---
+
 # Module 07 — Inventory Management
 
 | Measure                            | Status                               |

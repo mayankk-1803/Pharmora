@@ -1,0 +1,94 @@
+"use client";
+import { useRef, useState } from "react";
+import { Monitor, Smartphone, RefreshCw, Settings2 } from "lucide-react";
+import { Button } from "@pharmora/ui";
+import type { PharmacySite, SitePage } from "@pharmora/types";
+import { Title, useResource } from "../controls";
+import { Renderer, type Navigate } from "../../_site/renderer";
+import { query, type Search } from "../../_site/routes";
+import { Display } from "./display";
+export default function Preview() {
+  const [page, setPage] = useState<SitePage>("home"),
+    [search, setSearch] = useState<Search>({}),
+    [mobile, size] = useState(
+      () => typeof window !== "undefined" && window.innerWidth < 768,
+    ),
+    [editing, edit] = useState(false);
+  const frame = useRef<HTMLDivElement>(null);
+  const params = query(page, search);
+  const { value, pending, reload } = useResource<PharmacySite>(
+    "website/preview?section=" + page + (params ? "&" + params : ""),
+  );
+  const navigate: Navigate = (p, q) => {
+    setPage(p);
+    setSearch(q);
+    frame.current?.scrollIntoView({ block: "start" });
+    frame.current?.focus({ preventScroll: true });
+  };
+  return (
+    <div className="min-w-0 grid gap-5">
+      <Title
+        title="Website preview"
+        subtitle="Private owner view · Changes to display preferences do not publish your site."
+      >
+        <Button
+          variant="ghost"
+          aria-expanded={editing}
+          onClick={() => edit(!editing)}
+        >
+          <Settings2 size={17} />
+          {editing ? "Close preferences" : "Display preferences"}
+        </Button>
+      </Title>
+      {editing && <Display updated={reload} />}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="bg-muted px-3 py-2 rounded-xl font-semibold mr-auto">
+          {value?.status ?? "Private"} · Preview
+        </span>
+        <Button
+          variant={mobile ? "ghost" : "default"}
+          aria-pressed={!mobile}
+          onClick={() => size(false)}
+        >
+          <Monitor size={17} />
+          Desktop
+        </Button>
+        <Button
+          variant={mobile ? "default" : "ghost"}
+          aria-pressed={mobile}
+          onClick={() => size(true)}
+        >
+          <Smartphone size={17} />
+          Mobile
+        </Button>
+        <Button variant="ghost" onClick={reload}>
+          <RefreshCw size={16} />
+          Refresh preview
+        </Button>
+      </div>
+      <div
+        className="min-w-0 overflow-x-auto rounded-2xl border bg-muted p-1.5"
+        tabIndex={-1}
+        ref={frame}
+      >
+        <div
+          className={
+            mobile ? "mx-auto w-full max-w-[390px] shadow-lg" : "min-w-[1080px]"
+          }
+        >
+          {value ? (
+            <Renderer
+              key={page + params}
+              site={value}
+              page={page}
+              search={search}
+              navigate={navigate}
+            />
+          ) : (
+            pending
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

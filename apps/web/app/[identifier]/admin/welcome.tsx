@@ -1,5 +1,11 @@
 "use client";
-import { createContext, useState, useRef, type ReactNode } from "react";
+import {
+  useContext,
+  createContext,
+  useState,
+  useRef,
+  type ReactNode,
+} from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import {
@@ -27,15 +33,16 @@ export const Workspace = createContext<{
   base: string;
 } | null>(null);
 export function ViewSite() {
+  const ctx = useContext(Workspace);
+  if (!ctx?.data.website) return null;
   return (
-    <button
-      disabled
-      title="Public websites are not available yet"
+    <Link
+      href={ctx.base + "/website-preview"}
       className="inline-flex items-center gap-2 text-secondary rounded-xl border px-3 min-h-11"
     >
       <ExternalLink size={16} />
-      View Website
-    </button>
+      Preview website
+    </Link>
   );
 }
 export default function Admin({

@@ -1,0 +1,381 @@
+"use client";
+import { useEffect, useState, type ReactNode } from "react";
+import Image from "next/image";
+import {
+  Clock3,
+  MapPin,
+  Mail,
+  Phone,
+  MessageCircle,
+  UserRound,
+  Shield,
+  Store,
+} from "lucide-react";
+import { Card } from "@pharmora/ui";
+import type {
+  Hours,
+  PharmacySite,
+  WebMedicine,
+  WebRecord,
+} from "@pharmora/types";
+export const action =
+  "inline-flex justify-center items-center gap-2 rounded-xl bg-primary text-white px-4 min-h-11 py-2 text-sm font-semibold hover:brightness-110";
+export const quiet =
+  "inline-flex items-center justify-center gap-2 rounded-xl border bg-card px-4 py-2 min-h-11 text-sm font-semibold hover:bg-muted";
+export function Portrait({
+  src,
+  person = false,
+}: {
+  src?: string;
+  person?: boolean;
+}) {
+  const Icon = person ? UserRound : Store;
+  return src ? (
+    <Image
+      src={src}
+      alt=""
+      width={60}
+      height={60}
+      loading="lazy"
+      unoptimized
+      className="size-14 rounded-2xl object-contain bg-white shrink-0"
+    />
+  ) : (
+    <span className="size-12 bg-muted text-primary grid place-items-center shrink-0 rounded-2xl">
+      <Icon size={24} />
+    </span>
+  );
+}
+function time(iso: string) {
+  return Number(iso.slice(0, 2)) * 60 + Number(iso.slice(3));
+}
+function current(hours: Hours[]) {
+  const now = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    weekday: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const part = (name: string) => now.find((p) => p.type === name)?.value;
+  const i = hours.findIndex((h) => h.day === part("weekday"));
+  if (i < 0) return null;
+  const minute = Number(part("hour")) * 60 + Number(part("minute"));
+  const isOpen =
+    hours[i].mode === "ALL_DAY" ||
+    hours[i].intervals.some(
+      (r) =>
+        minute >= time(r.opens) &&
+        (r.closes < r.opens || minute < time(r.closes)),
+    ) ||
+    hours[(i + hours.length - 1) % hours.length].intervals.some(
+      (r) => r.closes < r.opens && minute < time(r.closes),
+    );
+  return { i, isOpen };
+}
+export function HoursPanel({ hours }: { hours: Hours[] }) {
+  const [now, set] = useState<ReturnType<typeof current>>(null);
+  useEffect(() => {
+    const update = () => set(current(hours));
+    update();
+    const id = setInterval(update, 30000);
+    return () => clearInterval(id);
+  }, [hours]);
+  return (
+    <Card className="p-5 @lg:p-7">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <h2 className="flex items-center gap-2 text-xl font-bold">
+          <Clock3 size={20} />
+          Opening hours
+        </h2>
+        {now && (
+          <strong
+            aria-live="polite"
+            className={
+              "text-xs px-3 py-1 rounded-full " +
+              (now.isOpen ? "bg-emerald-100 text-emerald-900" : "bg-muted")
+            }
+          >
+            {now.isOpen ? "Open now" : "Closed now"}
+          </strong>
+        )}
+      </div>
+      <dl>
+        {hours.map((h, i) => (
+          <div
+            key={h.day}
+            className={
+              "flex flex-wrap justify-between border-t py-2.5 gap-2 text-sm " +
+              (i === now?.i ? "font-bold" : "")
+            }
+          >
+            <dt>{h.day}</dt>
+            <dd className="text-right">
+              {h.mode === "ALL_DAY"
+                ? "Open 24 hours"
+                : h.mode === "CLOSED"
+                  ? "Closed"
+                  : h.intervals.map((r) => (
+                      <div key={r.opens}>
+                        {r.opens} – {r.closes}
+                        {r.closes < r.opens ? " (next day)" : ""}
+                      </div>
+                    ))}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-secondary text-xs mt-3">
+        Local time · Asia/Kolkata (IST)
+      </p>
+    </Card>
+  );
+}
+export function Contact({ site: s }: { site: PharmacySite }) {
+  return (
+    <Card className="p-5 @lg:p-7 grid content-start gap-5">
+      <h2 className="font-bold text-xl">Visit {s.name}</h2>
+      {s.address && (
+        <address className="not-italic flex gap-3">
+          <MapPin className="shrink-0 text-primary" />
+          {s.address}
+        </address>
+      )}
+      {s.phone && (
+        <a
+          className="flex gap-3 hover:underline"
+          href={"tel:" + s.phone.replace(/[^+0-9]/g, "")}
+        >
+          <Phone className="shrink-0 text-primary" />
+          {s.phone}
+        </a>
+      )}
+      {s.email && (
+        <a
+          className="flex gap-3 hover:underline"
+          href={"mailto:" + encodeURIComponent(s.email).replace("%40", "@")}
+        >
+          <Mail className="shrink-0 text-primary" />
+          {s.email}
+        </a>
+      )}
+      <div className="flex gap-2 flex-wrap">
+        {s.address && (
+          <a
+            className={action}
+            rel="noreferrer"
+            target="_blank"
+            href={
+              "https://www.google.com/maps/dir/?api=1&destination=" +
+              encodeURIComponent(s.address)
+            }
+          >
+            Get directions
+          </a>
+        )}
+        {s.whatsapp && (
+          <a
+            className={quiet}
+            href={"https://wa.me/" + s.whatsapp}
+            rel="noreferrer"
+            target="_blank"
+          >
+            <MessageCircle size={16} />
+            WhatsApp
+          </a>
+        )}
+      </div>
+    </Card>
+  );
+}
+export function About({ site: s }: { site: PharmacySite }) {
+  return (
+    <div className="grid gap-5">
+      <Card className="p-6 grid gap-3">
+        <h2 className="text-xl font-bold">{s.name}</h2>
+        <p>
+          {s.type === "HOSPITAL" ? "Hospital pharmacy" : "Retail pharmacy"}
+          {s.year && " · Established " + s.year}
+        </p>
+        {s.description && (
+          <p className="whitespace-pre-line leading-relaxed">{s.description}</p>
+        )}
+        {s.hospital && <p>{s.hospital}</p>}
+        {s.department && <p>{s.department}</p>}
+        {s.unitLocation && <p>{s.unitLocation}</p>}
+        {s.address && <p className="text-secondary">{s.address}</p>}
+      </Card>
+      <Amenities site={s} />
+    </div>
+  );
+}
+export function Amenities({ site: s }: { site: PharmacySite }) {
+  return (
+    <>
+      {(["services", "facilities"] as const).map(
+        (k) =>
+          s[k].length > 0 && (
+            <section key={k}>
+              <h2 className="text-xl font-bold capitalize mb-3">{k}</h2>
+              <ul className="flex gap-2 flex-wrap">
+                {s[k].map((name, i) => (
+                  <li key={i} className="bg-muted rounded-xl py-2 px-4">
+                    {name}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ),
+      )}
+    </>
+  );
+}
+export function Section({
+  title,
+  children,
+  link,
+}: {
+  title: string;
+  children: ReactNode;
+  link?: ReactNode;
+}) {
+  return (
+    <section className="grid gap-5">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
+        {link}
+      </div>
+      {children}
+    </section>
+  );
+}
+export function Credential({ record: r }: { record: WebRecord }) {
+  return (
+    <Card className="p-5 grid gap-3 content-start">
+      <div className="flex gap-3 items-center">
+        {r.name ? (
+          <Portrait person src={r.photo} />
+        ) : (
+          <Shield size={25} className="text-primary" />
+        )}
+        <div>
+          <h3 className="font-bold text-lg">{r.name || r.category}</h3>
+          {r.primary && (
+            <p className="text-sm font-semibold text-secondary">
+              Primary pharmacist
+            </p>
+          )}
+        </div>
+      </div>
+      {r.state && <p className="text-secondary text-sm">{r.state}</p>}
+      {r.qualification && <p>{r.qualification}</p>}
+      {r.designation && <p>{r.designation}</p>}
+      <dl className="text-sm">
+        {[
+          [r.name ? "Registration" : "Licence number", r.number],
+          ["Authority", r.authority],
+          ["Issued", r.issued],
+          ["Recorded status", r.status],
+          [
+            "Validity",
+            r.validity === "RENEWAL"
+              ? "Renewal due " + r.due
+              : r.validity === "EXPIRY"
+                ? "Expires " + r.due
+                : r.validity === "NONE"
+                  ? "No date specified"
+                  : "Unknown",
+          ],
+        ].map(
+          ([label, v]) =>
+            v && (
+              <div
+                key={label}
+                className="flex flex-wrap justify-between gap-2 py-2 border-t"
+              >
+                <dt className="text-secondary">{label}</dt>
+                <dd>{v}</dd>
+              </div>
+            ),
+        )}
+      </dl>
+    </Card>
+  );
+}
+export function Medicines({ items }: { items: WebMedicine[] }) {
+  return (
+    <>
+      <p className="text-secondary text-sm">
+        Availability can change. Confirm directly with the pharmacy before
+        visiting.
+      </p>
+      {!items.length ? (
+        <Card className="p-6">
+          No medicines to display. Try a different search or contact the
+          pharmacy.
+        </Card>
+      ) : (
+        <div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
+          {items.map((m, i) => (
+            <Card key={i} className="p-5 flex flex-col gap-3">
+              <div className="flex gap-2 justify-between flex-wrap items-center">
+                <span className="text-xs font-semibold text-secondary">
+                  {m.category} · {m.form}
+                </span>
+                <span
+                  className={
+                    "rounded-full text-xs font-semibold py-1 px-3 " +
+                    (m.status === "IN_STOCK"
+                      ? "bg-emerald-100 text-emerald-900"
+                      : m.status === "LOW_STOCK"
+                        ? "bg-amber-100 text-amber-900"
+                        : "bg-muted")
+                  }
+                >
+                  {m.status.replaceAll("_", " ")}
+                </span>
+              </div>
+              <div>
+                <h3 className="text-xl font-bold">{m.name}</h3>
+                <p>{m.generic}</p>
+              </div>
+              <p className="text-sm whitespace-pre-line">
+                {m.composition
+                  .split("\n")
+                  .map((line) =>
+                    line
+                      .split("|")
+                      .map((v) => v.trim())
+                      .join(" "),
+                  )
+                  .join("\n")}
+              </p>
+              <p className="text-sm text-secondary">{m.manufacturer}</p>
+              <p className="text-sm">
+                {[
+                  m.packaging,
+                  m.baseUnit,
+                  m.content,
+                  m.stripSize && m.stripSize + " per strip",
+                  m.boxSize && m.boxSize * (m.stripSize ?? 1) + " per box",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              <p className="pt-3 border-t mt-auto text-xs text-secondary">
+                Last stock update ·{" "}
+                {m.lastUpdate
+                  ? new Date(m.lastUpdate).toLocaleString("en-IN", {
+                      timeZone: "Asia/Kolkata",
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    }) + " IST"
+                  : "Not recorded"}
+              </p>
+            </Card>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}

@@ -111,6 +111,7 @@ class MediaController {
 @Module({
   imports: [StoreModule],
   providers: [Media, Cloud],
+  exports: [Cloud],
   controllers: [MediaController],
 })
 export class MediaModule {}

@@ -2,7 +2,7 @@
 
 Open `/[identifier]/admin/inventory` as an active pharmacy owner. Add a [catalogue medicine](MEDICINE_CATALOG.md), link it to inventory and choose a permanent tracking mode. Set thresholds in base units and enter optional INR prices per unit. The API uses integer paise. For tracked medicines register an empty batch before recording [stock movements](STOCK_MANAGEMENT.md). Batch number and expiry lock after the first movement.
 
-Use summary cards to filter stock. Search by name, ingredient, manufacturer, category or identifier. Details includes settings, stock states, batch actions and history. Archive requires zero physical units. Visibility only controls future eligibility for display. The internal public projection omits quantities, prices, identifiers, assets, supplier data and history. No public handler exists.
+Use summary cards to filter stock. Search by name, ingredient, manufacturer, category or identifier. Details includes settings, stock states, batch actions and history. Archive requires zero physical units. Visibility controls eligibility for website display and owner previews. The internal public projection omits quantities, prices, identifiers, assets, supplier data and history. The [website service](PUBLIC_WEBSITES.md) applies publication and tenant checks before displaying this projection.
 
 ## Owner API
 
