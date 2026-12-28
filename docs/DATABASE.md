@@ -25,4 +25,16 @@ Mongoose explicitly builds the following indexes during authentication startup. 
 | password_reset_tokens     | Unique tokenHash, partial unique userId for unused links, TTL expiresAt         |
 | audit_logs                | userId                                                                          |
 
-All TTL indexes expire at the stored instant with expireAfterSeconds zero. Requests check expiry independently of background deletion. Sessions retain the original family expiry during rotation. Auth records reference user ObjectIds. No pharmacy is created by registration. The test suite owns only its unique users, related IDs and synthetic tenant memberships.
+All TTL indexes expire at the stored instant with expireAfterSeconds zero. Requests check expiry independently of background deletion. Sessions retain the original family expiry during rotation. Auth records reference user ObjectIds. No pharmacy is created by registration. Tests clean up only their generated accounts, drafts and related tenant records.
+
+## Onboarding collections
+
+| Collection        | Indexes beyond _id                                |
+| ----------------- | ------------------------------------------------- |
+| tenants           | None initially                                    |
+| pharmacies        | Unique adminCode, unique slug, nonunique tenantId |
+| onboarding_drafts | Unique userId                                     |
+| themes            | Unique pair of tenantId and pharmacyId            |
+| websites          | Unique pharmacyId                                 |
+
+The existing unique memberships pair remains in force. Startup uses createIndexes without dropping existing indexes. Tenant audit events reference tenantId. See [relationships](MULTI_TENANCY.md) and [transaction rules](ONBOARDING.md).

@@ -1,6 +1,81 @@
+# Module 03 — Pharmacy onboarding and multi-tenancy
+
+COMPLETE locally. Module 04 awaits explicit approval. No public deployment or website publishing. No credentials or existing development account state changed.
+
+- Verified owners can resume a versioned six-step draft, review their details and explicitly create a pharmacy. Finalization creates the tenant, owner membership, pharmacy, Clinical Premium theme, unpublished site and audit records in one Atlas transaction. The user remains USER.
+- Private administration uses active tenant and membership checks. Login routes completed owners to their pharmacy or offers authorized choices on account security. See [API and workflow](docs/ONBOARDING.md) and [tenant access](docs/MULTI_TENANCY.md).
+- Fictional browser fixtures produced /945046/admin with rose-hill-pharmacy and /853680/admin with rose-hill-pharmacy-lucknow. Test records were cleaned up. These routes are examples only.
+
+## Verification
+
+| Check          | Evidence                                                                                                                                                                                                                                                                                                                                       |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Regression     | 47 Jest cases and 26 individual authentication scenarios passed. Local capture and mocked EmailJS responses only.                                                                                                                                                                                                                              |
+| Onboarding     | 43 individual cases passed. Node reports 44 including the parent. Combined total is 116 individual cases with no failures.                                                                                                                                                                                                                     |
+| Integrity      | Confirmed required indexes, forced code collision and exhaustion, duplicate slug rejection, stale versions, one 201 and one 409 under concurrent completion, rollback at final audit write and no orphaned records.                                                                                                                            |
+| Authorization  | Anonymous calls returned 401. Foreign tenant, inactive membership, suspended tenant and unauthorized platform administrator requests returned 403. Verified owner choices and account switch rejection.                                                                                                                                        |
+| Browser        | Chrome at 1440 × 960 and mobile emulation at 390 × 844. All steps, validation, autosave, reload, sign-out and resume, explicit confirmation, redirects, admin access and dark mode passed. No horizontal overflow or unexpected console errors. Deliberate cross-tenant request returned 403. Public slug and invalid admin code returned 404. |
+| Infrastructure | Authenticated TLS read/write in pharmora_test, Redis and BullMQ passed. All three health routes returned 200 on 3400 and 3401. Simulated Atlas outage returned 503 for readiness and overall health, 200 for liveness. Development Swagger listed seven new operations.                                                                        |
+| Quality        | ESLint, both TypeScript checks and both uncached production builds passed.                                                                                                                                                                                                                                                                     |
+
+[Desktop setup](docs/screenshots/module03/pharmacy1440.png) · [Mobile website preview](docs/screenshots/module03/website390.png) · [Review](docs/screenshots/module03/review1440.png) · [Private administration](docs/screenshots/module03/admin390.png)
+
+Mobile coverage used emulation. Unsaved edits within the debounce window can be lost if a tab closes. The six-digit identifier space is finite. No dashboard, publishing, licensing, pharmacist management, inventory or commerce features were added.
+
+## Module 03 file inventory
+
+The old auth-group onboarding placeholder was removed. The following paths were added or changed, along with PROJECT_STATUS.md and 18 fictional browser captures under docs/screenshots/module03.
+
+```text
+AGENTS.md
+README.md
+apps/api/package.json
+apps/api/src/audit-logs/schema.ts
+apps/api/src/auth/auth.module.ts
+apps/api/src/auth/auth.service.ts
+apps/api/src/auth/dto.ts
+apps/api/src/auth/store.ts
+apps/api/src/common/guards/auth.ts
+apps/api/src/common/types/auth.ts
+apps/api/src/main.ts
+apps/api/test/auth.live.ts
+apps/api/test/fixture.ts
+apps/web/app/(auth)/client.ts
+apps/web/app/(auth)/onboarding/page.tsx
+apps/web/app/(auth)/protected.tsx
+docs/ARCHITECTURE.md
+docs/AUTHENTICATION.md
+docs/DATABASE.md
+docs/SECURITY.md
+apps/api/src/onboarding/dto.ts
+apps/api/src/onboarding/identifiers.ts
+apps/api/src/onboarding/module.ts
+apps/api/src/onboarding/schema.ts
+apps/api/src/onboarding/service.ts
+apps/api/src/pharmacies/module.ts
+apps/api/src/pharmacies/schema.ts
+apps/api/src/tenants/module.ts
+apps/api/src/tenants/schema.ts
+apps/api/src/themes/schema.ts
+apps/api/src/websites/initialize.ts
+apps/api/src/websites/schema.ts
+apps/api/test/onboarding.browser.cjs
+apps/api/test/onboarding.live.ts
+apps/web/app/[identifier]/admin/page.tsx
+apps/web/app/[identifier]/admin/welcome.tsx
+apps/web/app/onboarding/fields.tsx
+apps/web/app/onboarding/model.ts
+apps/web/app/onboarding/page.tsx
+apps/web/app/onboarding/wizard.tsx
+apps/web/app/private.tsx
+apps/web/proxy.ts
+docs/MULTI_TENANCY.md
+docs/ONBOARDING.md
+```
+
 # Module 02.1 — EmailJS integration
 
-COMPLETE — EmailJS accepted both template types. The operator confirmed receipt, verification, password reset and sign-in. Atlas confirmed activation, reset and a new login in pharmora_dev. Module 03 has not started.
+COMPLETE — EmailJS accepted both template types. The operator confirmed receipt, verification, password reset and sign-in. Atlas confirmed activation, reset and a new login in pharmora_dev.
 
 - Installed @emailjs/nodejs 5.0.2 only in the API. Removed nodemailer and its types after replacing the local JSON transport. Nest injects the official SDK and applies a shared Redis send gate.
 - Mail uses saved account addresses, fixed template IDs and trusted FRONTEND_URL fragments. Registration and resend share a verification template. Recovery uses a reset template. These are the only two templates. Completed resets and authenticated password changes send no email. Session revocation, reset-link invalidation and audit events remain enabled.
@@ -21,7 +96,7 @@ COMPLETE — EmailJS accepted both template types. The operator confirmed receip
 
 # Module 02 — Authentication and authorization
 
-Implementation and local verification complete. Module 03 has not started.
+Implementation and local verification complete.
 
 ## Delivered
 
@@ -46,7 +121,7 @@ Implementation and local verification complete. Module 03 has not started.
 
 Local Next on 3400 and Nest on 3401 use Redis on 6382 and pharmora_dev. Access cookies use /api/v1 and refresh cookies use /api/v1/auth. Both are HttpOnly and SameSite=Lax. Local HTTP uses Secure=false. Production validation requires secure cookies, HTTPS and SMTP. No development super-admin was seeded. Real provisioning requires the operator command in the authentication guide.
 
-Atlas must be available for auth index initialization at cold start. Mail delivery has no durable retries. A shared proxy IP can affect rate limits. Mobile tests used emulation and accessibility checks were limited to browser smoke tests. No public deployment, pharmacy setup, routing IDs, dashboards or business features were added. Wait for explicit approval before Module 03.
+Atlas must be available for auth index initialization at cold start. Mail delivery has no durable retries. A shared proxy IP can affect rate limits. Mobile tests used emulation and accessibility checks were limited to browser smoke tests. No public deployment, pharmacy setup, routing IDs, dashboards or business features were added. At that stage pharmacy setup was deferred to Module 03.
 
 ---
 

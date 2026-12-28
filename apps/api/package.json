@@ -8,6 +8,7 @@
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
+    "test:onboarding": "node -r ts-node/register test/onboarding.live.ts",
     "test:auth": "node -r ts-node/register test/auth.live.ts",
     "test:services": "node -r ts-node/register test/services.ts"
   },

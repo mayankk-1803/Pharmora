@@ -1,0 +1,112 @@
+"use client";
+import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { Plus, Moon, Sun, ShieldCheck } from "lucide-react";
+import { Button, useTheme, Skeleton } from "@pharmora/ui";
+import { api, destination, type Profile } from "./(auth)/client";
+export function Shell({ children }: { children: ReactNode }) {
+  const { resolvedTheme, setTheme } = useTheme();
+  return (
+    <div className="min-h-dvh pb-12">
+      <header className="bg-card border-b">
+        <div className="flex items-center mx-auto max-w-6xl px-4 sm:px-8 h-18 gap-3">
+          <Plus
+            strokeWidth={4}
+            className="size-9 rounded-xl bg-primary text-white p-1"
+          />
+          <strong className="text-xl tracking-tight mr-auto">Pharmora</strong>
+          <Link
+            className="flex items-center gap-2 text-secondary text-sm"
+            aria-label="Account security"
+            href="/account/security"
+          >
+            <ShieldCheck size={19} />
+            <span className="hidden sm:inline">Account security</span>
+          </Link>
+          <Button
+            variant="ghost"
+            aria-label="Toggle theme"
+            onClick={() =>
+              setTheme(resolvedTheme === "dark" ? "light" : "dark")
+            }
+          >
+            <Moon size={18} className="dark:hidden" />
+            <Sun size={18} className="hidden dark:block" />
+          </Button>
+        </div>
+      </header>
+      <main className="max-w-4xl mx-auto px-4 sm:px-8 mt-7 sm:mt-12 wrap-anywhere">
+        {children}
+      </main>
+    </div>
+  );
+}
+export function Private<T>({
+  path,
+  children,
+  setup = false,
+}: {
+  path: string;
+  children: (data: T, p: Profile) => ReactNode;
+  setup?: boolean;
+}) {
+  const [state, set] = useState<{ profile: Profile; data: T }>(),
+    [error, fail] = useState("");
+  useEffect(() => {
+    let live = true,
+      sequence = 0;
+    async function load() {
+      const n = ++sequence;
+      try {
+        const p: Profile = await api("me");
+        if (!live || n !== sequence) return;
+        if (setup && destination(p) !== "/onboarding") {
+          location.replace(destination(p));
+          return;
+        }
+        const data = await api(path, "GET", undefined, true, p.id);
+        if (live && n === sequence) {
+          fail("");
+          set((prev) =>
+            setup && prev?.profile.id === p.id ? prev : { profile: p, data },
+          );
+        }
+      } catch {
+        if (live && n === sequence) {
+          set(undefined);
+          fail("Unable to access this page. Check your account or try again.");
+        }
+      }
+    }
+    void load();
+    function restore(e: PageTransitionEvent) {
+      if (e.persisted) location.reload();
+    }
+    function check() {
+      if (document.visibilityState === "visible") void load();
+    }
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("pageshow", restore);
+    return () => {
+      live = false;
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("pageshow", restore);
+    };
+  }, [path, setup]);
+  return (
+    <Shell>
+      {state ? (
+        <div key={state.profile.id}>{children(state.data, state.profile)}</div>
+      ) : error ? (
+        <div role="alert">
+          {error}{" "}
+          <Link className="underline" href="/account/security">
+            Account security
+          </Link>
+        </div>
+      ) : (
+        <Skeleton className="h-64" />
+      )}
+    </Shell>
+  );
+}

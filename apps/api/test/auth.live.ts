@@ -177,6 +177,11 @@ test("Pharmora authentication", async (t) => {
     "tenant boundary, inactive membership and role checks",
     async () => {
       const tenantId = new Types.ObjectId();
+      await db.tenants.create({
+        _id: tenantId,
+        name: "Fixture",
+        createdByUserId: u._id,
+      });
       const call = (id: Types.ObjectId) =>
         http.get("/api/v1/fixture/" + id).set("Cookie", first);
       const m = await db.memberships.create({

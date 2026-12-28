@@ -77,6 +77,8 @@ export class JwtAuthGuard {
         emailVerifiedAt: { $ne: null },
       }),
     ]);
+    if (r.headers["x-profile"] && r.headers["x-profile"] !== user?.id)
+      throw new ForbiddenException();
     if (!session || !user) throw new UnauthorizedException();
     r.identity = {
       id: user.id,
@@ -104,8 +106,18 @@ export class TenantMembershipGuard {
     private store: Store,
   ) {}
   async canActivate(c: ExecutionContext) {
-    const r = req(c),
-      tenantId = r.params.tenantId;
+    const r = req(c);
+    let tenantId = r.params.tenantId;
+    const code = r.params.adminCode;
+    if (code !== undefined) {
+      if (typeof code !== "string" || !/^[1-9]\d{5}$/.test(code)) return false;
+      const pharmacy = await this.store.pharmacies
+        .findOne({ adminCode: code, status: "ACTIVE" })
+        .select("tenantId");
+      if (!pharmacy) return false;
+      tenantId = pharmacy.tenantId.toString();
+      r.authorizedTenantId = tenantId;
+    }
     if (!meta<Tenant[]>(this.reflector, "tenant", c) && tenantId === undefined)
       return true;
     if (
@@ -119,7 +131,11 @@ export class TenantMembershipGuard {
       tenantId,
       status: "ACTIVE",
     });
-    if (!m) return false;
+    if (
+      !m ||
+      !(await this.store.tenants.exists({ _id: tenantId, status: "ACTIVE" }))
+    )
+      return false;
     r.tenantRole = m.role;
     return true;
   }

@@ -23,6 +23,7 @@ import {
 import { Public, PlatformRoles, CurrentUser } from "../common/decorators/auth";
 import type { Identity } from "../common/types/auth";
 import { StoreModule } from "./store";
+import { PharmaciesModule } from "../pharmacies/module";
 import { MailModule } from "../mail/mail";
 import { RedisModule } from "../redis/redis";
 import { AuthService } from "./auth.service";
@@ -109,7 +110,7 @@ class AuthController {
   }
 }
 @Module({
-  imports: [StoreModule, MailModule, RedisModule],
+  imports: [StoreModule, PharmaciesModule, MailModule, RedisModule],
   controllers: [AuthController],
   providers: [
     AuthService,

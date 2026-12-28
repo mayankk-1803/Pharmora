@@ -40,7 +40,16 @@ export async function fixture() {
         .find({ email: { $in: [email, admin] } })
         .distinct("_id");
       const q = { userId: { $in: ids } };
+      const tenantIds = await db.tenants
+        .find({ createdByUserId: { $in: ids } })
+        .distinct("_id");
+      const scope = { tenantId: { $in: tenantIds } };
       await Promise.all([
+        db.drafts.deleteMany(q),
+        db.websites.deleteMany(scope),
+        db.themes.deleteMany(scope),
+        db.pharmacies.deleteMany(scope),
+        db.tenants.deleteMany({ _id: { $in: tenantIds } }),
         db.memberships.deleteMany(q),
         db.sessions.deleteMany(q),
         db.logs.deleteMany(q),

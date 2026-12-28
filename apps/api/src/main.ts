@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { OnboardingModule } from "./onboarding/module";
 import { AuthModule } from "./auth/auth.module";
 import { Module, ConsoleLogger } from "@nestjs/common";
 import { NestFactory, APP_GUARD } from "@nestjs/core";
@@ -12,6 +13,7 @@ import { configure } from "./common/http";
   imports: [
     EnvironmentModule,
     AuthModule,
+    OnboardingModule,
     HealthModule,
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 120 }]),
   ],

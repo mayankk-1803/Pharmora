@@ -59,7 +59,7 @@ With MAIL_PROVIDER=local in development, inspect the most recent matching JSON m
 
 Verification and reset links carry a single-use secret in the URL fragment. The page removes the fragment and submits the value in the request body. Reopen the original link if you reload before submitting. Resending replaces the previous digest. Use /forgot-password to request recovery. Completed resets and authenticated password changes revoke all sessions and pending recovery links. Both record security audit events without sending a password-change email. This applies to EmailJS and local capture.
 
-Sign in at /login. Fixed destinations are /super-admin for the platform administrator, /onboarding for pending owners and /account/security as the fallback for completed accounts. Future pharmacy routing requires an authorized membership and a resolved pharmacy routing ID. The temporary onboarding screen creates no pharmacy. The account security page lists active sessions, supports revocation, changes passwords and signs out all devices.
+Sign in at /login. SUPER_ADMIN goes to /super-admin. Pending users go to /onboarding. Login and /auth/me return authorized pharmacy choices for completed accounts. One active owner choice leads to /[identifier]/admin. With zero or several choices, /account/security lists permitted links. The client builds paths from fixed routes and validated codes. Completing onboarding preserves the USER role and existing sessions. The account security page lists active sessions, supports revocation, changes passwords and signs out all devices.
 
 ## HTTP contract
 

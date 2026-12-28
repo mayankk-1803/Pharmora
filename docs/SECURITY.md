@@ -4,7 +4,9 @@ Keep the Atlas URI only in the API environment or a deployment secret store. Nev
 
 Local Redis has no password and binds to IPv4 loopback. Keep it private. Helmet, 100 KB request body limits, DTO whitelisting, JSON request logs and generic errors are enabled. Swagger is development-only. The throttle uses process memory and the connecting IP. Before deploying behind a shared proxy, configure trusted proxy boundaries and distributed rate limits. Do not trust arbitrary forwarded headers.
 
-Future private actions must enforce authenticated identity, role and tenant membership for every resource. Derive tenant context from verified server-side access and validate all object references. A slug or routing number grants no permissions.
+Private onboarding and pharmacy responses use no-store. Session cookies, active account checks, origin protection, Redis limits on writes and global throttling apply. X-Profile only checks for a stale tab after account switching. The authenticated session supplies the identity. Only active owners of active pharmacies in active tenants may access admin context. Unknown, inactive and foreign codes receive the same denial. Never add a SUPER_ADMIN bypass. Verify these boundaries with test:onboarding. See [multi-tenancy](MULTI_TENANCY.md).
+
+Private actions must enforce authenticated identity, role and tenant membership for every resource. Derive tenant context from verified server-side access and validate all object references. A slug or routing number grants no permissions.
 
 ## Authentication controls
 

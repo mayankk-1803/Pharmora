@@ -6,13 +6,13 @@ packages/ui provides theme, layout and component sources. packages/types holds r
 
 Nest validates configuration before listening. GET /api/v1/health/live checks HTTP liveness. GET /api/v1/health and /api/v1/health/ready concurrently ping the selected Atlas database and Redis. A failed dependency returns 503 with an opaque request ID. The auth store opens Mongoose and establishes its indexes at startup. Atlas is required for a cold start. After startup the health module checks dependencies independently. Compose persists Redis data in a named volume. BullMQ receives connection settings without queues, workers or scheduled tasks.
 
-## Reserved future routes on pharmora.in
+## Single-domain routes on pharmora.in
 
 - /sharma-medical-store resolves a readable public slug. Reject reserved segments and six-digit numeric slugs.
-- /583921/admin resolves a six-digit routing identifier, preserving leading zeroes. Require a verified tenant membership and role before accessing private records.
+- /583921/admin resolves a six-digit routing identifier, in the range 100000–999999. Require a verified tenant membership and role before accessing private records.
 - /super-admin is reserved for platform administration.
 
-Resolve both pharmacy identifiers to a canonical tenant ObjectId. Scope queries, indexes, cache keys and future jobs to that tenant. The super-admin route now confirms access only. Pharmacy routing and business entities remain pending.
+Resolve both pharmacy identifiers to a canonical tenant ObjectId. Scope queries, indexes, cache keys and future jobs to that tenant. The super-admin route now confirms access only. Next serves /[identifier]/admin with noindex metadata. Only the NestJS context endpoint returns private pharmacy details. The public slug route remains unimplemented. See [onboarding](ONBOARDING.md) and [multi-tenancy](MULTI_TENANCY.md).
 
 ## Module 02
 

@@ -1,5 +1,6 @@
 export type Profile = {
   id: string;
+  pharmacies: { name: string; adminCode: string }[];
   fullName: string;
   email: string;
   platformRole: "USER" | "SUPER_ADMIN";
@@ -10,17 +11,33 @@ export function destination(p: Profile) {
     ? "/super-admin"
     : p.onboardingStatus === "PENDING"
       ? "/onboarding"
-      : "/account/security";
+      : p.pharmacies.length === 1 &&
+          /^[1-9]\d{5}$/.test(p.pharmacies[0].adminCode)
+        ? "/" + p.pharmacies[0].adminCode + "/admin"
+        : "/account/security";
 }
-function request(path: string, method = "GET", body?: unknown) {
-  return fetch("/api/v1/auth/" + path, {
-    method,
-    cache: "no-store",
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json", "X-Pharmora": "1" },
-    body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(20000),
-  });
+function request(
+  path: string,
+  method = "GET",
+  body?: unknown,
+  profile?: string,
+) {
+  return fetch(
+    "/api/v1/" +
+      (/^(onboarding|pharmacies)\//.test(path) ? path : "auth/" + path),
+    {
+      method,
+      cache: "no-store",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Pharmora": "1",
+        ...(profile ? { "X-Profile": profile } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(20000),
+    },
+  );
 }
 let pending: Promise<boolean> | undefined;
 async function state(): Promise<{ access: boolean; refresh: boolean }> {
@@ -50,19 +67,25 @@ export async function api(
   method = "GET",
   body?: unknown,
   privateRoute = true,
+  profile?: string,
 ) {
   if (privateRoute && path === "me" && !(await refresh())) {
     location.replace("/login");
     throw Error("Session expired.");
   }
-  let response = await request(path, method, body);
+  let response = await request(path, method, body, profile);
   if (privateRoute && response.status === 401) {
-    if (await refresh(true)) response = await request(path, method, body);
+    if (await refresh(true))
+      response = await request(path, method, body, profile);
     if (response.status === 401) {
       location.replace("/login");
       throw Error("Session expired.");
     }
   }
+  if (response.status === 409 && path.startsWith("onboarding/"))
+    throw Error(
+      "This draft or website address has changed. Reload to review the latest version.",
+    );
   if (!response.ok)
     throw Error(
       response.status === 429

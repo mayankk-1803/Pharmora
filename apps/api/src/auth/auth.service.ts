@@ -11,6 +11,7 @@ import { verify } from "@node-rs/argon2";
 import jwt from "jsonwebtoken";
 import type { Request, Response } from "express";
 import { parseCookie } from "cookie";
+import { Pharmacies } from "../pharmacies/module";
 import { Store } from "./store";
 import { Mail } from "../mail/mail";
 import { random, password, digest } from "../common/utilities/tokens";
@@ -26,6 +27,7 @@ export class AuthService {
   private dummy: Promise<string>;
   constructor(
     private db: Store,
+    private pharmacies: Pharmacies,
     private mail: Mail,
     config: ConfigService,
   ) {
@@ -38,6 +40,10 @@ export class AuthService {
     if (!u) throw new UnauthorizedException();
     return {
       id: u.id,
+      pharmacies:
+        u.onboardingStatus === "COMPLETED"
+          ? await this.pharmacies.list(id)
+          : [],
       fullName: u.fullName,
       email: u.email,
       phoneNumber: u.phoneNumber,

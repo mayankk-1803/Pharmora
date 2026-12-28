@@ -4,6 +4,11 @@ import { Database, DatabaseModule } from "../database/database";
 import { user } from "../users/schema";
 import { membership } from "../memberships/schema";
 import { audit } from "../audit-logs/schema";
+import { tenant } from "../tenants/schema";
+import { pharmacy } from "../pharmacies/schema";
+import { draft } from "../onboarding/schema";
+import { theme } from "../themes/schema";
+import { website } from "../websites/schema";
 const base = {
   userId: { type: Schema.Types.ObjectId, required: true },
   tokenHash: { type: String, required: true, unique: true },
@@ -35,6 +40,15 @@ session.index({ userId: 1, revokedAt: 1 });
 mongoose.set("transactionAsyncLocalStorage", true);
 export class Store {
   constructor(readonly connection: Connection) {}
+  readonly tenants = this.connection.model("tenant", tenant, "tenants");
+  readonly pharmacies = this.connection.model(
+    "pharmacy",
+    pharmacy,
+    "pharmacies",
+  );
+  readonly drafts = this.connection.model("draft", draft, "onboarding_drafts");
+  readonly themes = this.connection.model("theme", theme, "themes");
+  readonly websites = this.connection.model("website", website, "websites");
   readonly users = this.connection.model("User", user, "users");
   readonly memberships = this.connection.model(
     "Membership",
@@ -57,8 +71,8 @@ export class Store {
     "email_verification_tokens",
   );
   readonly logs = this.connection.model("Audit", audit, "audit_logs");
-  async log(event: string, userId: string) {
-    await this.logs.create({ event, userId });
+  async log(event: string, userId: string, tenantId?: string) {
+    await this.logs.create({ event, userId, tenantId });
   }
 }
 @Module({
@@ -74,6 +88,11 @@ export class Store {
         await Promise.all(
           [
             store.users,
+            store.tenants,
+            store.pharmacies,
+            store.drafts,
+            store.websites,
+            store.themes,
             store.memberships,
             store.sessions,
             store.resets,

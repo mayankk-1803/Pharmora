@@ -1,0 +1,347 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { ArrowRight, Check, Cloud, CheckCircle2 } from "lucide-react";
+import { Button, Card } from "@pharmora/ui";
+import { api, type Profile } from "../(auth)/client";
+import { Private } from "../private";
+import {
+  steps,
+  initial,
+  hints,
+  headings,
+  errors,
+  type Data,
+  type Draft,
+} from "./model";
+import { Fields } from "./fields";
+export default function Wizard() {
+  return (
+    <Private<Draft> path="onboarding/draft" setup>
+      {(draft, p) => <Setup draft={draft} p={p} />}
+    </Private>
+  );
+}
+const message = (e: unknown) =>
+  e instanceof Error ? e.message : "Unable to save. Try again.";
+const snapshot = (currentStep: number, formData: Data) =>
+  JSON.stringify({ currentStep, formData });
+function Setup({ draft, p }: { draft: Draft; p: Profile }) {
+  const [d, set] = useState<Data>(() => ({
+    ...initial,
+    ...draft.formData,
+    openingHours: initial.openingHours.map(
+      (h) =>
+        draft.formData.openingHours?.find((item) => item.day === h.day) ?? h,
+    ),
+  }));
+  const [step, go] = useState(draft.currentStep),
+    [issues, show] = useState<Record<string, string>>({}),
+    [busy, lock] = useState(false),
+    [error, fail] = useState(""),
+    [status, report] = useState(draft.version ? "Saved" : "New draft"),
+    [confirmed, confirm] = useState(false),
+    [done, finish] = useState(""),
+    [proposal, offer] = useState({ slug: "", label: "" });
+  const version = useRef(draft.version),
+    queue = useRef(Promise.resolve()),
+    heading = useRef<HTMLHeadingElement>(null),
+    reduce = useReducedMotion();
+  const saved = useRef(snapshot(step, d));
+  const [persisted, mark] = useState(() => snapshot(step, d));
+  const save = useCallback(
+    function save(currentStep: number, formData: Data, force = false) {
+      const value = snapshot(currentStep, formData);
+      const job = queue.current.then(async () => {
+        if (saved.current === value && (!force || version.current)) return;
+        report("Saving…");
+        try {
+          const result: Draft = await api(
+            "onboarding/draft",
+            "PATCH",
+            { currentStep, formData, version: version.current },
+            true,
+            p.id,
+          );
+          version.current = result.version;
+          saved.current = value;
+          mark(value);
+          report("Saved");
+          fail("");
+        } catch (e) {
+          report("Unsaved");
+          fail(message(e));
+          throw e;
+        }
+      });
+      queue.current = job.catch(() => {});
+      return job;
+    },
+    [p.id],
+  );
+  useEffect(() => {
+    if (busy || done || persisted === snapshot(step, d)) return;
+    const timer = setTimeout(() => {
+      void save(step, d).catch(() => {});
+    }, 850);
+    return () => clearTimeout(timer);
+  }, [step, d, busy, done, persisted, save]);
+  const { name, locality, city, slug } = d;
+  useEffect(() => {
+    if (step !== 5) return;
+    let live = true;
+    const timer = setTimeout(async () => {
+      try {
+        const r = await api(
+          "onboarding/slug-availability",
+          "POST",
+          { name, locality, city, slug },
+          true,
+          p.id,
+        );
+        if (!live) return;
+        if (!slug) set((prev) => ({ ...prev, slug: r.slug }));
+        offer({
+          slug: r.slug,
+          label: r.available
+            ? "Available"
+            : "Already taken. Try another address.",
+        });
+      } catch {
+        if (live)
+          offer({
+            slug,
+            label:
+              "Unable to confirm. Check the slug or try a different address.",
+          });
+      }
+    }, 400);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [step, name, locality, city, slug, p.id]);
+  const availability =
+    proposal.slug === slug && proposal.label
+      ? proposal.label
+      : "Checking availability…";
+  useEffect(() => {
+    if (done) {
+      const timer = setTimeout(() => location.replace(done), 1800);
+      return () => clearTimeout(timer);
+    }
+  }, [done]);
+  async function move(
+    next: number,
+    action: "next" | "edit" | "leave" | "finish",
+  ) {
+    if (busy) return;
+    if (action === "next" || action === "finish") {
+      for (let n = action === "finish" ? 1 : step; n <= step; n++) {
+        const invalid = errors(n, d);
+        if (Object.keys(invalid).length) {
+          go(n);
+          show(invalid);
+          heading.current?.focus();
+          return;
+        }
+      }
+      if (step === 5 && availability !== "Available") {
+        show({ slug: availability });
+        return;
+      }
+    }
+    lock(true);
+    fail("");
+    try {
+      await save(next, d, true);
+      if (action === "leave") {
+        await api("logout", "POST", undefined, true, p.id);
+        location.replace("/login");
+        return;
+      }
+      if (action === "finish") {
+        const result = await api(
+          "onboarding/complete",
+          "POST",
+          { version: version.current, confirmed },
+          true,
+          p.id,
+        );
+        if (!/^[1-9]\d{5}$/.test(result.adminCode))
+          throw Error("Reload to confirm setup.");
+        finish("/" + result.adminCode + "/admin");
+        return;
+      }
+      confirm(false);
+      go(next);
+      show({});
+      heading.current?.focus();
+      window.scrollTo(0, 0);
+    } catch (e) {
+      fail(message(e));
+    } finally {
+      lock(false);
+    }
+  }
+  if (done)
+    return (
+      <Card className="text-center p-12">
+        <CheckCircle2 size={54} className="mx-auto text-blue-500" />
+        <h1 className="font-bold text-2xl my-4">Pharmacy created</h1>
+        <p>Your website remains a draft.</p>
+        <a href={done} className="block mt-4 underline">
+          Open pharmacy administration
+        </a>
+      </Card>
+    );
+  return (
+    <>
+      <div className="flex justify-between items-center gap-2 mb-6">
+        <strong className="text-lg">Pharmacy setup</strong>
+        <span
+          role="status"
+          className="text-secondary text-sm flex items-center gap-2"
+        >
+          <Cloud size={17} />
+          {status === "Saving…" || persisted === snapshot(step, d)
+            ? status
+            : "Unsaved"}
+        </span>
+      </div>
+      <ol className="hidden md:flex items-center mb-8">
+        {steps.map((title, i) => (
+          <li
+            className={
+              "flex items-center gap-2 text-sm font-semibold " +
+              (step === i + 1
+                ? "text-blue-700 dark:text-blue-300"
+                : "text-secondary") +
+              (i < 5 ? " flex-1" : "")
+            }
+            key={title}
+            aria-current={step === i + 1 ? "step" : undefined}
+          >
+            <span
+              className={
+                "size-8 grid place-items-center rounded-full border " +
+                (step >= i + 1
+                  ? "bg-primary border-blue-600 text-white"
+                  : "bg-card")
+              }
+            >
+              {step > i + 1 ? <Check size={16} /> : i + 1}
+            </span>
+            {title}
+            {i < 5 && <span className="grow border-t mr-2" />}
+          </li>
+        ))}
+      </ol>
+      <div className="md:hidden mb-5 text-sm">
+        Step {step} of 6 · {steps[step - 1]}
+        <div className="h-1.5 mt-2 rounded-full bg-muted">
+          <div
+            className="bg-primary h-full rounded-full"
+            style={{ width: (step / 6) * 100 + "%" }}
+          />
+        </div>
+      </div>
+      <Card className="p-5 sm:p-9">
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="text-2xl sm:text-3xl font-bold tracking-tight focus:outline-none"
+        >
+          {headings[step - 1]}
+        </h1>
+        <p className="text-secondary mt-2 mb-7 text-sm">{hints[step - 1]}</p>
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void (step === 6 ? move(6, "finish") : move(step + 1, "next"));
+          }}
+        >
+          <fieldset disabled={busy} className="min-w-0">
+            <motion.div
+              key={step}
+              initial={reduce ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.18 }}
+              className="space-y-6"
+            >
+              <Fields
+                d={d}
+                change={(patch) => {
+                  show({});
+                  if ("slug" in patch) offer({ slug: "", label: "" });
+                  set({ ...d, ...patch });
+                }}
+                email={p.email}
+                step={step}
+                issues={issues}
+                availability={availability}
+                edit={(n) => move(n, "edit")}
+              />
+              {step === 6 && (
+                <label className="flex gap-3 items-start text-sm">
+                  <input
+                    type="checkbox"
+                    className="size-5 shrink-0"
+                    checked={confirmed}
+                    onChange={(e) => confirm(e.target.checked)}
+                  />
+                  I confirm the details are correct and want to create this
+                  pharmacy.
+                </label>
+              )}
+            </motion.div>
+            {error && (
+              <p role="alert" className="mt-4 text-red-700 dark:text-red-300">
+                {error}{" "}
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => location.reload()}
+                >
+                  Reload
+                </button>
+              </p>
+            )}
+            <div className="flex gap-2 items-center mt-8 pt-5 border-t flex-wrap">
+              {step > 1 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => move(step - 1, "edit")}
+                >
+                  Previous
+                </Button>
+              )}
+              <Button
+                className="ml-auto"
+                type="submit"
+                disabled={
+                  busy ||
+                  (step === 6 && !confirmed) ||
+                  (step === 5 && availability !== "Available")
+                }
+              >
+                {step === 6 ? "Create pharmacy" : "Next"}
+                <ArrowRight size={16} />
+              </Button>
+            </div>
+            <Button
+              className="block mx-auto mt-3 text-secondary"
+              type="button"
+              variant="ghost"
+              onClick={() => move(step, "leave")}
+            >
+              Save and continue later
+            </Button>
+          </fieldset>
+        </form>
+      </Card>
+    </>
+  );
+}

@@ -11,11 +11,7 @@ type Session = {
   userAgent: string;
   createdAt: string;
 };
-export function Protected({
-  area,
-}: {
-  area: "onboarding" | "super-admin" | "security";
-}) {
+export function Protected({ area }: { area: "super-admin" | "security" }) {
   const [profile, set] = useState<Profile>(),
     [sessions, list] = useState<Session[]>([]),
     [error, fail] = useState(""),
@@ -91,21 +87,24 @@ export function Protected({
     <div className="space-y-6">
       <ShieldCheck className="text-blue-500" size={44} />
       <h1 className="font-bold text-3xl">
-        {security
-          ? "Account security"
-          : area === "onboarding"
-            ? "Onboarding pending"
-            : "Super-admin access confirmed"}
+        {security ? "Account security" : "Super-admin access confirmed"}
       </h1>
       <p className="break-words text-secondary">
         {profile.fullName} · {profile.email}
       </p>
-      {area === "onboarding" && (
-        <p>
-          Your email is verified. Pharmacy setup will be available in a future
-          release.
-        </p>
-      )}
+      {security &&
+        profile.pharmacies.map((p) => (
+          <Button asChild key={p.adminCode}>
+            <Link href={"/" + p.adminCode + "/admin"}>
+              {p.name} · {p.adminCode}
+            </Link>
+          </Button>
+        ))}
+      {security &&
+        profile.onboardingStatus === "PENDING" &&
+        profile.platformRole === "USER" && (
+          <Link href="/onboarding">Resume pharmacy setup</Link>
+        )}
       {security ? (
         <>
           <Card className="p-5 space-y-4">
