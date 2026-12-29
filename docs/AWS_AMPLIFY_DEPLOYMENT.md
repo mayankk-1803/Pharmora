@@ -58,6 +58,41 @@ See [the sanitized example](../apps/web/.env.amplify.example). Set values in Hos
 
 The adapter sets PHARMORA_STANDALONE itself. Only allowlisted runtime configuration is written into the compute entry point. Treat the bundle and build access as private. The digest is a routing hint with limited entropy. Nest authentication and authorization remain mandatory. Keep raw platform codes, Atlas and Redis credentials, signing keys, Cloudinary and EmailJS credentials exclusively on the backend. Never upload a production env file to Hosting.
 
+## Lightsail staging
+
+APP_ENV selects API data and storage. NODE_ENV controls runtime security. If APP_ENV is absent, the API uses NODE_ENV for compatibility with existing deployments. Staging always requires explicit selection. Unknown values, incompatible modes and mismatched database names block startup.
+
+| APP_ENV | NODE_ENV | Effective database | BullMQ prefix |
+| --- | --- | --- | --- |
+| development | development | pharmora_dev | pharmora-pharmora_dev |
+| test | test | pharmora_test | pharmora-pharmora_test |
+| staging | production | pharmora_staging | pharmora-pharmora_staging |
+| production | production | pharmora | pharmora-pharmora |
+
+On a separate staging host, create a private ignored `.env.staging` from the root `.env.production.example`. Replace the corresponding settings with these values. Replace both angle-bracket fields privately before use.
+
+```dotenv
+APP_ENV=staging
+MONGODB_DB_NAME=pharmora_staging
+COMPOSE_PROJECT_NAME=pharmora-lightsail-staging
+LIGHTSAIL_IMAGE_TAG=lightsail-staging
+NEXT_PUBLIC_APP_URL=<assigned staging Amplify HTTPS origin without trailing slash>
+MONGODB_URI=<designated Atlas SRV URI with a staging-only account and /pharmora_staging path>
+CLOUDINARY_FOLDER_PREFIX=pharmora
+```
+
+Keep the Atlas account restricted to pharmora_staging. Use a staging-specific JWT_ACCESS_SECRET and SUPER_ADMIN_ROUTE_CODE. Fill the existing EmailJS service, public/private keys and two template IDs with staging credentials. EmailJS sends real mail. Use controlled recipients. For uploads fill all three Cloudinary credentials. Media is scoped under pharmora/staging/. Keep all API credentials off Amplify.
+
+Compose supplies NODE_ENV=production, COOKIE_SECURE=true, MAIL_PROVIDER=emailjs, FRONTEND_URL from NEXT_PUBLIC_APP_URL, MONGODB_TEST_DB_NAME=pharmora_test, REDIS_HOST=redis and REDIS_PORT=6379. Secure cookies and HTTPS are enforced. Both queue registrations use the validated database name. No queue prefix override is needed. Keep the staging project name to isolate its Redis volume and network. Use a separate host because both stacks bind loopback port 3401.
+
+Clear conflicting exported shell variables before rendering the file. This command checks Compose syntax without starting containers or printing secrets. API validation runs separately on startup.
+
+```sh
+docker compose --env-file .env.staging -f docker-compose.lightsail.yml config --quiet
+```
+
+For a later approved staging launch, use that same file and project with `up -d --build` in place of `config --quiet`. Once the staging API has a trusted HTTPS origin, remove PHARMORA_DEPLOY_MODE=frontend-only-staging in the staging frontend, set API_INTERNAL_URL to that origin and PLATFORM_ROUTE_DIGEST to the staging route digest, then rebuild. Connected frontend mode does not select the database. Keep APP_ENV=staging on Lightsail.
+
 ## Lightsail handoff
 
 Use [Phase 01](AWS_DEPLOYMENT.md) for the existing Docker prerequisites and backend configuration. Keep its full-stack Compose option separate. For a new backend-only host use docker-compose.lightsail.yml alone from the repository root alongside docker-compose.prod.yml, which supplies inherited services. Validate without secrets locally with

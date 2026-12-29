@@ -39,12 +39,13 @@ services:
     stop_grace_period: 90s
     environment:
       NODE_ENV: production
+      APP_ENV: ${APP_ENV-production}
       PORT: "3401"
       API_BIND_HOST: 0.0.0.0
       FRONTEND_URL: ${NEXT_PUBLIC_APP_URL:?Set the public HTTPS origin}
       REDIS_HOST: redis
       REDIS_PORT: "6379"
-      MONGODB_DB_NAME: pharmora
+      MONGODB_DB_NAME: ${MONGODB_DB_NAME-pharmora}
       MONGODB_TEST_DB_NAME: pharmora_test
       MONGODB_URI: ${MONGODB_URI:-}
       SUPER_ADMIN_ROUTE_CODE: ${SUPER_ADMIN_ROUTE_CODE:-}

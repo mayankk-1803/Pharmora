@@ -474,3 +474,9 @@ Release pending assigned HTTPS origins, backend provisioning, AWS custom bundle 
 Added explicit PHARMORA_DEPLOY_MODE=frontend-only-staging, disabled the backend rewrite and dynamic sitemap fetch in that mode, and added localized unavailable pages and API 503 responses. Connected Amplify builds still require a distinct HTTPS backend origin and platform route digest. The Gen 3 wrapper now uses the official Next.js adapter 1.1.1 with apps/web/.amplify output. Classic Hosting retains amplify.yml and its separate artifact. See docs/AWS_AMPLIFY_DEPLOYMENT.md for exact console settings.
 
 Linux Node 24 staging typecheck and both production builds passed without a backend URL or route digest. Gen 3 produced deployment-manifest.json with Next 16.5.3 and Proxy. AWS runtime, live navigation and future Lightsail connectivity remain unverified. No automated tests or AWS changes.
+
+## AWS staging database isolation
+
+APP_ENV now selects the validated database independently of runtime security. Staging requires NODE_ENV=production and pharmora_staging, with matching Atlas URI path when present. Existing BullMQ registrations derive pharmora-pharmora_staging from the validated database. Cloudinary paths follow APP_ENV. Existing development, isolated test and production defaults remain supported. See docs/AWS_AMPLIFY_DEPLOYMENT.md for the separate staging Compose project, credentials and volume settings.
+
+API TypeScript and production compilation passed. Production Compose and Lightsail staging/production configuration rendered successfully with example settings. Staging resolved secure cookies and a separate Redis volume. No services started, databases accessed, automated tests run or deployment performed. Live permissions and connectivity remain unverified.

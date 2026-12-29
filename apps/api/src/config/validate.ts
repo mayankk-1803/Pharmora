@@ -1,3 +1,10 @@
+const databases = {
+  development: "pharmora_dev",
+  test: "pharmora_test",
+  staging: "pharmora_staging",
+  production: "pharmora",
+} as const;
+
 export function validate(e: Record<string, unknown>) {
   const fail = (key: string): never => {
     throw new Error("Invalid or missing " + key);
@@ -12,10 +19,21 @@ export function validate(e: Record<string, unknown>) {
   }
   const mode = required("NODE_ENV");
   if (!["development", "test", "production"].includes(mode)) fail("NODE_ENV");
-  const db = required("MONGODB_DB_NAME");
-  if (db !== (mode === "production" ? "pharmora" : "pharmora_dev"))
-    fail("MONGODB_DB_NAME");
-  if (required("MONGODB_TEST_DB_NAME") !== "pharmora_test")
+  const appEnv = e.APP_ENV === undefined ? mode : required("APP_ENV");
+  if (
+    !Object.hasOwn(databases, appEnv) ||
+    mode !== (appEnv === "staging" ? "production" : appEnv)
+  )
+    fail("APP_ENV");
+  const db = databases[appEnv as keyof typeof databases];
+  const configured = required("MONGODB_DB_NAME");
+  // Existing local test runners switch NODE_ENV after loading the development file.
+  const legacyTest =
+    e.APP_ENV === undefined &&
+    mode === "test" &&
+    configured === databases.development;
+  if (configured !== db && !legacyTest) fail("MONGODB_DB_NAME");
+  if (required("MONGODB_TEST_DB_NAME") !== databases.test)
     fail("MONGODB_TEST_DB_NAME");
   const uri = required("MONGODB_URI");
   let url: URL;
@@ -29,9 +47,7 @@ export function validate(e: Record<string, unknown>) {
     url.host !== "cluster0.le5r0ng.mongodb.net" ||
     !url.username ||
     !url.password ||
-    !["", "/", "/" + (mode === "test" ? "pharmora_test" : db)].includes(
-      url.pathname,
-    ) ||
+    !["", "/", "/" + db].includes(url.pathname) ||
     url.hash
   )
     fail("MONGODB_URI");
@@ -74,10 +90,12 @@ export function validate(e: Record<string, unknown>) {
     CLOUD_PREFIX: prefix,
     REMINDER_DAYS: reminder,
     NODE_ENV: mode,
+    APP_ENV: appEnv,
     PORT: port("PORT"),
     REDIS_PORT: port("REDIS_PORT"),
     REDIS_HOST: required("REDIS_HOST"),
     MONGODB_URI: uri,
-    DB_NAME: mode === "test" ? "pharmora_test" : db,
+    MONGODB_DB_NAME: db,
+    DB_NAME: db,
   };
 }

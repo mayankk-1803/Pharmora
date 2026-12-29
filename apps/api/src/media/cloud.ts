@@ -23,7 +23,7 @@ export class Cloud {
     return (
       this.config.getOrThrow("CLOUD_PREFIX") +
       "/" +
-      this.config.getOrThrow("NODE_ENV") +
+      this.config.getOrThrow("APP_ENV") +
       "/"
     );
   }

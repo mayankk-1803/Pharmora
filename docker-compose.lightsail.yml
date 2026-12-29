@@ -1,4 +1,6 @@
 # Run as the only Compose file. Reuse Phase 01 service definitions without web.
+# Staging inherits APP_ENV and MONGODB_DB_NAME from the API definition.
+# Use a separate project name (-p pharmora-lightsail-staging) for its Redis volume.
 name: pharmora-lightsail
 services:
   redis:
@@ -9,7 +11,7 @@ services:
     extends:
       file: docker-compose.prod.yml
       service: api
-    image: pharmora-api:lightsail
+    image: pharmora-api:${LIGHTSAIL_IMAGE_TAG:-lightsail}
     ports:
       - "127.0.0.1:3401:3401"
 networks:
