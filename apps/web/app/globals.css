@@ -107,3 +107,48 @@ html[lang="hi"] code {
     display: none;
   }
 }
+
+@media screen {
+  body {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  html:is([data-connection="offline"], [data-connection="stale"]) body {
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+  }
+}
+@media (display-mode: standalone) {
+  .workspace-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    box-shadow: 0 4px 18px #10204b0c;
+  }
+  body {
+    overscroll-behavior-y: contain;
+  }
+}
+@media (pointer: coarse), (max-width: 640px) {
+  .workspace-header button,
+  .stock-workspace :is(button, input:not([type="checkbox"]), select),
+  .stock-workspace dialog button {
+    min-height: 44px;
+  }
+  .stock-workspace :is(input, textarea, select) {
+    font-size: 16px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .stock-workspace dialog {
+    max-height: calc(
+      100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem
+    );
+    overscroll-behavior: contain;
+  }
+  .stock-workspace dialog form > div:last-child {
+    position: sticky;
+    bottom: 0;
+    background: var(--card);
+    padding-block: 0.5rem;
+  }
+}

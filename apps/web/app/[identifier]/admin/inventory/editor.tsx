@@ -1,4 +1,5 @@
 "use client";
+import type { Vault } from "@/pwa/drafts";
 import { useCopy } from "@/i18n/copy";
 
 import { useEffect, useRef, useState } from "react";
@@ -267,10 +268,14 @@ function payload(values: Values) {
   );
 }
 export function Editor({
+  vault,
+  queued,
   edit,
   close,
   saved,
 }: {
+  vault?: Vault;
+  queued: () => void;
   edit: Edit;
   close: () => void;
   saved: (id: string) => void;
@@ -286,6 +291,23 @@ export function Editor({
   const [dirty, mark] = useState(false),
     [busy, lock] = useState(false),
     [error, fail] = useState<unknown>();
+  const [offline, offlineChange] = useState(false);
+  useEffect(() => {
+    const sync = () =>
+      offlineChange(
+        !navigator.onLine ||
+          document.documentElement.dataset.connection === "offline",
+      );
+    sync();
+    window.addEventListener("pharmora-connection", sync);
+    window.addEventListener("offline", sync);
+    window.addEventListener("online", sync);
+    return () => {
+      window.removeEventListener("pharmora-connection", sync);
+      window.removeEventListener("offline", sync);
+      window.removeEventListener("online", sync);
+    };
+  }, []);
   const retry = useRef<{ body: string; key: string } | null>(null);
   useDirty(dirty);
   useEffect(() => {
@@ -296,7 +318,7 @@ export function Editor({
   function cancel() {
     if (!busy && (!dirty || confirm(ui("Discard changes?")))) close();
   }
-  async function submit() {
+  async function submit(local = false) {
     if (busy) return;
     lock(true);
     fail(undefined);
@@ -304,11 +326,45 @@ export function Editor({
       const data: Record<string, unknown> = { ...payload(values), ...extra };
       if (record) data.version = record.version;
       if (edit.kind === "move") {
+        data.expectedVersion = edit.item.version;
+        if (edit.batch) data.expectedBatchVersion = edit.batch.version;
         const body = JSON.stringify(data);
         if (retry.current?.body !== body)
           retry.current = { body, key: crypto.randomUUID() };
         data.idempotencyKey = retry.current.key;
+        if (local && vault) {
+          const quantity = Number(values.quantity);
+          if (
+            !Number.isSafeInteger(quantity) ||
+            quantity < 1 ||
+            !values.reason.trim() ||
+            values.reason.trim().length > 300
+          )
+            throw Error(
+              "Enter a whole positive quantity and a reason of up to 300 characters.",
+            );
+          await vault.put({
+            item: edit.item.id,
+            name: edit.item.medicine.name,
+            batch: edit.batch?.number,
+            created: Date.now(),
+            body: {
+              type: values.type,
+              quantity,
+              unit: values.unit,
+              reason: values.reason,
+              batchId: edit.batch?.id,
+              expectedVersion: edit.item.version,
+              expectedBatchVersion: edit.batch?.version,
+              idempotencyKey: retry.current.key,
+            },
+          });
+          queued();
+          return;
+        }
       }
+      if (local || offline || !navigator.onLine)
+        throw Error("Reconnect to save server changes.");
       const r = await request<{ id: string }>(
         path,
         record ? "PATCH" : "POST",
@@ -347,6 +403,16 @@ export function Editor({
         <h2 id="edit-title" className="font-bold text-xl">
           {ui(title)}
         </h2>
+        {offline && (
+          <p
+            role="status"
+            className="bg-amber-100 text-amber-950 p-3 rounded-xl"
+          >
+            {ui(
+              "Offline · Stock is unconfirmed. Only local drafts are available.",
+            )}
+          </p>
+        )}
         <p className="text-secondary">
           {edit.kind === "batch" || edit.kind === "medicine" ? ui(note) : note}
         </p>
@@ -400,7 +466,17 @@ export function Editor({
           >
             {ui("Cancel")}
           </Button>
-          <Button disabled={busy}>
+          {vault && m && (
+            <Button
+              variant="ghost"
+              type="button"
+              disabled={busy}
+              onClick={() => void submit(true)}
+            >
+              {ui("Save local draft")}
+            </Button>
+          )}
+          <Button disabled={busy || offline}>
             {busy
               ? ui("Saving…")
               : edit.kind === "state"

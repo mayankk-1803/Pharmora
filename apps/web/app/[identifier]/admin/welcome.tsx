@@ -255,7 +255,7 @@ function Frame({
             {nav(true)}
           </dialog>
           <div className="min-w-0 flex-1">
-            <header className="bg-card border-b px-3 sm:px-7 py-3 flex items-center gap-1 sm:gap-4">
+            <header className="workspace-header bg-card border-b px-3 sm:px-7 py-3 flex items-center gap-1 sm:gap-4">
               <Button
                 className="lg:hidden"
                 variant="ghost"

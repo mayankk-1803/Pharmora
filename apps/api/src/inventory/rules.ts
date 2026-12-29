@@ -162,6 +162,8 @@ export function expiryEnd(expiry: string) {
   return d.toISOString().slice(0, 10);
 }
 export const movement = z.strictObject({
+  expectedVersion: version.optional(),
+  expectedBatchVersion: version.optional(),
   type: z.enum([
     "OPENING_STOCK",
     "STOCK_IN",

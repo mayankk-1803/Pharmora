@@ -24,7 +24,10 @@ export function Marketing({ children }: { children: ReactNode }) {
       const id = ++revision;
       landingDestination()
         .then((v) => {
-          if (id === revision) set(v);
+          if (id !== revision) return;
+          if (new URLSearchParams(location.search).get("launch") === "app")
+            location.replace(v ?? "/login");
+          else set(v);
         })
         .catch(() => {
           if (id === revision) set(null);

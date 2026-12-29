@@ -1,4 +1,5 @@
 "use client";
+import { AppStatus } from "../pwa/status";
 import { useLocale } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
@@ -9,8 +10,9 @@ export function Language() {
   return (
     <nav
       aria-label={locale === "hi" ? "भाषा चुनें" : "Choose language"}
-      className="language-bar flex items-center justify-end px-4 bg-card border-b text-sm"
+      className="language-bar flex flex-wrap items-center justify-end px-4 bg-card border-b text-sm"
     >
+      <AppStatus />
       {(["en", "hi"] as const).map((code, i) => (
         <span key={code}>
           {i !== 0 && (

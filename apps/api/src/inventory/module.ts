@@ -1,4 +1,8 @@
+import { hkdfSync } from "node:crypto";
+import { ConfigService } from "@nestjs/config";
+import type { Settings } from "../config/security";
 import {
+  Header,
   Controller,
   Get,
   Post,
@@ -115,7 +119,30 @@ export class CatalogueModule {}
 @TenantRoles("PHARMACY_OWNER")
 @Controller("pharmacies/:adminCode/inventory")
 class InventoryController {
-  constructor(private service: InventoryService) {}
+  constructor(
+    private service: InventoryService,
+    private config: ConfigService,
+  ) {}
+  @Get("draft-key")
+  @Header("Cache-Control", "private, no-store")
+  @ApiOperation({
+    summary: "Unlock local stock drafts for the current owner and pharmacy",
+  })
+  draftKey(@CurrentOwner() o: Owner) {
+    const context = JSON.stringify([
+      o.userId,
+      o.scope.tenantId,
+      o.scope.pharmacyId,
+    ]);
+    const key = hkdfSync(
+      "sha256",
+      this.config.getOrThrow<Settings>("security").secret,
+      "pharmora:inventory-draft:v1",
+      context,
+      32,
+    );
+    return { key: Buffer.from(key).toString("base64") };
+  }
   @Get("")
   @ApiOperation({ summary: "Browse stock" })
   @filters(list)

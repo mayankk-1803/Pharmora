@@ -369,14 +369,17 @@ export class InventoryService {
     return found ? { id: String(found._id) } : null;
   }
   async move(o: Owner, id: string, b: unknown) {
-    const d = parse(movement, b);
-    const fingerprint = hash([o.userId, objectId(id), d]);
+    const input = parse(movement, b);
+    const { expectedVersion, expectedBatchVersion, ...d } = input;
+    const fingerprint = hash([o.userId, objectId(id), input]);
     try {
       return await inventoryTransaction(this.db, async () => {
         const prior = await this.replay(o, d, fingerprint);
         if (prior) return prior;
         const where = { ...key(o, id), archivedAt: null };
         const item = present(await this.db.inventory.findOne(where).lean());
+        if (expectedVersion !== undefined && item.version !== expectedVersion)
+          throw stale();
         if (item.tracked !== !!d.batchId)
           throw new InputError(
             "batchId",
@@ -398,6 +401,11 @@ export class InventoryService {
                 .lean(),
             )
           : null;
+        if (
+          expectedBatchVersion !== undefined &&
+          batchRow?.version !== expectedBatchVersion
+        )
+          throw stale();
         if (
           d.type === "OPENING_STOCK" &&
           (await this.db.movements.exists({

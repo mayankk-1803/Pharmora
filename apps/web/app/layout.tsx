@@ -7,7 +7,16 @@ import "@fontsource-variable/noto-sans-devanagari";
 import "@fontsource-variable/jetbrains-mono";
 import "./globals.css";
 import { ThemeProvider } from "@pharmora/ui";
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#2563eb",
+};
 export const metadata = {
+  manifest: "/manifest.webmanifest",
+  icons: { apple: "/apple-touch-icon.png", icon: "/pharmora-192.png" },
+  appleWebApp: { capable: true, title: "Pharmora", statusBarStyle: "default" },
   title: process.env.NEXT_PUBLIC_APP_NAME,
   description: "The Digital Era of Pharmacy.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL!),

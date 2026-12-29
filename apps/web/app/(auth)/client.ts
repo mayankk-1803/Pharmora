@@ -1,3 +1,4 @@
+import { accountChanged } from "@/pwa/drafts";
 export type Profile = {
   id: string;
   pharmacies: { name: string; adminCode: string }[];
@@ -143,6 +144,15 @@ export async function api(
     (response.status !== 204 || response.redirected)
   )
     throw Error("Email verification could not be confirmed. Please try again.");
+  if (
+    ["logout", "logout-all", "change-password", "reset-password"].includes(path)
+  )
+    await accountChanged();
+  if (path === "me" || path === "login") {
+    const p: Profile = await response.json();
+    await accountChanged(p.id);
+    return p;
+  }
   return response.status === 204 || response.status === 202
     ? null
     : response.json();

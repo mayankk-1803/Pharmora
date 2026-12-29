@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Pharmora · Offline</title>
+    <style>
+      body {
+        font: 16px/1.65 system-ui;
+        margin: 0;
+        background: #eff6ff;
+        color: #102550;
+        display: grid;
+        place-items: center;
+        min-height: 100svh;
+      }
+      main {
+        margin: 24px;
+        padding: 32px;
+        max-width: 380px;
+        border-radius: 26px;
+        background: white;
+        box-shadow: 0 16px 52px #17378515;
+      }
+      img {
+        vertical-align: middle;
+        margin-right: 10px;
+      }
+      a {
+        display: block;
+        text-align: center;
+        background: #2563eb;
+        color: white;
+        padding: 13px;
+        border-radius: 14px;
+        text-decoration: none;
+        font-weight: 600;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #080f20;
+          color: #f1f5ff;
+        }
+        main {
+          background: #111e36;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <strong
+        ><img
+          src="/pharmora-192.png"
+          width="44"
+          height="44"
+          alt=""
+        />Pharmora</strong
+      >
+      <h1>You're offline</h1>
+      <p>
+        Reconnect to see current stock. Sign in to review local drafts. Nothing
+        syncs automatically.
+      </p>
+      <section lang="hi">
+        <h2>आप ऑफ़लाइन हैं</h2>
+        <p>
+          मौजूदा स्टॉक देखने के लिए दोबारा कनेक्ट करें। स्थानीय ड्राफ़्ट देखने के लिए साइन इन
+          करें। बदलाव अपने आप लागू नहीं होंगे।
+        </p>
+      </section>
+      <a href="/?launch=app">Reconnect · <span lang="hi">फिर से जुड़ें</span></a>
+    </main>
+  </body>
+</html>

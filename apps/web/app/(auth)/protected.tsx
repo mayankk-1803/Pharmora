@@ -1,4 +1,5 @@
 "use client";
+import { accountChanged } from "@/pwa/drafts";
 import { useCopy, useIndia } from "@/i18n/copy";
 
 import { useEffect, useState } from "react";
@@ -72,8 +73,10 @@ export function Protected({ area }: { area: "super-admin" | "security" }) {
     working(true);
     try {
       await api(path, session ? "DELETE" : "POST");
-      if (!session || session.current) location.replace("/login");
-      else list(await api("sessions"));
+      if (!session || session.current) {
+        await accountChanged();
+        location.replace("/login");
+      } else list(await api("sessions"));
     } catch {
       fail("Could not complete that action. Please try again.");
     } finally {

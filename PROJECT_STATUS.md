@@ -1,3 +1,17 @@
+# Module 15 — Progressive Web App
+
+**Implemented in source · Verification deferred**
+
+15 of 19 main modules implemented (78.9%). Including Module 02.1, 16 stages are implemented. Four main modules remain.
+
+Added standalone installation metadata and icons, browser-specific install controls, a bilingual offline shell, connection and update indicators, mobile dashboard and camera upload improvements, and optional encrypted local stock movement drafts. Recovery uses fresh owner authorization. Confirmed changes use version checks and the existing idempotent movement service.
+
+[Implementation evidence, file inventory, security boundaries and limitations](docs/MODULE_15_REPORT.md)
+
+No tests were generated or run. Compilation, installation, offline behavior, security and device verification for Module 15 remain deferred. Earlier startup results predate these changes. No public deployment was performed. Module 16 — Super Admin Dashboard awaits explicit approval.
+
+---
+
 # Module 14 — Hindi & English Localization
 
 ## Pre-Module 15 compilation and startup maintenance

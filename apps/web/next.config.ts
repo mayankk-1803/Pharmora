@@ -6,6 +6,10 @@ const config = {
   async headers() {
     return [
       {
+        source: "/sw.js",
+        headers: [{ key: "Cache-Control", value: "no-cache, must-revalidate" }],
+      },
+      {
         source:
           "/:path(login|register|forgot-password|reset-password|verify-email|onboarding|super-admin|account|api)/:rest*",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],

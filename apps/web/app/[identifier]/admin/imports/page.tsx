@@ -246,6 +246,17 @@ export default function SmartImport() {
                     )}
                   </span>
                 </label>
+                <label className="grid gap-2 text-sm font-semibold md:hidden">
+                  {ui("Photograph stock sheet")}
+                  <input
+                    className="min-h-12 max-w-full p-2 rounded-xl border"
+                    type="file"
+                    capture="environment"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={busy}
+                    onChange={(e) => set(e.target.files?.[0])}
+                  />
+                </label>
                 <Guide />
                 {error && <p role="alert">{ui(error)}</p>}
                 <Button disabled={!file || busy} onClick={() => void upload()}>

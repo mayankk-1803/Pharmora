@@ -12,6 +12,8 @@ import {
   useResource,
   refreshDashboard,
 } from "../controls";
+import { Pending } from "./pending";
+import type { Vault } from "@/pwa/drafts";
 import { Editor, forms, type Edit, type Open } from "./editor";
 import {
   Details,
@@ -217,6 +219,8 @@ export default function Inventory() {
 
   const { data } = useOwner();
   const s = data.metrics.inventory;
+  const [vault, enable] = useState<Vault>(),
+    [count, changed] = useState(0);
   const [tab, setTab] = useState<Tab>("Inventory"),
     [focus, select] = useState<Focus>(),
     [edit, open] = useState<Edit>(),
@@ -284,7 +288,7 @@ export default function Inventory() {
   ] as const;
   const catalogue = tab === "Catalogue";
   return (
-    <div className="grid min-w-0 gap-5 wrap-anywhere">
+    <div className="stock-workspace grid min-w-0 gap-5 wrap-anywhere">
       <Title
         title={ui("Medicine Inventory")}
         subtitle={ui("Manage your catalogue, stock and batch expiry.")}
@@ -311,6 +315,14 @@ export default function Inventory() {
           </Button>
         </div>
       </Title>
+      <Pending
+        {...{ vault, enable, count, changed }}
+        applied={() => {
+          reload((n) => n + 1);
+          refreshDashboard();
+          tell("Movement recorded.");
+        }}
+      />
       {notice && (
         <p
           role="status"
@@ -482,7 +494,17 @@ export default function Inventory() {
         </>
       )}
       {edit && (
-        <Editor edit={edit} saved={saved} close={() => open(undefined)} />
+        <Editor
+          vault={vault}
+          queued={() => {
+            changed((n) => n + 1);
+            open(undefined);
+            tell("Local draft only");
+          }}
+          edit={edit}
+          saved={saved}
+          close={() => open(undefined)}
+        />
       )}
     </div>
   );
