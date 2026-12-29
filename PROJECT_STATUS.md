@@ -460,3 +460,11 @@ The clean main checkout at 6e29435 had development Compose and environment examp
 Both Compose configurations validated. The host Nest build and Linux AMD64 image builds for pharmora-api:phase01 and pharmora-web:phase01 passed. The isolated web server started. Native libraries loaded and OCR, PDFium and QR assets were present. No application test cases were generated or run. No production database, AWS resource, live deployment, commit or push. No Module 19 work.
 
 Ready for Phase 02 repository preparation. The origin remote already points at GitHub. Local checks found no obvious tracked credentials. Hosting controls and a full secret audit remain unverified. Before rollout, supply protected runtime settings, rebuild for the final HTTPS origin and verify the proxy, rate limits, services and backups in an authorized environment. Phase 02 has not started.
+
+## AWS Phase 03 — Amplify frontend preparation
+
+Local preparation complete. See [Amplify deployment guide](docs/AWS_AMPLIFY_DEPLOYMENT.md). Added root amplify.yml, a custom Next 16 standalone Hosting adapter, sanitized branch variable example, Turbo build environment handling, ignored output paths and a Lightsail API/Redis-only Compose variant. Existing Docker and development routes remain available.
+
+Frontend typecheck, YAML parsing, Linux Node 24 frozen install and production SSR build passed with synthetic configuration. Compute size was 39,741,354 bytes. The packaged server started offline as non-root on a read-only filesystem. Compose resolved only redis and api. No automated test cases, AWS deployment, production database access, commit or push.
+
+Release pending assigned HTTPS origins, backend provisioning, AWS custom bundle acceptance, live proxy/session and dynamic route verification, and a verified large-file route. Hosting compute's 5.72 MB response ceiling is below the 10 MiB document allowance. Module 19 remains untouched.

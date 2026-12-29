@@ -35,3 +35,6 @@ next-env.d.ts
 *.env.*
 !.env.example
 !.env.production.example
+!apps/web/.env.amplify.example
+.amplify-hosting/
+.pnpm-store/

@@ -1,0 +1,20 @@
+# Run as the only Compose file. Reuse Phase 01 service definitions without web.
+name: pharmora-lightsail
+services:
+  redis:
+    extends:
+      file: docker-compose.prod.yml
+      service: redis
+  api:
+    extends:
+      file: docker-compose.prod.yml
+      service: api
+    image: pharmora-api:lightsail
+    ports:
+      - "127.0.0.1:3401:3401"
+networks:
+  app: {}
+  queue:
+    internal: true
+volumes:
+  redis-data: {}
