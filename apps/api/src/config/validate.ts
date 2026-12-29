@@ -61,8 +61,16 @@ export function validate(e: Record<string, unknown>) {
   const reminder = Number(e.RECORD_REMINDER_DAYS ?? 30);
   if (!Number.isInteger(reminder) || reminder < 1 || reminder > 365)
     fail("RECORD_REMINDER_DAYS");
+  function days(name: string, fallback: number) {
+    const value = Number(e[name] ?? fallback);
+    if (!Number.isInteger(value) || value < 1 || value > 1095) fail(name);
+    return value;
+  }
   return {
     ...e,
+    ANALYTICS_DAYS: days("ANALYTICS_RETENTION_DAYS", 365),
+    NOTICE_DAYS: days("NOTIFICATION_RETENTION_DAYS", 90),
+    STALE_DAYS: days("INVENTORY_STALE_DAYS", 7),
     CLOUD_PREFIX: prefix,
     REMINDER_DAYS: reminder,
     NODE_ENV: mode,

@@ -33,6 +33,7 @@ export interface WebRecord {
   photo?: string;
 }
 export interface PharmacySite {
+  viewTicket?: string;
   name: string;
   publication?: import("./studio").Draft;
   slug: string;

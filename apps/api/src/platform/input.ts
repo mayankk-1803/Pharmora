@@ -1,3 +1,4 @@
+import { category } from "../activity/history";
 import { z } from "zod";
 import { risks } from "../compliance/schema";
 const oid = z.string().regex(/^[a-f0-9]{24}$/);
@@ -32,6 +33,7 @@ export const search = z
       ])
       .optional(),
     type: z.enum(["RETAIL", "HOSPITAL"]).optional(),
+    category: category.optional(),
     userId: oid.optional(),
     tenantId: oid.optional(),
     pharmacyId: oid.optional(),

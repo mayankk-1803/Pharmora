@@ -1,4 +1,5 @@
 "use client";
+import { Analytics } from "../_reports/analytics";
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import {
@@ -277,6 +278,7 @@ function Overview({ call, settings }: { call: Call; settings: boolean }) {
               </Card>
             ))}
           </div>
+          <Analytics call={call} platform />
           <Card className="p-5">
             <h2 className="font-bold mb-3">{ui("Recent platform activity")}</h2>
             {!summary.activity.length && ui("No records found")}

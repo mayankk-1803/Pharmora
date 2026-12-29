@@ -1,4 +1,5 @@
 "use client";
+import { Inbox } from "./notifications/inbox";
 import { useCopy } from "@/i18n/copy";
 
 import {
@@ -169,6 +170,9 @@ function Frame({
                 "publishing",
                 "qr",
                 "imports",
+                "analytics",
+                "notifications",
+                "activity",
               ].includes(s.path);
             const label = ui(s.label) + (soon ? ui(" · Coming soon") : "");
             const link = (
@@ -273,7 +277,8 @@ function Frame({
                   <Link href={base}>{ui("Home")}</Link> / {ui(active?.label)}
                 </nav>
               </div>
-              <span className="bg-muted rounded-full px-2 py-1 text-xs font-semibold capitalize">
+              <Inbox compact />{" "}
+              <span className="hidden sm:inline bg-muted rounded-full px-2 py-1 text-xs font-semibold capitalize">
                 {ui(data.website?.status.toLowerCase() ?? "No site")}
               </span>
               <div className="hidden md:block">

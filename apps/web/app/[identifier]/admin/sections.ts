@@ -9,6 +9,8 @@ import {
   Globe,
   QrCode,
   ShieldCheck,
+  Bell,
+  History,
   ChartColumn,
   Users,
   Settings,
@@ -86,6 +88,13 @@ export const sections = [
     icon: ChartColumn,
     plan: "Understand website usage. Review visits and compare activity over time.",
   },
+  {
+    path: "notifications",
+    label: "Notifications",
+    icon: Bell,
+    plan: "",
+  },
+  { path: "activity", label: "Activity history", icon: History, plan: "" },
   {
     path: "staff",
     label: "Staff Management",

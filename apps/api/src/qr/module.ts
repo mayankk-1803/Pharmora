@@ -184,7 +184,7 @@ class Studio {
     if (this.active >= 2) throw new ServiceUnavailableException();
     this.active++;
     try {
-      const code = symbol(identity.url, d.settings);
+      const code = symbol(identity.url + "?source=qr", d.settings);
       const output =
         format === "preview"
           ? {

@@ -1,3 +1,5 @@
+import { ConfigService } from "@nestjs/config";
+import { notification, bucket } from "../activity/schema";
 import { version as websiteVersion, alias } from "../publishing/schema";
 import { imports, errors, staging } from "../imports/schema";
 import { reportSchema, ruleSchema } from "../compliance/schema";
@@ -49,7 +51,20 @@ const session = new Schema(
 session.index({ userId: 1, revokedAt: 1 });
 mongoose.set("transactionAsyncLocalStorage", true);
 export class Store {
-  constructor(readonly connection: Connection) {}
+  constructor(
+    readonly connection: Connection,
+    readonly noticeDays = 90,
+  ) {}
+  readonly notifications = this.connection.model(
+    "Notification",
+    notification,
+    "notifications",
+  );
+  readonly analytics = this.connection.model(
+    "Analytics",
+    bucket,
+    "analytics_events",
+  );
   readonly tenants = this.connection.model("tenant", tenant, "tenants");
   readonly pharmacies = this.connection.model(
     "pharmacy",
@@ -152,13 +167,18 @@ export class Store {
   providers: [
     {
       provide: Store,
-      inject: [Database],
-      useFactory: async (db: Database) => {
+      inject: [Database, ConfigService],
+      useFactory: async (db: Database, config: ConfigService) => {
         if (!(await db.ping()))
           throw Error("Atlas unavailable during authentication initialization");
-        const store = new Store(db.connection);
+        const store = new Store(
+          db.connection,
+          config.getOrThrow<number>("NOTICE_DAYS"),
+        );
         await Promise.all(
           [
+            store.notifications,
+            store.analytics,
             store.complianceRules,
             store.reports,
             store.users,

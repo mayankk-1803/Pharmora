@@ -1,3 +1,4 @@
+import { notifyEvent } from "../activity/events";
 import {
   Injectable,
   ForbiddenException,
@@ -137,7 +138,7 @@ export class Actions {
           meta.pharmacyId = id;
         }
       }
-      await this.db.logs.create({
+      const record = await this.db.logs.create({
         ...meta,
         userId: actor.id,
         event: ("ADMIN_" + kind + "_" + d.action).toUpperCase(),
@@ -146,6 +147,13 @@ export class Actions {
         reason: d.reason,
         fields: [d.current],
       });
+      if (kind === "websites" && meta.tenantId && meta.pharmacyId)
+        await notifyEvent(
+          this.db,
+          { tenantId: meta.tenantId, pharmacyId: meta.pharmacyId },
+          record.event,
+          String(record._id),
+        );
       return { ok: true };
     });
   }

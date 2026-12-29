@@ -1,6 +1,7 @@
 import { Schema } from "mongoose";
 export const membership = new Schema(
   {
+    mutedNotifications: { type: [String], default: undefined },
     userId: { type: Schema.Types.ObjectId, required: true },
     tenantId: { type: Schema.Types.ObjectId, required: true },
     role: {

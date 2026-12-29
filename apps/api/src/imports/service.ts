@@ -100,18 +100,28 @@ export class Imports implements OnModuleInit, OnModuleDestroy {
           expiresAt: { $gt: new Date() },
         }))
       )
-        await this.db.imports.updateOne(
-          {
-            ...scope,
-            _id: row._id,
-            status: row.status,
-            revision: row.revision,
-          },
-          {
-            $set: { status: "FAILED", failure: "Staging expired." },
-            $unset: { claim: 1 },
-          },
-        );
+        await inventoryTransaction(this.db, async () => {
+          const result = await this.db.imports.updateOne(
+            {
+              ...scope,
+              _id: row._id,
+              status: row.status,
+              revision: row.revision,
+            },
+            {
+              $set: { status: "FAILED", failure: "Staging expired." },
+              $unset: { claim: 1 },
+            },
+          );
+          if (result.modifiedCount)
+            await audit(
+              this.db,
+              { scope, userId: String(row.uploadedBy) },
+              "IMPORT_FAILED",
+              "import",
+              String(row._id),
+            );
+        });
     }
   }
   private async enqueue(scope: Scope, id: string, revision: number) {

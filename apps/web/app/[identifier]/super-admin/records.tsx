@@ -1,4 +1,5 @@
 "use client";
+import { Category } from "../_reports/category";
 import { useState, useEffect, type FormEvent } from "react";
 import { Card, Skeleton } from "@pharmora/ui";
 import { useCopy, useIndia } from "@/i18n/copy";
@@ -290,6 +291,7 @@ export function Records({
                 </select>
               </label>
             )}
+            {audit && <Category />}
             {audit &&
               Object.entries(auditFields).map(([key, label]) => (
                 <label key={key} className="min-w-36 flex-1">
@@ -344,11 +346,18 @@ export function Records({
                 >
                   <td className="block lg:table-cell p-4">
                     <strong>
-                      {audit
-                        ? r.event
-                        : rules
-                          ? ui(r.name)
-                          : (r.name ?? r.fullName ?? r.pharmacy?.name)}
+                      {audit ? (
+                        <>
+                          {ui(r.summary)}
+                          <span className="block text-xs font-normal">
+                            {ui(r.category)} · {r.event}
+                          </span>
+                        </>
+                      ) : rules ? (
+                        ui(r.name)
+                      ) : (
+                        (r.name ?? r.fullName ?? r.pharmacy?.name)
+                      )}
                     </strong>
                     <code className="block text-xs text-secondary mt-1">
                       {r._id}

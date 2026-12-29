@@ -61,6 +61,8 @@ export type Row = Entity & {
   mandatory?: boolean;
   createdAt?: string;
   event?: string;
+  category?: string;
+  summary?: string;
   resourceType?: string;
   resourceId?: string;
   userId?: string;

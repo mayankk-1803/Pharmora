@@ -1,3 +1,17 @@
+# Module 17 — Notifications, Analytics & Audit Logs
+
+**Implemented in source · Verification deferred**
+
+17 of 19 main modules implemented (89.5%). Including Module 02.1, 18 stages are implemented. Two main modules remain.
+
+Added the owner notification center, scheduled BullMQ checks, import and publication alerts, tenant activity history and owner and platform analytics. New QR symbols identify tagged page views. Analytics store aggregate counts without search terms or visitor profiles. The new notifications and analytics_events collections use scoped uniqueness and TTL indexes.
+
+[Implementation report, endpoints, retention, file inventory and limitations](docs/MODULE_17_REPORT.md)
+
+No tests were generated or executed. Compilation, startup, scheduling, database indexes, privacy controls, reporting and final verification are deferred. No deployment was performed. Module 18 — Security & Performance Hardening awaits explicit approval.
+
+---
+
 # Module 16 — Super Admin Dashboard
 
 **Implemented in source · Verification deferred**

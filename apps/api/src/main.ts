@@ -1,3 +1,4 @@
+import { ActivityModule } from "./activity/module";
 import { PlatformModule } from "./platform/module";
 import { QrModule } from "./qr/module";
 import { PublishingModule } from "./publishing/module";
@@ -24,6 +25,7 @@ import { configure } from "./common/http";
     EnvironmentModule,
     AuthModule,
     PlatformModule,
+    ActivityModule,
     OnboardingModule,
     ComplianceModule,
     WebsiteModule,

@@ -1,3 +1,4 @@
+import { categoryFilter, describe } from "../activity/history";
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Types, type PipelineStage } from "mongoose";
@@ -352,7 +353,17 @@ export class Directory {
       .aggregate<{ items: unknown[]; count: { total: number }[] }>(pipeline)
       .toArray();
     return {
-      items: result.items,
+      items:
+        section === "audit-logs"
+          ? result.items.map((row) =>
+              row &&
+              typeof row === "object" &&
+              "event" in row &&
+              typeof row.event === "string"
+                ? { ...row, ...describe(row.event) }
+                : row,
+            )
+          : result.items,
       total: result.count[0]?.total ?? 0,
       page: f.page,
       pageSize,

@@ -1,3 +1,4 @@
+import { Reports } from "../activity/reports";
 import {
   Body,
   Controller,
@@ -80,8 +81,16 @@ const input = (schema: z.ZodType) =>
 class PlatformController {
   constructor(
     private data: Directory,
+    private reports: Reports,
     private actions: Actions,
   ) {}
+  @Get("analytics")
+  @ApiOperation({
+    summary: "Aggregate platform activity by India business date",
+  })
+  analytics(@Query() q: unknown) {
+    return this.reports.report(q);
+  }
   @Get("overview")
   @ApiOperation({ summary: "Platform counts and recent activity" })
   overview() {
@@ -137,6 +146,6 @@ class PlatformController {
 @Module({
   imports: [StoreModule, DatabaseModule, RedisModule],
   controllers: [PlatformController],
-  providers: [Actions, Directory, PlatformRoute],
+  providers: [Reports, Actions, Directory, PlatformRoute],
 })
 export class PlatformModule {}

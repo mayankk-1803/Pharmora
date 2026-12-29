@@ -1,3 +1,4 @@
+import { Traffic } from "../activity/traffic";
 import {
   checked,
   credentialFilter,
@@ -39,7 +40,10 @@ export const sections = z.enum([
 
 @Injectable()
 export class WebsiteService {
-  constructor(private db: Store) {}
+  constructor(
+    private db: Store,
+    private traffic: Traffic,
+  ) {}
   async sitemap(input: unknown) {
     const { page, limit } = parse(paging, input);
     const rows = await this.db.websites.aggregate<{ slug: string }>([
@@ -178,6 +182,7 @@ export class WebsiteService {
     target: string | Owner,
     page: SitePage,
     input: unknown,
+    qr = false,
   ): Promise<PharmacySite> {
     if (typeof target === "string" && !valid(target))
       throw new NotFoundException();
@@ -359,6 +364,21 @@ export class WebsiteService {
         !(await this.db.tenants.exists({ _id: p.tenantId, status: "ACTIVE" })))
     )
       throw new NotFoundException();
+    if (
+      typeof target === "string" &&
+      target === p.slug &&
+      site.currentVersionId
+    ) {
+      const search = page === "medicines" ? parse(directoryQuery, input) : null;
+      data.viewTicket = await this.traffic.issue({
+        ...scope,
+        slug: p.slug,
+        section: page,
+        qr,
+        version: String(site.currentVersionId),
+        search: !!search?.q.trim() && search.page === 1,
+      });
+    }
     return data;
   }
 }

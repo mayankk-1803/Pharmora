@@ -1,3 +1,4 @@
+import { notifyEvent } from "../activity/events";
 import {
   HttpException,
   ForbiddenException,
@@ -55,7 +56,7 @@ export function audit(
   resourceId: string,
   fields?: string[],
 ) {
-  return db.logs.create({
+  const record = await db.logs.create({
     ...o.scope,
     userId: o.userId,
     event,
@@ -63,6 +64,8 @@ export function audit(
     resourceId,
     fields,
   });
+  await notifyEvent(db, o.scope, event, String(record._id));
+  return record;
 }
 export function pharmacy({ scope: s }: Owner) {
   return { _id: s.pharmacyId, tenantId: s.tenantId, status: "ACTIVE" as const };

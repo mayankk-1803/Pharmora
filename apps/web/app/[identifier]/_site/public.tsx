@@ -1,3 +1,4 @@
+import { Impression } from "./impression";
 import { getLocale } from "next-intl/server";
 import { getCopy } from "@/i18n/server";
 import "server-only";
@@ -16,13 +17,14 @@ const load = cache(
     slug: string,
     page: SitePage,
     params: string,
+    qr: boolean,
   ): Promise<PharmacySite> => {
     const response = await fetch(
       process.env.API_INTERNAL_URL +
         "/api/v1/public/pharmacies/" +
         slug +
         endpoint(page) +
-        (params ? "?" + params : ""),
+        (qr ? "?source=qr" : params ? "?" + params : ""),
       { cache: "no-store", redirect: "error" },
     );
     if ([400, 404].includes(response.status)) notFound();
@@ -35,7 +37,10 @@ const load = cache(
     )
       notFound();
     if (data.slug !== slug)
-      redirect(sitePath(data.slug, page) + (params ? "?" + params : ""));
+      redirect(
+        sitePath(data.slug, page) +
+          (qr ? "?source=qr" : params ? "?" + params : ""),
+      );
     return data;
   },
 );
@@ -55,7 +60,8 @@ async function resolve(props: Params) {
   for (const key of ["page", "q", "sort", "category", "form"])
     if (typeof raw[key] === "string") search[key] = raw[key];
   const params = query(page, search);
-  const original = await load(slug, page, params);
+  const qr = page === "home" && raw.source === "qr";
+  const original = await load(slug, page, params, qr);
   const site =
     (await getLocale()) === "hi" && original.descriptionHi
       ? { ...original, description: original.descriptionHi }
@@ -120,6 +126,7 @@ export async function PublicPage(props: Params) {
           }}
         />
       )}
+      {site.viewTicket && <Impression ticket={site.viewTicket} />}
       <Renderer {...{ site, page, search }} draft={site.publication} />
     </>
   );

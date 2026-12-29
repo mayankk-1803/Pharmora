@@ -1,5 +1,10 @@
+import { Traffic } from "../activity/traffic";
+import { RedisModule } from "../redis/redis";
+import { z } from "zod";
 import {
   Body,
+  Post,
+  HttpCode,
   Controller,
   Get,
   Module,
@@ -22,7 +27,18 @@ import { DisplayService } from "./display";
 @ApiTags("Published pharmacies")
 @Controller("public/pharmacies")
 class PublishedController {
-  constructor(private sites: WebsiteService) {}
+  constructor(
+    private sites: WebsiteService,
+    private traffic: Traffic,
+  ) {}
+  @Public()
+  @Post("activity/view")
+  @HttpCode(204)
+  @ApiOperation({ summary: "Redeem a single published page impression" })
+  async visit(@Body() body: unknown) {
+    const data = parse(z.strictObject({ ticket: z.uuid() }), body);
+    await this.traffic.count(data.ticket);
+  }
   @Public()
   @Get("index/slugs")
   @ApiOperation({ summary: "Published sitemap entries" })
@@ -33,7 +49,11 @@ class PublishedController {
   @Get(":slug")
   @ApiOperation({ summary: "Published pharmacy homepage" })
   home(@Param("slug") slug: string, @Query() q: unknown) {
-    return this.sites.render(slug, "home", q);
+    const { source } = parse(
+      z.strictObject({ source: z.literal("qr").optional() }),
+      q,
+    );
+    return this.sites.render(slug, "home", {}, source === "qr");
   }
   @Public()
   @Get(":slug/:section")
@@ -92,9 +112,9 @@ class PreviewController {
   }
 }
 @Module({
-  imports: [StoreModule, MediaModule],
+  imports: [StoreModule, MediaModule, RedisModule],
   controllers: [PublishedController, PreviewController],
-  providers: [WebsiteService, DisplayService],
+  providers: [WebsiteService, DisplayService, Traffic],
   exports: [DisplayService],
 })
 export class WebsiteModule {}
