@@ -12,6 +12,7 @@ interface Grant extends Scope {
   slug: string;
   search: boolean;
   qr: boolean;
+  matched?: string;
 }
 @Injectable()
 export class Traffic {
@@ -35,8 +36,16 @@ export class Traffic {
   async count(ticket: string) {
     const raw = await this.redis.takeView(this.prefix() + ticket);
     if (typeof raw !== "string") return;
-    const { tenantId, pharmacyId, section, slug, version, search, qr }: Grant =
-      JSON.parse(raw);
+    const {
+      tenantId,
+      pharmacyId,
+      section,
+      slug,
+      version,
+      search,
+      qr,
+      matched,
+    }: Grant = JSON.parse(raw);
     const scope = { tenantId, pharmacyId };
     if (!(await this.redis.limit(this.prefix() + "site:" + pharmacyId, 300)))
       return;
@@ -74,13 +83,15 @@ export class Traffic {
         86400000 * (1 + this.config.getOrThrow<number>("ANALYTICS_DAYS")),
     );
     for (const eventType of search
-      ? (["visit", "search"] as const)
+      ? matched
+        ? (["visit", "search", "matched"] as const)
+        : (["visit", "search"] as const)
       : (["visit"] as const)) {
       const key = {
         ...scope,
         date,
         eventType,
-        section,
+        section: eventType === "matched" && matched ? matched : section,
         source:
           qr && section === "home" ? ("qr" as const) : ("direct" as const),
       };

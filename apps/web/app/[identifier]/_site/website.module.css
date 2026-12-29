@@ -370,6 +370,36 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
+.suggestLoading {
+  position: absolute;
+  inset: calc(100% + 6px) 0 auto;
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  background: var(--card);
+  box-shadow: 0 14px 40px #12193226;
+  border-radius: 14px;
+  pointer-events: none;
+  z-index: 5;
+}
+.suggestLoading i {
+  height: 12px;
+  background: color-mix(in srgb, var(--foreground) 14%, var(--card));
+  border-radius: 6px;
+}
+.suggestLoading i:last-child {
+  width: 64%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .suggestLoading i {
+    animation: searching 0.7s ease-in-out infinite alternate;
+  }
+  @keyframes searching {
+    to {
+      opacity: 0.45;
+    }
+  }
+}
 .lookup li {
   display: grid;
   cursor: pointer;
@@ -950,4 +980,134 @@
 .site [data-topbar][data-stack][data-wide] [data-links] {
   grid-column: 1/-1;
   grid-row: 2;
+}
+
+.directories {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.8rem, 2cqw, 1.6rem);
+}
+.directories[data-related] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.directories[data-related] .directoryCard {
+  flex-direction: row;
+  align-items: center;
+}
+.directories[data-related] .directoryPhoto {
+  width: clamp(5rem, 13cqw, 11rem);
+  aspect-ratio: 1.1;
+  border-radius: inherit;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.directories[data-related] .directoryPhoto img {
+  height: auto;
+  max-width: 88cqw;
+  max-height: 86cqh;
+}
+.site .directoryCard {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  text-align: start;
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid color-mix(in srgb, var(--brand) 12%, var(--border));
+  border-radius: clamp(16px, var(--radius), 28px);
+  box-shadow: 0 6px 22px rgb(15 32 65 / 8%);
+  cursor: pointer;
+}
+.directoryPhoto {
+  display: grid;
+  place-items: center;
+  container-type: size;
+  width: 100%;
+  aspect-ratio: 1.28;
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--brand) 14%, var(--card)),
+    color-mix(in srgb, var(--accent) 8%, var(--card))
+  );
+}
+.directoryPhoto img {
+  width: auto;
+  height: 89cqh;
+  max-width: 94cqw;
+  border-radius: clamp(10px, 4cqw, 18px);
+  object-fit: contain;
+  filter: drop-shadow(0 5px 8px rgb(15 32 65 / 13%));
+}
+.directoryTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1;
+  gap: 0.5rem;
+  padding: clamp(0.8rem, 1.7cqw, 1.4rem);
+  font-family: var(--heading, inherit);
+  font-size: clamp(1rem, 1.8cqw, 1.35rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+.directoryTitle svg {
+  flex: none;
+  width: clamp(2rem, 3.4cqw, 2.65rem);
+  height: auto;
+  padding: 0.45rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--brand) 14%, var(--card));
+}
+.site .directoryCard:focus-visible {
+  outline: 3px solid var(--foreground);
+  outline-offset: 4px;
+}
+@container (max-width: 40rem) {
+  .directories,
+  .directories[data-related] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .site .directoryCard {
+    flex-direction: row;
+    align-items: center;
+  }
+  .directoryPhoto {
+    width: clamp(4.5rem, 30cqw, 9rem);
+    aspect-ratio: 1;
+    border-radius: inherit;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  .directoryPhoto img {
+    height: auto;
+    width: auto;
+    max-width: 86cqw;
+    max-height: 86cqh;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site .directoryCard {
+    transition:
+      transform 0.28s ease,
+      box-shadow 0.28s ease;
+  }
+  .directoryPhoto img,
+  .directoryTitle svg {
+    transition: transform 0.4s ease;
+  }
+  .site .directoryCard:is(:hover, :focus-visible) {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 30px rgb(15 32 65 / 16%);
+  }
+  .directoryCard:is(:hover, :focus-visible) .directoryPhoto img {
+    transform: scale(1.045);
+  }
+  .directoryCard:is(:hover, :focus-visible) .directoryTitle svg {
+    transform: translateX(3px);
+  }
 }

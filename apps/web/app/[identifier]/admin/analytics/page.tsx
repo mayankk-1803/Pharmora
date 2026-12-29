@@ -6,6 +6,6 @@ const Analytics = dynamic(
   { loading: () => <progress aria-label="Loading / लोड हो रहा है" /> },
 );
 export default function Page() {
-  const { request } = useOwner();
-  return <Analytics call={request} />;
+  const { request, data } = useOwner();
+  return <Analytics call={request} reduce={data.preferences?.reduce} />;
 }

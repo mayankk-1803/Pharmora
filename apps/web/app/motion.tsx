@@ -374,7 +374,8 @@ export function Counter({ value }: { value: string }) {
   useGSAP(
     () => {
       const node = ref.current;
-      if (!node || !/^\d+%?$/.test(value)) return;
+      if (!node || node.closest("[data-reduce=true]") || !/^\d+%?$/.test(value))
+        return;
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
         const count = { n: 0 };

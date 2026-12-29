@@ -1,3 +1,4 @@
+import { WorkspaceModule } from "./workspace/module";
 import { ActivityModule } from "./activity/module";
 import { PlatformModule } from "./platform/module";
 import { QrModule } from "./qr/module";
@@ -23,6 +24,7 @@ import { configure } from "./common/http";
 @Module({
   imports: [
     EnvironmentModule,
+    WorkspaceModule,
     AuthModule,
     PlatformModule,
     ActivityModule,

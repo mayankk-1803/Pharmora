@@ -1,5 +1,6 @@
 import { notifyEvent } from "../activity/events";
 import {
+  SetMetadata,
   HttpException,
   ForbiddenException,
   createParamDecorator,
@@ -76,3 +77,20 @@ export const stale = () =>
     "This record has changed. Reload the latest version before saving.",
     409,
   );
+export const Permit = (
+  permission: import("../workspace/schema").Capability | "dashboard",
+) => SetMetadata("capability", permission);
+export const Member = createParamDecorator(
+  (_: unknown, ctx: ExecutionContext): Owner => {
+    const r = ctx.switchToHttp().getRequest<AuthRequest>();
+    if (!r.authorizedTenantId || !r.authorizedPharmacyId || !r.tenantRole)
+      throw new ForbiddenException();
+    return {
+      scope: {
+        tenantId: r.authorizedTenantId,
+        pharmacyId: r.authorizedPharmacyId,
+      },
+      userId: r.identity.id,
+    };
+  },
+);

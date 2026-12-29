@@ -7,10 +7,18 @@ export const topics = [
   "compliance",
   "imports",
   "publishing",
+  "staff",
+  "low",
+  "out",
+  "expiry",
 ] as const;
 export type Topic = (typeof topics)[number];
 export type Severity = "info" | "warning" | "critical";
 const events = new Map<string, [Topic, Severity]>([
+  ["STAFF_REVOKED", ["staff", "info"]],
+  ["STAFF_INVITED", ["staff", "info"]],
+  ["STAFF_ACCEPTED", ["staff", "info"]],
+  ["STAFF_RESENT", ["staff", "info"]],
   ["IMPORT_COMPLETED", ["imports", "info"]],
   ["IMPORT_PARTIALLY_COMPLETED", ["imports", "warning"]],
   ["IMPORT_FAILED", ["imports", "critical"]],

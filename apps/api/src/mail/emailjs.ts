@@ -7,7 +7,7 @@ import { setTimeout as wait } from "node:timers/promises";
 
 export const EMAILJS_SEND = Symbol("EMAILJS_SEND");
 type Options = NonNullable<Settings["emailjs"]>;
-export type Kind = keyof Options["templates"];
+export type Kind = keyof Options["templates"] | "account/invitation";
 
 @Injectable()
 export class EmailJsProvider {
@@ -31,14 +31,28 @@ export class EmailJsProvider {
     link: string,
     minutes: number,
   ) {
+    if (kind === "account/invitation" && !options.staffInvitations)
+      return false;
+    const template =
+      options.templates[kind === "account/invitation" ? "verify-email" : kind];
     const key = "pharmora:emailjs:" + digest(options.publicKey);
     const params = {
       to_email: to,
       to_name: name,
       expiry_minutes: minutes,
-      ...(kind === "verify-email"
-        ? { verification_url: link }
-        : { reset_url: link }),
+      ...(kind === "reset-password"
+        ? { reset_url: link }
+        : {
+            verification_url: link,
+            ...(options.staffInvitations
+              ? {
+                  action_label:
+                    kind === "account/invitation"
+                      ? "Review your pharmacy staff invitation"
+                      : "Verify your Pharmora email",
+                }
+              : {}),
+          }),
     };
     for (let attempt = 0; attempt < 2; attempt++) {
       if (!(await this.acquire(key))) return false;
@@ -46,7 +60,7 @@ export class EmailJsProvider {
       let status: number | undefined;
       try {
         const result = await Promise.race([
-          this.submit(options.serviceId, options.templates[kind], params, {
+          this.submit(options.serviceId, template, params, {
             publicKey: options.publicKey,
             privateKey: options.privateKey,
           }),

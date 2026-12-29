@@ -1,3 +1,4 @@
+import { Permit, Member } from "../management/scope";
 import { hkdfSync } from "node:crypto";
 import { ConfigService } from "@nestjs/config";
 import type { Settings } from "../config/security";
@@ -24,7 +25,7 @@ import {
 import { z } from "zod";
 import { StoreModule } from "../auth/store";
 import { TenantRoles } from "../common/decorators/auth";
-import { CurrentOwner, type Owner } from "../management/scope";
+import { type Owner } from "../management/scope";
 import { InventoryService, CatalogueService } from "./service";
 import {
   attach,
@@ -59,50 +60,44 @@ const filters = (schema: z.ZodObject) =>
 class CatalogueController {
   constructor(private service: CatalogueService) {}
   @Get("")
+  @Permit("inventory")
   @ApiOperation({ summary: "Browse medicines" })
   @filters(list)
-  list(@CurrentOwner() o: Owner, @Query() input: unknown) {
+  list(@Member() o: Owner, @Query() input: unknown) {
     return this.service.list(o, input);
   }
   @Post("")
+  @Permit("manage")
   @ApiOperation({ summary: "Register medicine" })
   @body(medicine)
-  create(@CurrentOwner() o: Owner, @Body() input: unknown) {
+  create(@Member() o: Owner, @Body() input: unknown) {
     return this.service.save(o, input);
   }
   @Get(":id")
+  @Permit("inventory")
   @ApiOperation({ summary: "Read medicine" })
-  detail(@CurrentOwner() o: Owner, @Param("id") id: string) {
+  detail(@Member() o: Owner, @Param("id") id: string) {
     return this.service.read(o, id);
   }
   @Patch(":id")
+  @Permit("manage")
   @ApiOperation({ summary: "Edit medicine" })
   @body(medicine.extend(revision.shape))
-  edit(
-    @CurrentOwner() o: Owner,
-    @Param("id") id: string,
-    @Body() input: unknown,
-  ) {
+  edit(@Member() o: Owner, @Param("id") id: string, @Body() input: unknown) {
     return this.service.save(o, input, id);
   }
   @Post(":id/archive")
+  @Permit("manage")
   @ApiOperation({ summary: "archive medicine" })
   @body(revision)
-  archive(
-    @CurrentOwner() o: Owner,
-    @Param("id") id: string,
-    @Body() input: unknown,
-  ) {
+  archive(@Member() o: Owner, @Param("id") id: string, @Body() input: unknown) {
     return this.service.state(o, id, false, input);
   }
   @Post(":id/restore")
+  @Permit("manage")
   @ApiOperation({ summary: "restore medicine" })
   @body(revision)
-  restore(
-    @CurrentOwner() o: Owner,
-    @Param("id") id: string,
-    @Body() input: unknown,
-  ) {
+  restore(@Member() o: Owner, @Param("id") id: string, @Body() input: unknown) {
     return this.service.state(o, id, true, input);
   }
 }
@@ -124,11 +119,12 @@ class InventoryController {
     private config: ConfigService,
   ) {}
   @Get("draft-key")
+  @Permit("inventory")
   @Header("Cache-Control", "private, no-store")
   @ApiOperation({
     summary: "Unlock local stock drafts for the current owner and pharmacy",
   })
-  draftKey(@CurrentOwner() o: Owner) {
+  draftKey(@Member() o: Owner) {
     const context = JSON.stringify([
       o.userId,
       o.scope.tenantId,
@@ -144,88 +140,87 @@ class InventoryController {
     return { key: Buffer.from(key).toString("base64") };
   }
   @Get("")
+  @Permit("inventory")
   @ApiOperation({ summary: "Browse stock" })
   @filters(list)
-  list(@CurrentOwner() o: Owner, @Query() input: unknown) {
+  list(@Member() o: Owner, @Query() input: unknown) {
     return this.service.list(o, input);
   }
   @Get("summary")
+  @Permit("inventory")
   @ApiOperation({ summary: "Active stock counts" })
-  summary(@CurrentOwner() o: Owner) {
+  summary(@Member() o: Owner) {
     return this.service.summary(o.scope);
   }
   @Get("movements")
+  @Permit("inventory")
   @ApiOperation({ summary: "Pharmacy ledger" })
   @filters(history)
-  ledger(@CurrentOwner() o: Owner, @Query() input: unknown) {
+  ledger(@Member() o: Owner, @Query() input: unknown) {
     return this.service.history(o, input);
   }
   @Post("")
+  @Permit("manage")
   @ApiOperation({ summary: "Attach medicine" })
   @body(attach)
-  attach(@CurrentOwner() o: Owner, @Body() input: unknown) {
+  attach(@Member() o: Owner, @Body() input: unknown) {
     return this.service.add(o, input);
   }
   @Get(":id")
+  @Permit("inventory")
   @ApiOperation({ summary: "Inventory details" })
-  detail(@CurrentOwner() o: Owner, @Param("id") id: string) {
+  detail(@Member() o: Owner, @Param("id") id: string) {
     return this.service.read(o, id);
   }
   @Patch(":id")
+  @Permit("manage")
   @ApiOperation({ summary: "Update settings" })
   @body(settings.extend(revision.shape))
-  edit(
-    @CurrentOwner() o: Owner,
-    @Param("id") id: string,
-    @Body() input: unknown,
-  ) {
+  edit(@Member() o: Owner, @Param("id") id: string, @Body() input: unknown) {
     return this.service.edit(o, id, input);
   }
   @Post(":id/archive")
+  @Permit("manage")
   @ApiOperation({ summary: "archive inventory" })
   @body(revision)
-  archive(
-    @CurrentOwner() o: Owner,
-    @Param("id") id: string,
-    @Body() input: unknown,
-  ) {
+  archive(@Member() o: Owner, @Param("id") id: string, @Body() input: unknown) {
     return this.service.edit(o, id, input, "archive");
   }
   @Post(":id/restore")
+  @Permit("manage")
   @ApiOperation({ summary: "restore inventory" })
   @body(revision)
-  restore(
-    @CurrentOwner() o: Owner,
-    @Param("id") id: string,
-    @Body() input: unknown,
-  ) {
+  restore(@Member() o: Owner, @Param("id") id: string, @Body() input: unknown) {
     return this.service.edit(o, id, input, "restore");
   }
   @Get(":id/batches")
+  @Permit("inventory")
   @ApiOperation({ summary: "Batches by expiry" })
   @filters(paging)
   batches(
-    @CurrentOwner() o: Owner,
+    @Member() o: Owner,
     @Param("id") id: string,
     @Query() input: unknown,
   ) {
     return this.service.batches(o, id, input);
   }
   @Post(":id/batches")
+  @Permit("manage")
   @ApiOperation({ summary: "Register empty batch" })
   @body(batch)
   addBatch(
-    @CurrentOwner() o: Owner,
+    @Member() o: Owner,
     @Param("id") id: string,
     @Body() input: unknown,
   ) {
     return this.service.saveBatch(o, id, input);
   }
   @Patch(":id/batches/:batchId")
+  @Permit("manage")
   @ApiOperation({ summary: "Edit batch" })
   @body(batch.extend(revision.shape))
   editBatch(
-    @CurrentOwner() o: Owner,
+    @Member() o: Owner,
     @Param("id") id: string,
     @Body() input: unknown,
     @Param("batchId") batchId: string,
@@ -233,23 +228,21 @@ class InventoryController {
     return this.service.saveBatch(o, id, input, batchId);
   }
   @Get(":id/movements")
+  @Permit("inventory")
   @ApiOperation({ summary: "Item ledger" })
   @filters(history)
   history(
-    @CurrentOwner() o: Owner,
+    @Member() o: Owner,
     @Param("id") id: string,
     @Query() input: unknown,
   ) {
     return this.service.history(o, input, id);
   }
   @Post(":id/movements")
+  @Permit("adjust")
   @ApiOperation({ summary: "Post idempotent movement" })
   @body(movement)
-  move(
-    @CurrentOwner() o: Owner,
-    @Param("id") id: string,
-    @Body() input: unknown,
-  ) {
+  move(@Member() o: Owner, @Param("id") id: string, @Body() input: unknown) {
     return this.service.move(o, id, input);
   }
 }

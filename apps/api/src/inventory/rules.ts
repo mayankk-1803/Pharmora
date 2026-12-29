@@ -254,6 +254,12 @@ export const paging = z.strictObject({
   limit: page.max(50).default(15),
 });
 export const list = paging.extend({
+  category: text(120).optional(),
+  warningDays: z.coerce
+    .number()
+    .int()
+    .refine((n) => [30, 60, 90].includes(n))
+    .optional(),
   q: text(80).default(""),
   form: medicine.shape.form.optional(),
   archived: z.enum(["true", "false"]).default("false"),

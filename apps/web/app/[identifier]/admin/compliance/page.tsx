@@ -222,7 +222,10 @@ export default function Compliance() {
           "For internal review only. These assessments do not establish legal or regulatory compliance.",
         )}
       >
-        <Button onClick={assess} disabled={busy}>
+        <Button
+          onClick={assess}
+          disabled={busy || data.role !== "PHARMACY_OWNER"}
+        >
           <ClipboardCheck size={18} />
           {busy ? ui("Assessing…") : ui("Run Assessment")}
         </Button>

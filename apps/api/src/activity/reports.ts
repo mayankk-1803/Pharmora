@@ -7,7 +7,7 @@ import { parse, type Owner } from "../management/scope";
 const zone = "Asia/Kolkata";
 const day = 86400000;
 const date = (value: string) => new Date(value + "T00:00:00+05:30");
-const range = z
+export const range = z
   .strictObject({ from: z.iso.date(), to: z.iso.date() })
   .refine(
     (v) =>
@@ -19,7 +19,7 @@ type Series = Record<string, Record<string, number>>;
 @Injectable()
 export class Reports {
   constructor(private db: Store) {}
-  async report(input: unknown, owner?: Owner) {
+  async report(input: unknown, owner?: Owner, stock = true) {
     const { from, to } = parse(range, input);
     const start = date(from),
       end = new Date(date(to).getTime() + day);
@@ -38,7 +38,13 @@ export class Reports {
       _id: { day: string; section: string; source: string; event: string };
       count: number;
     }>([
-      { $match: { ...scope, date: dates } },
+      {
+        $match: {
+          ...scope,
+          date: dates,
+          eventType: { $in: ["visit", "search"] },
+        },
+      },
       {
         $group: {
           _id: {
@@ -83,7 +89,7 @@ export class Reports {
       return {
         daily,
         sections,
-        inventory: await metrics(this.db, owner.scope),
+        ...(stock ? { inventory: await metrics(this.db, owner.scope) } : {}),
       };
     }
     await Promise.all([

@@ -38,12 +38,18 @@ COOKIE_SECURE=false supports local HTTP. Production requires true, an HTTPS FRON
 | EMAILJS_VERIFICATION_TEMPLATE_ID   | Verify your Pharmora email, with `{{verification_url}}` for registration and resend |
 | EMAILJS_RESET_PASSWORD_TEMPLATE_ID | Reset your Pharmora password, with `{{reset_url}}` for recovery                     |
 
-Use exactly these four parameters per template.
+The two existing templates use these four base parameters.
 
 | Template                | Parameters                                                  | Default minutes |
 | ----------------------- | ----------------------------------------------------------- | --------------: |
 | Verification and resend | `to_email`, `to_name`, `verification_url`, `expiry_minutes` |            1440 |
 | Password recovery       | `to_email`, `to_name`, `reset_url`, `expiry_minutes`        |              15 |
+
+### Optional staff invitations
+
+Keep both IDs. In the existing verification template use a neutral subject such as “Your Pharmora account action”. Display the escaped server-supplied `{{action_label}}` prominently above a Continue button using the existing `{{verification_url}}` link. Remove wording that assumes every recipient is registering. Keep the recipient, expiry and fragment-preserving link settings above. Only after that change, set `EMAILJS_SHARED_INVITATIONS=true` in the API environment and restart the API. Password reset stays separate. Local mail needs no hosted template.
+
+Invitation URLs use `/account/invitation#…`. Only a signed-in, verified account matching the invited address can accept within 24 hours. Registration and verification can run in a separate tab. Return to the original tab or reopen the email link. Resending invalidates the prior token. The API stores only a digest and never returns the link to the inviter.
 
 Map the recipient to `{{to_email}}`, use escaped `{{to_name}}` in the greeting and display `{{expiry_minutes}}` in the expiry text. Nest takes the name and normalized address from the account, converts the configured lifetime from seconds to minutes, and builds the action URL from FRONTEND_URL. Open local development links on the machine running Pharmora. Never put credentials, raw token fields, arbitrary HTML or caller-controlled subjects into templates. EmailJS and the connected mail service process recipients and action URLs. Restrict access to provider history.
 

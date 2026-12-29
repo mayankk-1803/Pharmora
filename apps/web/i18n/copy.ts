@@ -16,24 +16,24 @@ export function useCopy() {
     [locale, t],
   );
 }
-export function useIndia() {
+export function useIndia(preference?:{timezone:string;date:"short"|"medium"|"long";clock:string}|null) {
   const locale = useLocale() === "hi" ? "hi-IN" : "en-IN";
-  const zone = "Asia/Kolkata";
+  const zone = preference?.timezone??"Asia/Kolkata";
   return {
     hindi: locale === "hi-IN",
     stamp: (input?: string | null) =>
       input
         ? new Intl.DateTimeFormat(locale, {
-            dateStyle: "medium",
-            timeStyle: "short",
+            dateStyle: preference?.date??"medium",
+            timeStyle: "short",...(preference?{hour12:preference.clock==="12"}:{}),
             timeZone: zone,
           }).format(new Date(input))
         : null,
     date: (
       input: string | Date,
       options: Intl.DateTimeFormatOptions = {
-        dateStyle: "medium",
-        timeStyle: "short",
+        dateStyle: preference?.date??"medium",
+        timeStyle: "short",...(preference?{hour12:preference.clock==="12"}:{}),
       },
     ) =>
       new Intl.DateTimeFormat(locale, { ...options, timeZone: zone }).format(
@@ -42,8 +42,8 @@ export function useIndia() {
     day: (input?: string | null) =>
       input && /^\d{4}-\d\d-\d\d$/.test(input)
         ? new Intl.DateTimeFormat(locale, {
-            dateStyle: "medium",
-            timeZone: zone,
+            dateStyle: preference?.date??"medium",
+            timeZone:"Asia/Kolkata",
           }).format(new Date(input))
         : input,
     clock: (input: string) =>
@@ -51,8 +51,8 @@ export function useIndia() {
         ? input
         : new Intl.DateTimeFormat(locale, {
             hour: "numeric",
-            minute: "2-digit",
-            timeZone: zone,
+            minute: "2-digit",...(preference?{hour12:preference.clock==="12"}:{}),
+            timeZone:"Asia/Kolkata",
           }).format(new Date("2000-01-01T" + input + ":00+05:30")),
     number: (n: number) => new Intl.NumberFormat(locale).format(n),
     currency: (paise?: number | null) =>

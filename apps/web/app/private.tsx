@@ -69,11 +69,18 @@ export function Private<T>({
       try {
         const p: Profile = await api("me");
         if (!live || n !== sequence) return;
-        if (dashboard && p.onboardingStatus === "PENDING") {
+        if (
+          dashboard &&
+          !p.pharmacies.length &&
+          p.onboardingStatus === "PENDING"
+        ) {
           location.replace(destination(p));
           return;
         }
-        if (setup && destination(p) !== "/onboarding") {
+        if (
+          setup &&
+          (p.platformRole !== "USER" || p.onboardingStatus !== "PENDING")
+        ) {
           location.replace(destination(p));
           return;
         }

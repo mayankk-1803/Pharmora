@@ -166,9 +166,20 @@ export async function browse(
   input: unknown,
   id?: string,
 ) {
-  const { q, form, filter, archived, page, limit, sort } = parse(list, input);
+  const {
+    q,
+    form,
+    filter,
+    archived,
+    page,
+    limit,
+    sort,
+    category,
+    warningDays,
+  } = parse(list, input);
   const match = {
     ...scopeIds(scope),
+    ...(!catalogue && warningDays ? { warningDays } : {}),
     ...(id
       ? { _id: oid(id) }
       : { archivedAt: archived === "true" ? { $ne: null } : null }),
@@ -176,6 +187,7 @@ export async function browse(
   const find = {
     ...scopeIds(scope),
     ...(form ? { form } : {}),
+    ...(category ? { category } : {}),
     ...(q
       ? {
           search: {

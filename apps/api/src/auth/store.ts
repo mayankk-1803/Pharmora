@@ -1,3 +1,4 @@
+import { invitation, preferences, settings } from "../workspace/schema";
 import { ConfigService } from "@nestjs/config";
 import { notification, bucket } from "../activity/schema";
 import { version as websiteVersion, alias } from "../publishing/schema";
@@ -55,6 +56,21 @@ export class Store {
     readonly connection: Connection,
     readonly noticeDays = 90,
   ) {}
+  readonly invitations = this.connection.model(
+    "StaffInvitation",
+    invitation,
+    "staff_invitations",
+  );
+  readonly workspaceSettings = this.connection.model(
+    "PharmacySettings",
+    settings,
+    "pharmacy_settings",
+  );
+  readonly preferences = this.connection.model(
+    "UserPreference",
+    preferences,
+    "user_preferences",
+  );
   readonly notifications = this.connection.model(
     "Notification",
     notification,
@@ -190,6 +206,9 @@ export class Store {
             store.aliases,
             store.themes,
             store.memberships,
+            store.invitations,
+            store.workspaceSettings,
+            store.preferences,
             store.sessions,
             store.resets,
             store.verifications,

@@ -1,3 +1,6 @@
+import { Permit, Member, type Owner } from "../management/scope";
+import { Insights } from "./insights";
+import { Query } from "@nestjs/common";
 import { ComplianceModule } from "../compliance/module";
 import { InventoryModule } from "../inventory/module";
 import { ManagementModule } from "../management/module";
@@ -17,6 +20,7 @@ import {
   ApiProperty,
   ApiTags,
   ApiParam,
+  ApiQuery,
 } from "@nestjs/swagger";
 import { StoreModule } from "../auth/store";
 import { TenantRoles } from "../common/decorators/auth";
@@ -102,8 +106,24 @@ class DashboardDto implements Dashboard {
 @ApiCookieAuth("pa")
 @Controller("pharmacies")
 class DashboardController {
-  constructor(private service: DashboardService) {}
+  constructor(
+    private service: DashboardService,
+    private charts: Insights,
+  ) {}
+  @Get(":adminCode/dashboard/analytics")
+  @ApiQuery({ name: "from", type: String })
+  @ApiQuery({ name: "to", type: String })
+  @TenantRoles("PHARMACY_OWNER")
+  analytics(@Member() o: Owner, @Query() q: unknown) {
+    return this.charts.series(o, q);
+  }
+  @Get(":adminCode/dashboard/inventory-overview")
+  @TenantRoles("PHARMACY_OWNER")
+  overview(@Member() o: Owner) {
+    return this.charts.overview(o);
+  }
   @Get(":adminCode/dashboard")
+  @Permit("dashboard")
   @TenantRoles("PHARMACY_OWNER")
   @ApiParam({
     name: "adminCode",
@@ -114,12 +134,23 @@ class DashboardController {
   @ApiOkResponse({ type: DashboardDto })
   read(@Req() r: AuthRequest, @Param() p: Code) {
     if (!r.authorizedTenantId) throw new ForbiddenException();
-    return this.service.read(r.authorizedTenantId, p.adminCode, r.identity.id);
+    return this.service.workspace(
+      {
+        scope: {
+          tenantId: r.authorizedTenantId,
+          pharmacyId: r.authorizedPharmacyId!,
+        },
+        userId: r.identity.id,
+      },
+      p.adminCode,
+      r.tenantRole!,
+      r.grants ?? [],
+    );
   }
 }
 @Module({
   imports: [StoreModule, ComplianceModule, InventoryModule, ManagementModule],
   controllers: [DashboardController],
-  providers: [DashboardService],
+  providers: [DashboardService, Insights],
 })
 export class DashboardModule {}

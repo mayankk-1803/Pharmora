@@ -10,5 +10,6 @@ export interface AuthRequest extends Request {
   identity: Identity;
   authorizedPharmacyId?: string;
   authorizedTenantId?: string;
+  grants?: string[];
   tenantRole?: Tenant;
 }

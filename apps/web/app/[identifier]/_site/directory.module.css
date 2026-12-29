@@ -1,0 +1,719 @@
+.directory {
+  --tone: var(--brand, #4169e1);
+  --surface: var(--card);
+  --text: var(--foreground);
+  --subtle: color-mix(in srgb, var(--text) 76%, var(--surface));
+  --wash: color-mix(in srgb, var(--tone) 9%, var(--surface));
+  --line: color-mix(in srgb, var(--text) 14%, var(--surface));
+  --curve: clamp(16px, var(--radius), 28px);
+  --depth: 0 10px 32px rgb(15 35 69 / 7%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(16px, 2.2cqw, 30px);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.directory[data-kind="pharmacist"] {
+  --tone: color-mix(in srgb, var(--brand) 55%, var(--accent));
+}
+.directory :is(button, a, select) {
+  cursor: pointer;
+}
+.directory :is(a, button, input, select):focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+.directory svg {
+  flex-shrink: 0;
+}
+.directory :is(h1, h2, h3) {
+  letter-spacing: -0.035em;
+  font-weight: 750;
+  line-height: 1.22;
+  text-wrap: balance;
+}
+.directory h2 {
+  font-size: clamp(1.35rem, 2.65cqw, 2rem);
+}
+.directory h3 {
+  font-size: clamp(1.1rem, 1.9cqw, 1.42rem);
+}
+.directory small,
+.facts dt {
+  font-size: 0.8rem;
+  font-weight: 550;
+  color: var(--subtle);
+  line-height: 1.55;
+}
+.hero,
+.help {
+  background:
+    radial-gradient(
+      ellipse at 85% 12%,
+      color-mix(in srgb, var(--accent) 19%, transparent),
+      transparent 56%
+    ),
+    linear-gradient(110deg, var(--surface), var(--wash));
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--curve);
+  position: relative;
+}
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+  align-items: center;
+  isolation: isolate;
+  z-index: 2;
+}
+.hero::before,
+.help::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.17;
+  background: radial-gradient(circle, currentColor 1px, transparent 1.4px) 0 0 /
+    17px 17px;
+  mask-image: linear-gradient(100deg, transparent 40%, #000);
+  border-radius: inherit;
+}
+.copy {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(0.7rem, 1.45cqw, 1.25rem);
+  padding: clamp(1.2rem, 3.7cqw, 3rem) 0 clamp(1.2rem, 3.7cqw, 3rem)
+    clamp(1.2rem, 3.7cqw, 3rem);
+  position: relative;
+  z-index: 1;
+}
+.copy nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  color: var(--subtle);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.home:hover {
+  text-decoration: underline;
+}
+.directory .hero .copy h1 {
+  font-size: clamp(1.8rem, min(4.45cqw, var(--title-size, 3.6rem)), 3.6rem);
+}
+.copy p {
+  max-width: 47ch;
+  line-height: 1.65;
+  color: var(--subtle);
+}
+.art {
+  position: relative;
+  align-self: stretch;
+  min-height: clamp(245px, 26cqw, 330px);
+  pointer-events: none;
+}
+.art::before {
+  content: "";
+  position: absolute;
+  inset: 9% 9% 7% 12%;
+  border-radius: 53% 47% 55% 45%;
+  background: radial-gradient(
+    ellipse at center,
+    var(--surface),
+    transparent 74%
+  );
+  border: 1px solid color-mix(in srgb, var(--tone) 30%, transparent);
+  transform: rotate(-9deg);
+}
+.art img {
+  object-fit: contain;
+  padding: 4%;
+  mask-image: radial-gradient(
+    ellipse 50% 53% at 50% 49%,
+    black 60%,
+    transparent 99%
+  );
+}
+.art svg {
+  position: absolute;
+  width: clamp(1.4rem, 3.5cqw, 3rem);
+  height: auto;
+  top: 16%;
+  right: 10%;
+  color: color-mix(in srgb, var(--tone) 66%, var(--text));
+}
+.art svg:last-child {
+  inset: auto auto 12% 10%;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--depth);
+  width: clamp(2.4rem, 5cqw, 4.2rem);
+  padding: 2.25%;
+}
+[data-kind="licence"] .art::before {
+  border-radius: 12px;
+  transform: rotate(5deg);
+  border: 4px double var(--line);
+  inset: 15% 14%;
+}
+[data-kind="licence"] .art img {
+  mask-image: radial-gradient(ellipse 60% 58%, black 55%, transparent 90%);
+  padding: 3%;
+}
+[data-kind="pharmacist"] .art::before {
+  inset: 8% 16% 0;
+  border-radius: 55% 55% 0 0;
+  transform: none;
+  background: linear-gradient(var(--wash), transparent);
+}
+[data-kind="pharmacist"] .art img {
+  padding-bottom: 0;
+  mask-image: radial-gradient(
+    ellipse 45% 60% at 50% 56%,
+    black 68%,
+    transparent 99%
+  );
+}
+.actions,
+.row,
+.chips,
+.serial,
+.qualification,
+.reg,
+.notice,
+.help,
+.switcher {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+}
+.row,
+.help {
+  justify-content: space-between;
+}
+.primary,
+.secondary,
+.chip,
+.remove,
+.switcher button,
+.serial button,
+.directory form > div > button,
+.directory form > div > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.65rem 1rem;
+  min-height: 44px;
+  border-radius: 12px;
+  font-weight: 650;
+  font-size: 0.88rem;
+  text-align: center;
+}
+.directory .primary,
+.directory .hero form > div:first-child > button {
+  background: var(--brand, #4169e1);
+  color: var(--hero-ink, white);
+}
+.secondary,
+.chip,
+.directory form > div:last-child > :is(button, a),
+.serial button {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+.directory form {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.7rem;
+}
+.directory form > div:first-child {
+  padding: 0.35rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  box-shadow: var(--depth);
+  flex-direction: row;
+  align-items: center;
+}
+.directory form > div:first-child:focus-within {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--tone) 23%, transparent);
+}
+.directory form input {
+  border: none;
+  background: transparent;
+  min-height: 48px;
+}
+.directory form input:focus-visible {
+  outline-offset: -3px;
+}
+.directory form > div:last-child {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.directory form select {
+  background: var(--surface);
+  font-size: 0.86rem;
+  border-color: var(--line);
+  text-overflow: ellipsis;
+}
+.chips {
+  gap: 0.5rem;
+  color: inherit;
+}
+.chips > span {
+  min-width: 0;
+  max-width: 100%;
+}
+.chip,
+.remove {
+  max-width: 100%;
+  border-radius: 99px;
+  min-height: 38px;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.84rem;
+}
+.chips [data-selected="true"] .chip,
+.remove,
+.switcher button[aria-pressed="true"] {
+  background: var(--wash);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 43%, transparent);
+}
+.switcher {
+  border-radius: 14px;
+  background: var(--surface);
+  padding: 0.2rem;
+  gap: 2px;
+  border: 1px solid var(--line);
+}
+.switcher button {
+  color: var(--text);
+  padding: 0.65rem;
+  min-width: 44px;
+}
+.note {
+  font-size: 0.88rem;
+  margin-top: -0.5rem;
+}
+.drugs,
+.records {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1rem, 2cqw, 1.6rem);
+  align-items: start;
+}
+.records[data-single="true"],
+.drugs[data-list="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.drug,
+.licence,
+.person,
+.empty {
+  min-width: 0;
+  padding: clamp(1rem, 2cqw, 1.65rem);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--curve);
+  box-shadow: var(--depth);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.symbol,
+.empty > span {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  aspect-ratio: 1;
+  border-radius: 15px;
+  background: var(--wash);
+  color: color-mix(in srgb, var(--tone) 55%, var(--text));
+}
+.status,
+.qualification {
+  font-size: 0.8rem;
+  font-weight: 650;
+  padding: 0.38rem 0.8rem;
+  border-radius: 1.1rem;
+  background: var(--wash);
+  max-width: 100%;
+  width: fit-content;
+}
+.status[data-stock="IN_STOCK"] {
+  background: #dcfce7;
+  color: #14532d;
+}
+.status[data-stock="LOW_STOCK"] {
+  background: #fef3c7;
+  color: #78350f;
+}
+.identity h3,
+.formula p,
+.bio p {
+  margin-top: 0.3rem;
+}
+.formula {
+  white-space: pre-line;
+  font-size: 0.9rem;
+}
+.formula p:last-child,
+.identity p,
+.bio p {
+  color: var(--subtle);
+  font-size: 0.88rem;
+}
+.details {
+  border-top: 1px solid var(--line);
+  align-self: end;
+}
+.details button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  font-size: 0.87rem;
+  font-weight: 650;
+  min-height: 44px;
+  text-align: left;
+}
+.details [aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.details > div {
+  overflow: hidden;
+}
+.facts {
+  display: grid;
+  gap: 0.8rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  padding-block: 0.5rem;
+}
+.facts dd {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin-top: 0.2rem;
+}
+.licence {
+  position: relative;
+  padding: clamp(1.4rem, 3cqw, 2.6rem);
+  background: linear-gradient(145deg, var(--wash), var(--surface) 50%);
+}
+.licence::before {
+  position: absolute;
+  content: "";
+  inset: 7px;
+  border: 3px double var(--line);
+  border-radius: calc(var(--curve) - 6px);
+  pointer-events: none;
+}
+.licence::after {
+  content: "";
+  height: 6px;
+  background: repeating-linear-gradient(
+    115deg,
+    var(--tone) 0 1px,
+    transparent 1px 5px
+  );
+  opacity: 0.5;
+  position: absolute;
+  top: 8px;
+  left: 12%;
+  right: 12%;
+}
+.licence h3 {
+  font-size: clamp(1.32rem, 2.6cqw, 2.2rem);
+}
+.serial {
+  margin-top: -0.9rem;
+}
+.serial strong {
+  user-select: all;
+  font-size: clamp(1rem, 2cqw, 1.5rem);
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.serial button {
+  padding: 0.6rem;
+  width: 44px;
+}
+.timeline {
+  display: flex;
+  gap: 1rem;
+  position: relative;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.timeline > div {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.95rem;
+  position: relative;
+  flex: 1;
+  min-width: min(100%, 7rem);
+}
+.timeline > div::before {
+  content: "";
+  position: absolute;
+  inset: 8px -1rem auto 25px;
+  border-top: 2px dashed var(--line);
+}
+.timeline > div:last-child::before {
+  display: none;
+}
+.person {
+  padding: 0;
+  overflow: hidden;
+}
+.portrait {
+  display: grid;
+  place-items: center;
+  min-height: 12rem;
+  background:
+    radial-gradient(circle at 50% 75%, var(--surface), transparent 75%),
+    linear-gradient(
+      125deg,
+      var(--wash),
+      color-mix(in srgb, var(--accent) 14%, var(--surface))
+    );
+}
+.portrait img,
+.portrait span {
+  width: clamp(8.75rem, 15cqw, 12rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 6px var(--surface),
+    0 12px 34px rgb(20 43 83 / 16%);
+  object-fit: contain;
+  background: var(--surface);
+}
+.portrait span {
+  display: grid;
+  place-items: center;
+  font-size: clamp(2rem, 4cqw, 3.4rem);
+  font-weight: 750;
+  color: color-mix(in srgb, var(--tone) 45%, var(--text));
+}
+.bio {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+  padding: clamp(1.25rem, 3cqw, 2.25rem);
+}
+.bio h3 {
+  font-size: clamp(1.45rem, 3cqw, 2.5rem);
+}
+.bio p {
+  margin: 0;
+  font-size: 1rem;
+}
+.reg,
+.qualification {
+  flex-wrap: nowrap;
+}
+.notice,
+.empty {
+  padding: 1.5rem;
+  background: var(--wash);
+  color: var(--text);
+}
+.notice {
+  flex-wrap: nowrap;
+  font-size: 0.92rem;
+  border-radius: 16px;
+}
+.empty {
+  justify-items: center;
+  text-align: center;
+  padding-block: 2.2rem;
+}
+.empty > span {
+  width: 86px;
+  position: relative;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 0 0 10px var(--wash);
+}
+.empty > span svg + svg {
+  position: absolute;
+  right: 2px;
+  top: 1px;
+}
+.help {
+  padding: clamp(1.4rem, 3cqw, 2.8rem);
+  gap: 1.2rem;
+  margin-top: 1rem;
+}
+.help p {
+  margin-top: 0.5rem;
+}
+.help > * {
+  position: relative;
+}
+.pager {
+  padding: 1rem 0;
+  border-block: 1px solid var(--line);
+}
+.pager nav > span {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+}
+@container (min-width:52rem) {
+  .drugs:not([data-list="true"]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .drugs[data-list="true"] .drug {
+    grid-template-columns: 1fr 1.4fr 2fr;
+    align-items: center;
+  }
+  .drugs[data-list="true"] .details {
+    grid-column: 1/-1;
+  }
+  .records[data-single="true"] .licence {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 3rem;
+  }
+  .records[data-single="true"] .licence > :is(.row, h3, .details) {
+    grid-column: 1/-1;
+  }
+  .records[data-single="true"] .licence > .facts {
+    grid-area: 3/2/5/3;
+  }
+  .records[data-single="true"] .licence > .timeline {
+    grid-column: 1/-1;
+  }
+}
+@container (min-width:42rem) {
+  .records[data-single="true"] .person {
+    grid-template-columns: minmax(0, 34fr) minmax(0, 66fr);
+    gap: 0;
+  }
+  .portrait {
+    min-height: 15rem;
+  }
+}
+@container (max-width:44rem) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1.2rem;
+  }
+  .copy {
+    padding: 0;
+  }
+  .art {
+    position: absolute;
+    right: 0;
+    top: 0;
+    height: 8rem;
+    min-height: 0;
+    width: 34%;
+  }
+  .art svg {
+    display: none;
+  }
+  .copy nav,
+  .directory .hero .copy h1 {
+    max-width: 68%;
+  }
+  .copy p {
+    margin-top: max(0.65rem, calc(6rem - 20cqw));
+  }
+  .records,
+  .drugs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .help .actions {
+    width: 100%;
+  }
+  .help .actions > * {
+    flex: 1 1 9rem;
+  }
+}
+@container (max-width:28rem) {
+  .directory form > div:first-child {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .directory form > div:last-child {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .art {
+    height: 6.5rem;
+  }
+  .hero {
+    padding: 1rem;
+  }
+  .directory .hero .copy h1 {
+    font-size: 1.45rem;
+  }
+  .notice {
+    align-items: flex-start;
+    padding: 1rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .directory form > div {
+    transition: box-shadow 0.2s ease;
+  }
+  .directory :is(button, a, img, svg:not([data-plus])) {
+    transition:
+      transform 0.25s ease,
+      box-shadow 0.25s ease,
+      background-color 0.2s ease;
+  }
+  .directory .art img {
+    transition: none;
+  }
+  .directory article {
+    transition:
+      translate 0.25s ease,
+      box-shadow 0.25s ease;
+  }
+  .directory
+    :is(article, .chip, .primary, .secondary):is(:hover, :focus-within) {
+    translate: 0 -3px;
+    box-shadow: 0 12px 28px rgb(15 35 69 / 13%);
+  }
+  .directory article:hover .portrait img {
+    transform: scale(1.035);
+  }
+  .directory .actions :is(a, button):hover svg:last-child {
+    transform: translateX(3px);
+  }
+  .directory .chip:active {
+    transform: scale(0.97);
+  }
+}
+.skeleton {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+}
+.skeleton i {
+  height: 15rem;
+  border-radius: var(--curve);
+  background: linear-gradient(
+      100deg,
+      var(--wash) 30%,
+      var(--surface) 48%,
+      var(--wash) 68%
+    )
+    0 0/250% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton i {
+    animation: shine 1.45s linear infinite;
+  }
+}
+@keyframes shine {
+  to {
+    background-position: 200% 0;
+  }
+}

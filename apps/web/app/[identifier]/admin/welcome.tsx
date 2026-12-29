@@ -1,9 +1,11 @@
 "use client";
+import "./workspace.css";
 import { Inbox } from "./notifications/inbox";
 import { useCopy } from "@/i18n/copy";
 
 import {
   useContext,
+  useEffect,
   createContext,
   useState,
   useRef,
@@ -78,14 +80,51 @@ function Frame({
 }) {
   const ui = useCopy();
 
-  const [compact, toggle] = useState(false),
+  const [compact, toggle] = useState(data.preferences?.collapsed ?? false),
     [error, fail] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const { resolvedTheme, setTheme } = useTheme();
   const base = "/" + data.pharmacy.adminCode + "/admin",
     path = usePathname(),
     active = sections.find((s) => path === base + (s.path ? "/" + s.path : ""));
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotion() || data.preferences?.reduce;
+  const owner = data.role === "PHARMACY_OWNER";
+  const allowed = (part: string) =>
+    owner || !part || !!data.permissions?.includes(part);
+  useEffect(() => {
+    toggle(data.preferences?.collapsed ?? false);
+  }, [data.preferences?.collapsed]);
+  useEffect(() => {
+    const pref = data.preferences;
+    if (!pref) return;
+    setTheme(pref.theme);
+    if (document.documentElement.lang !== pref.locale) {
+      document.cookie =
+        "pharmora-language=" +
+        pref.locale +
+        "; Path=/; Max-Age=31536000; SameSite=Lax" +
+        (location.protocol === "https:" ? "; Secure" : "");
+      if (document.cookie.includes("pharmora-language=" + pref.locale))
+        location.reload();
+    }
+  }, [data.preferences?.theme, data.preferences?.locale, setTheme]);
+  useEffect(() => {
+    let onEntry;
+    try {
+      onEntry = sessionStorage.getItem("pharmora:workspace-entry");
+      sessionStorage.removeItem("pharmora:workspace-entry");
+    } catch {
+      return;
+    }
+    if (
+      path === base &&
+      data.preferences?.landing &&
+      onEntry &&
+      Date.now() - Number(onEntry) < 15000
+    )
+      location.replace(base + "/" + data.preferences.landing);
+  }, [base, path, data.preferences?.landing]);
+
   async function logout() {
     try {
       await api("logout", "POST", undefined, true, profile.id);
@@ -157,54 +196,33 @@ function Frame({
           </div>
         )}
         <nav aria-label={ui("Workspace")} className="flex-1">
-          {sections.map((s) => {
-            const soon =
-              s.path &&
-              ![
-                "profile",
-                "licences",
-                "pharmacists",
-                "inventory",
-                "compliance",
-                "appearance",
-                "publishing",
-                "qr",
-                "imports",
-                "analytics",
-                "notifications",
-                "activity",
-              ].includes(s.path);
-            const label = ui(s.label) + (soon ? ui(" · Coming soon") : "");
-            const link = (
-              <Link
-                aria-label={ui(label)}
-                aria-current={active === s ? "page" : undefined}
-                onClick={() => dialog.current?.close()}
-                className="flex items-center gap-2.5 rounded-xl px-3 min-h-11 text-secondary font-medium hover:bg-muted aria-[current]:bg-primary aria-[current]:text-white"
-                href={base + (s.path ? "/" + s.path : "")}
-              >
-                <s.icon size={18} />
-                {!small && (
-                  <>
-                    {ui(s.label)}
-                    {soon && (
-                      <span className="ml-auto text-xs">{ui("Soon")}</span>
-                    )}
-                  </>
-                )}
-              </Link>
-            );
-            return (
-              <div key={s.path}>
-                {s.group && !small && (
-                  <p className="px-3 mt-4 mb-1 text-[11px] font-bold uppercase tracking-wider text-secondary">
-                    {ui(s.group)}
-                  </p>
-                )}
-                {small ? <Tooltip label={ui(label)}>{link}</Tooltip> : link}
-              </div>
-            );
-          })}
+          {sections
+            .filter((s) => allowed(s.path))
+            .map((s) => {
+              const label = ui(s.label);
+              const link = (
+                <Link
+                  aria-label={ui(label)}
+                  aria-current={active === s ? "page" : undefined}
+                  onClick={() => dialog.current?.close()}
+                  className="flex items-center gap-2.5 rounded-xl px-3 min-h-10 text-secondary font-medium hover:bg-muted aria-[current]:bg-primary aria-[current]:text-white"
+                  href={base + (s.path ? "/" + s.path : "")}
+                >
+                  <s.icon size={18} />
+                  {!small && label}
+                </Link>
+              );
+              return (
+                <div key={s.path}>
+                  {s.group && !small && (
+                    <p className="px-3 mt-3 mb-1 text-[11px] font-bold uppercase tracking-wider text-secondary">
+                      {ui(s.group)}
+                    </p>
+                  )}
+                  {small ? <Tooltip label={ui(label)}>{link}</Tooltip> : link}
+                </div>
+              );
+            })}
         </nav>
         <div className="border-t pt-2">
           {small ? (
@@ -237,9 +255,13 @@ function Frame({
     );
   }
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={reduced ? "always" : "user"}>
       <Workspace.Provider value={{ data, profile, base }}>
-        <div className="workspace flex min-h-dvh bg-background text-sm wrap-anywhere">
+        <div
+          data-density={data.preferences?.density}
+          data-reduce={!!reduced}
+          className="workspace flex min-h-dvh bg-background text-sm wrap-anywhere"
+        >
           <motion.aside
             initial={false}
             animate={{ width: compact ? 76 : 272 }}
@@ -269,7 +291,9 @@ function Frame({
                 <Menu size={20} />
               </Button>
               <div className="min-w-0 mr-auto">
-                <strong className="block truncate">{data.pharmacy.name}</strong>
+                <strong className="block truncate">
+                  {path === base ? ui("Dashboard") : data.pharmacy.name}
+                </strong>
                 <nav
                   aria-label={ui("Breadcrumb")}
                   className="text-xs text-secondary truncate"
@@ -277,13 +301,17 @@ function Frame({
                   <Link href={base}>{ui("Home")}</Link> / {ui(active?.label)}
                 </nav>
               </div>
-              <Inbox compact />{" "}
-              <span className="hidden sm:inline bg-muted rounded-full px-2 py-1 text-xs font-semibold capitalize">
-                {ui(data.website?.status.toLowerCase() ?? "No site")}
-              </span>
-              <div className="hidden md:block">
-                <ViewSite />
-              </div>
+              {owner && <Inbox compact />}{" "}
+              {owner && path !== base && (
+                <span className="hidden sm:inline bg-muted rounded-full px-2 py-1 text-xs font-semibold capitalize">
+                  {ui(data.website?.status.toLowerCase() ?? "No site")}
+                </span>
+              )}
+              {owner && path !== base && (
+                <div className="hidden md:block">
+                  <ViewSite />
+                </div>
+              )}
               <Button
                 variant="ghost"
                 aria-label={ui("Toggle theme")}
@@ -340,7 +368,11 @@ function Frame({
               </p>
             )}
             <main className="max-w-[1480px] mx-auto p-4 sm:p-7 xl:p-9">
-              {children}
+              {allowed(path.slice(base.length + 1).split("/")[0]) ? (
+                children
+              ) : (
+                <p role="alert">{ui("Access denied.")}</p>
+              )}
             </main>
           </div>
         </div>

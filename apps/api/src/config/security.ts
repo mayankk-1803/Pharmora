@@ -49,6 +49,7 @@ export function security(e: Record<string, unknown>) {
           serviceId: credential("EMAILJS_SERVICE_ID"),
           publicKey: credential("EMAILJS_PUBLIC_KEY"),
           privateKey: credential("EMAILJS_PRIVATE_KEY"),
+          staffInvitations: e.EMAILJS_SHARED_INVITATIONS === "true",
           templates: {
             "verify-email": credential("EMAILJS_VERIFICATION_TEMPLATE_ID"),
             "reset-password": credential("EMAILJS_RESET_PASSWORD_TEMPLATE_ID"),

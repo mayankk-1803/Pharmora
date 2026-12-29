@@ -25,11 +25,15 @@ export class Mail {
       if (!/^[\w-]{43}$/.test(token)) throw Error();
       const c = this.config.getOrThrow<Settings>("security");
       const title = {
+        "account/invitation": "Accept your pharmacy invitation",
         "verify-email": "Verify your email",
         "reset-password": "Reset your password",
       }[kind];
       const link = c.origin + "/" + kind + "#" + token;
-      const minutes = (kind === "verify-email" ? c.verify : c.reset) / 60;
+      const minutes =
+        kind === "account/invitation"
+          ? 1440
+          : (kind === "verify-email" ? c.verify : c.reset) / 60;
       if (c.emailjs) {
         if (
           !(await this.provider.deliver(

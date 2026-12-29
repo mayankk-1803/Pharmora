@@ -2,17 +2,19 @@ import { z } from "zod";
 import type { Store } from "../auth/store";
 import { parse, type Owner } from "../management/scope";
 const categories = {
+  Staff: /^STAFF_/,
   Inventory: /^(STOCK|INVENTORY|BATCH|MEDICINE|VISIBILITY)/,
   Imports: /^IMPORT/,
   Compliance: /^(READINESS|COMPLIANCE|LICENCE|PHARMACIST|PRIMARY|ADMIN_RULE)/,
   Website: /^(WEBSITE|QR|THEME|STUDIO|ADMIN_WEBSITES)/,
   Administration:
-    /^(ADMIN_(?!RULE|WEBSITES)|TENANT|PHARMACY|ONBOARDING|OWNER|NOTIFICATION)/,
+    /^(ADMIN_(?!RULE|WEBSITES)|TENANT|PHARMACY|ONBOARDING|OWNER|NOTIFICATION|SETTINGS)/,
   Account:
     /^(LOGIN|LOGOUT|PASSWORD|SESSION|REFRESH|REGISTER|EMAIL|ACTIVATED|SUSPENDED|SUPER_ADMIN)/,
   Profile: /^(PROFILE|MEDIA|DOCUMENT|LOGO)/,
 };
 export const category = z.enum([
+  "Staff",
   "Inventory",
   "Imports",
   "Compliance",
@@ -51,6 +53,10 @@ const query = z
   .strictObject({
     page: z.coerce.number().int().positive().max(100000).default(1),
     category: category.optional(),
+    membership: z
+      .string()
+      .regex(/^[a-f0-9]{24}$/)
+      .optional(),
     from: z.iso.date().optional(),
     to: z.iso.date().optional(),
     q: z.string().trim().max(80).optional(),
@@ -67,6 +73,9 @@ export async function history(db: Store, o: Owner, input: unknown) {
     .replace(/\s+/g, "[_ ]+");
   const match = {
     ...o.scope,
+    ...(f.membership
+      ? { resourceType: "membership", resourceId: f.membership }
+      : {}),
     ...(f.category ? { event: categoryFilter(f.category) } : {}),
     ...(f.event ? { $and: [{ event: f.event }] } : {}),
     ...(terms

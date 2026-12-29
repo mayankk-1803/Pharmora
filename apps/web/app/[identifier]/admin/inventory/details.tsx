@@ -10,7 +10,7 @@ import type {
   StockPage,
   StockBatch,
 } from "@pharmora/types";
-import { Block, control, useResource } from "../controls";
+import { Block, control, useResource, useOwner } from "../controls";
 import { Uploads } from "../uploads";
 import { moves, type Open } from "./editor";
 
@@ -80,6 +80,7 @@ export function Status({ item }: { item: InventoryItem }) {
   );
 }
 export function ProductDetails({ med, open }: { med: Medicine; open: Open }) {
+  const grants = useOwner().data.permissions;
   const india = useIndia();
   const ui = useCopy();
 
@@ -118,9 +119,12 @@ export function ProductDetails({ med, open }: { med: Medicine; open: Open }) {
           path={"medicines/" + med.id + "/media"}
           initial={med.files ?? []}
           name={med.name}
-          readonly={!!med.archivedAt}
+          readonly={!!med.archivedAt || !grants?.includes("manage")}
         />
-        <div className="flex flex-wrap gap-2">
+        <div
+          hidden={!grants?.includes("manage")}
+          className="flex flex-wrap gap-2"
+        >
           {!med.archivedAt && (
             <>
               <Button onClick={() => open({ kind: "medicine", med })}>
@@ -240,8 +244,10 @@ function Actions({
   batch?: StockBatch;
   open: Open;
 }) {
+  const grants = useOwner().data.permissions;
   const ui = useCopy();
 
+  if (!grants?.includes("adjust")) return null;
   return (
     <div className="flex flex-wrap gap-1">
       {[
@@ -269,6 +275,7 @@ function Batches({
   open: Open;
   history: (batch: StockBatch) => void;
 }) {
+  const grants = useOwner().data.permissions;
   const ui = useCopy();
   const india = useIndia();
 
@@ -284,7 +291,7 @@ function Batches({
           {item.fefo ?? ui("No eligible batch")} {ui("· Warning window")}{" "}
           {item.warningDays} {ui("days")}
         </p>
-        {!item.archivedAt && (
+        {grants?.includes("manage") && !item.archivedAt && (
           <Button
             className="justify-self-start"
             onClick={() => open({ kind: "batch", item })}
@@ -321,7 +328,7 @@ function Batches({
                 </p>
                 {!item.archivedAt && <Actions {...{ item, batch: b, open }} />}
                 <div className="flex flex-wrap">
-                  {!item.archivedAt && (
+                  {grants?.includes("manage") && !item.archivedAt && (
                     <Button
                       variant="ghost"
                       onClick={() => open({ kind: "batch", item, batch: b })}
@@ -343,6 +350,7 @@ function Batches({
   );
 }
 export function Details({ id, open }: { id: string; open: Open }) {
+  const grants = useOwner().data.permissions;
   const ui = useCopy();
   const india = useIndia();
 
@@ -403,7 +411,7 @@ export function Details({ id, open }: { id: string; open: Open }) {
             <Actions item={item} open={open} />
           )}
           <div className="flex flex-wrap">
-            {!item.archivedAt && (
+            {grants?.includes("manage") && !item.archivedAt && (
               <Button
                 variant="ghost"
                 onClick={() => open({ kind: "settings", item })}
@@ -413,6 +421,7 @@ export function Details({ id, open }: { id: string; open: Open }) {
             )}
             <Button
               variant="ghost"
+              disabled={!grants?.includes("manage")}
               onClick={() => open({ kind: "state", row: item })}
             >
               {item.archivedAt ? ui("Restore") : ui("Archive")}

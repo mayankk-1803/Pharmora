@@ -8,11 +8,13 @@ type Match = Pick<WebMedicine, "name" | "generic" | "form">;
 export function Suggestions({
   site,
   preview,
+  directory = false,
   search,
   field,
 }: {
   site: PharmacySite;
   preview: boolean;
+  directory?: boolean;
   search: Search;
   field: string;
 }) {
@@ -20,6 +22,7 @@ export function Suggestions({
     { hindi } = useIndia(),
     id = useId(),
     ref = useRef<HTMLInputElement>(null);
+  const [busy, wait] = useState(false);
   const [term, type] = useState(""),
     [items, set] = useState<Match[]>([]),
     [index, select] = useState(-1),
@@ -30,6 +33,7 @@ export function Suggestions({
     if (term.length < 2) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
+      if (directory) wait(true);
       try {
         const form = ref.current?.form;
         const params = form ? new FormData(form) : null;
@@ -89,14 +93,17 @@ export function Suggestions({
               ? "सुझाव उपलब्ध नहीं हैं।"
               : "Suggestions unavailable. You can still search.",
           );
+      } finally {
+        if (!controller.signal.aborted) wait(false);
       }
     }, 320);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [term, slug, preview, local, hindi]);
+  }, [term, slug, preview, local, hindi, directory]);
   function reset(value = "") {
+    wait(false);
     type(value.trim());
     select(-1);
     set([]);
@@ -171,6 +178,15 @@ export function Suggestions({
             </li>
           ))}
         </ul>
+      )}
+      {busy && (
+        <div className={styles.suggestLoading} role="status">
+          <span className="sr-only">
+            {hindi ? "खोज जारी है" : "Searching medicines"}
+          </span>
+          <i />
+          <i />
+        </div>
       )}
       <span role="status">{note}</span>
     </div>

@@ -11,6 +11,7 @@ export function Category() {
       >
         <option value="">{ui("All")}</option>
         {[
+          "Staff",
           "Inventory",
           "Imports",
           "Compliance",

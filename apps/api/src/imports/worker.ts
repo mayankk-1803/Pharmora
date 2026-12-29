@@ -38,10 +38,17 @@ export class ImportWorker extends WorkerHost {
         tenantId,
         userId: o.userId,
         status: "ACTIVE",
-        role: "PHARMACY_OWNER",
+        $or: [
+          { role: "PHARMACY_OWNER" },
+          {
+            pharmacyId: o.scope.pharmacyId,
+            role: { $in: ["STAFF", "PHARMACIST"] },
+            permissions: "imports",
+          },
+        ],
       }))
     )
-      throw new InputError("owner", "Active owner authorization required.");
+      throw new InputError("owner", "Active import authorization required.");
   }
   async process(job: Job<Task>) {
     const t = job.data;

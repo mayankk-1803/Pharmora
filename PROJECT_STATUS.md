@@ -436,3 +436,19 @@ The shared renderer and its CSS module now use a fixed navy footer palette for b
 
 Five authentication routes share responsive photography and localized GSAP transitions. Login retains 401 and adds X-Pharmora-Action only after a valid password for an active unverified user. The sign-in form reuses the existing rate-limited resend endpoint. The landing FAQ now has 14 English and Hindi entries and a Get Started fallback because no support destination was configured. Verification deferred by request, including auth and live email checks. No test changes or Module 19 work.
 Shared authentication photo panel now centers the logo and copy with 44/18 px desktop and 40/16 px mobile spacing. Visual verification deferred.
+
+## Dashboard, staff and settings enhancements
+
+Implemented locally within the existing 18 modules. Owner and platform dashboards share responsive Recharts views. Current inventory and readiness stay separate from dated movement, traffic, QR and exact search counts. Visits count page views. Search rankings start with newly recorded exact public medicine matches.
+
+The six-digit admin routes now include staff and settings. Nest checks active membership, pharmacy and grants for delegated work. Membership changes and invitation actions appear in scoped history. The new staff_invitations, pharmacy_settings and user_preferences schemas include scope indexes and revisions. Inventory defaults apply to new manual entries. Security and website approvals reuse existing workflows.
+
+EmailJS keeps two templates. Live invitations remain disabled pending the [shared verification template update](docs/AUTHENTICATION.md#optional-staff-invitations) and EMAILJS_SHARED_INVITATIONS=true. No hosted template or live database changes were made. Verification remains deferred, including type checks, builds, browser checks, delivery and database integration. No tests were created or executed. No commit, push, deployment or Module 19 work.
+
+## API startup repair
+
+Corrected nullable membership grants and narrowed Mongoose role and status filters in the API guard, dashboard and staff service. API no-emit TypeScript compilation passed. The running development API and web proxy both returned ok from /api/v1/health/ready on ports 3401 and 3400. No sign-in attempt or automated tests.
+
+## Public pharmacy directory cards
+
+The shared pharmacy homepage renderer and CSS module now use medicine.png, druglicense.png and pharmacist.png from apps/web/public. All four presets use the same localized links, preview navigation, responsive image frames and reduced-motion-aware GSAP entrance. No changes to tenant records, publishing, marketing or administration logic. No automated tests or Module 19 work. Visual verification remains pending.

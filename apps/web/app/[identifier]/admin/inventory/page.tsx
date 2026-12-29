@@ -27,6 +27,9 @@ import {
 type Tab = "Inventory" | "Catalogue" | "History";
 type Focus = { kind: "inventory" | "medicines"; id: string };
 const defaults = {
+  category: "",
+  warningDays: "",
+  limit: 15,
   q: "",
   sort: "name",
   filter: "",
@@ -54,6 +57,7 @@ function Results({
   const ui = useCopy();
   const india = useIndia();
 
+  const { data } = useOwner();
   const search = new URLSearchParams();
   for (const [k, v] of Object.entries(params))
     if (v !== "") search.set(k, String(v));
@@ -175,7 +179,9 @@ function Results({
                       <Button variant="ghost" onClick={view}>
                         {ui("Details")}
                       </Button>
-                      {row.archivedAt ? (
+                      {!data.permissions?.includes(
+                        row.archivedAt || !item ? "manage" : "adjust",
+                      ) ? null : row.archivedAt ? (
                         <Button onClick={() => open({ kind: "state", row })}>
                           {ui("Restore")}
                         </Button>
@@ -222,12 +228,40 @@ export default function Inventory() {
 
   const { data } = useOwner();
   const s = data.metrics.inventory;
+  const manage = data.permissions?.includes("manage"),
+    adjust = data.permissions?.includes("adjust");
+  const options = {
+    ...defaults,
+    sort: data.inventoryDefaults?.sort ?? "name",
+    limit: data.inventoryDefaults?.limit ?? 15,
+  };
   const [vault, enable] = useState<Vault>(),
     [count, changed] = useState(0);
   const [tab, setTab] = useState<Tab>("Inventory"),
     [focus, select] = useState<Focus>(),
     [edit, open] = useState<Edit>(),
-    [params, set] = useState(defaults);
+    [params, set] = useState(options);
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const filter = q.get("filter") ?? "";
+    set((prev) => ({
+      ...prev,
+      filter: [
+        "IN_STOCK",
+        "LOW_STOCK",
+        "OUT_OF_STOCK",
+        "expired",
+        "soon",
+      ].includes(filter)
+        ? filter
+        : "",
+      archived: q.get("archived") === "true" ? "true" : "false",
+      category: q.get("category") ?? "",
+      warningDays: q.get("warningDays") ?? "",
+    }));
+    type(q.get("q") ?? "");
+    if (q.get("add") === "1" && manage) open({ kind: "medicine" });
+  }, [manage]);
   const [search, type] = useState(""),
     [notice, tell] = useState(""),
     [revision, reload] = useState(0);
@@ -252,7 +286,7 @@ export default function Inventory() {
     setTab(t);
     select(undefined);
     type("");
-    set({ ...defaults, filter });
+    set({ ...options, filter });
   }
   function change(k: keyof typeof defaults, v: string) {
     set({ ...params, page: 1, [k]: v });
@@ -298,6 +332,7 @@ export default function Inventory() {
       >
         <div className="flex gap-2 flex-wrap">
           <Button
+            disabled={!adjust}
             variant="ghost"
             onClick={() => {
               navigate("Inventory");
@@ -312,7 +347,7 @@ export default function Inventory() {
             <PackagePlus size={18} />
             {ui("Add Stock")}
           </Button>
-          <Button onClick={() => open({ kind: "medicine" })}>
+          <Button disabled={!manage} onClick={() => open({ kind: "medicine" })}>
             <Plus size={18} />
             {ui("Add Medicine")}
           </Button>
@@ -390,6 +425,16 @@ export default function Inventory() {
           ) : (
             <>
               <Card className="filters p-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4 items-end">
+                {params.warningDays && (
+                  <button onClick={() => change("warningDays", "")}>
+                    {ui("Expiry warning in days")} · {params.warningDays} ×
+                  </button>
+                )}
+                {params.category && (
+                  <button onClick={() => change("category", "")}>
+                    {params.category} ×
+                  </button>
+                )}
                 <label className="min-w-0 sm:col-span-2">
                   <span className="flex items-center gap-2">
                     <Search size={16} />
@@ -497,7 +542,7 @@ export default function Inventory() {
           )}
         </>
       )}
-      {edit && (
+      {edit && (edit.kind === "move" ? adjust : manage) && (
         <Editor
           vault={vault}
           queued={() => {

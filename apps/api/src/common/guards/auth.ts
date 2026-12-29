@@ -1,3 +1,4 @@
+import { permissions } from "../../workspace/schema";
 import {
   Injectable,
   ExecutionContext,
@@ -165,6 +166,13 @@ export class TenantMembershipGuard {
       !(await this.store.tenants.exists({ _id: tenantId, status: "ACTIVE" }))
     )
       return false;
+    if (
+      m.role !== "PHARMACY_OWNER" &&
+      (!r.authorizedPharmacyId ||
+        String(m.pharmacyId) !== r.authorizedPharmacyId)
+    )
+      return false;
+    r.grants = permissions(m.role, m.permissions ?? []);
     r.tenantRole = m.role;
     return true;
   }
@@ -175,6 +183,12 @@ export class TenantRolesGuard {
   canActivate(c: ExecutionContext) {
     const roles = meta<Tenant[]>(this.reflector, "tenant", c),
       role = req(c).tenantRole;
+    if (role && role !== "PHARMACY_OWNER") {
+      const need = meta<string>(this.reflector, "capability", c);
+      return (
+        !!need && (need === "dashboard" || !!req(c).grants?.includes(need))
+      );
+    }
     return !roles || (!!role && roles.includes(role));
   }
 }

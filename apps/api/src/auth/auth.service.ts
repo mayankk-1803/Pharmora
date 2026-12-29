@@ -46,10 +46,7 @@ export class AuthService {
               "/" + this.settings.platformCode + "/super-admin",
           }
         : {}),
-      pharmacies:
-        u.onboardingStatus === "COMPLETED"
-          ? await this.pharmacies.list(id)
-          : [],
+      pharmacies: await this.pharmacies.list(id),
       fullName: u.fullName,
       email: u.email,
       phoneNumber: u.phoneNumber,

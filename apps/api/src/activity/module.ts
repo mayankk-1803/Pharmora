@@ -1,3 +1,4 @@
+import { Member, Permit } from "../management/scope";
 import {
   Body,
   Controller,
@@ -6,6 +7,7 @@ import {
   Param,
   Patch,
   Query,
+  Req,
 } from "@nestjs/common";
 import { BullModule } from "@nestjs/bullmq";
 import { ConfigService } from "@nestjs/config";
@@ -53,11 +55,16 @@ class ActivityController {
     return this.inbox.mark(o, id, b);
   }
   @Get("analytics")
+  @Permit("analytics")
   @ApiOperation({
     summary: "Daily counts within an inclusive India date range",
   })
-  report(@CurrentOwner() o: Owner, @Query() q: unknown) {
-    return this.reports.report(q, o);
+  report(
+    @Member() o: Owner,
+    @Query() q: unknown,
+    @Req() req: import("../common/types/auth").AuthRequest,
+  ) {
+    return this.reports.report(q, o, !!req.grants?.includes("inventory"));
   }
   @Get("activity")
   @ApiOperation({ summary: "Scoped audit event summaries" })

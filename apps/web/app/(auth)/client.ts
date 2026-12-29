@@ -15,7 +15,7 @@ export function destination(p: Profile) {
       /^\/[1-9]\d{5}\/super-admin$/.test(p.platformDestination)
       ? p.platformDestination
       : "/account/security"
-    : p.onboardingStatus === "PENDING"
+    : p.onboardingStatus === "PENDING" && !p.pharmacies.length
       ? "/onboarding"
       : p.pharmacies.length === 1 &&
           /^[1-9]\d{5}$/.test(p.pharmacies[0].adminCode)

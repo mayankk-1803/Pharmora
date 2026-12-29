@@ -175,6 +175,14 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
     try {
       const user = await api(mode, "POST", body, mode === "change-password");
       if (login) {
+        try {
+          sessionStorage.setItem(
+            "pharmora:workspace-entry",
+            String(Date.now()),
+          );
+        } catch {
+          /* Optional navigation preference. */
+        }
         location.replace(destination(user));
         return;
       }

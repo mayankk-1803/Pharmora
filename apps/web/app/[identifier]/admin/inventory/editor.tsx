@@ -282,11 +282,23 @@ export function Editor({
 }) {
   const ui = useCopy();
 
-  const { request } = useOwner();
+  const { request, data: workspace } = useOwner();
+  const prefs = workspace.inventoryDefaults;
   const ref = useRef<HTMLDialogElement>(null);
-  const { spec, title, path, note, record, extra } = describe(edit, ui);
+  const { spec, title, path, note, record, extra } = describe(
+    edit.kind === "move" && prefs?.fefo === false
+      ? { ...edit, item: { ...edit.item, fefo: undefined } }
+      : edit,
+    ui,
+  );
   const [values, set] = useState(() =>
-    initial(spec, record, edit.kind === "move" ? edit.type : undefined),
+    initial(
+      spec,
+      edit.kind === "attach" && prefs
+        ? { ...prefs, tracked: prefs.tracked ? "By batch" : "Untracked" }
+        : record,
+      edit.kind === "move" ? edit.type : undefined,
+    ),
   );
   const [dirty, mark] = useState(false),
     [busy, lock] = useState(false),
@@ -320,6 +332,13 @@ export function Editor({
   }
   async function submit(localCreatedAt?: number) {
     const local = localCreatedAt !== undefined;
+    if (
+      !local &&
+      edit.kind === "move" &&
+      prefs?.confirm &&
+      !confirm(ui("Confirm") + " · " + values.quantity + " · " + values.type)
+    )
+      return;
     if (busy) return;
     lock(true);
     fail(undefined);

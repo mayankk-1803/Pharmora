@@ -1,3 +1,4 @@
+import { Member, Permit } from "../management/scope";
 import {
   Controller,
   Get,
@@ -38,26 +39,29 @@ const filters = (...extra: string[]) =>
 class ComplianceController {
   constructor(private service: ComplianceService) {}
   @Get("summary")
+  @Permit("compliance")
   @ApiOperation({
     summary: "Current internal readiness and assessment coverage",
   })
-  summary(@CurrentOwner() o: Owner) {
+  summary(@Member() o: Owner) {
     return this.service.summary(o);
   }
   @Get("rules")
+  @Permit("compliance")
   @filters("q")
   @ApiOperation({
     summary: "Applicable rules, thresholds, versions and outcomes",
   })
-  rules(@CurrentOwner() o: Owner, @Query() q: unknown) {
+  rules(@Member() o: Owner, @Query() q: unknown) {
     return this.service.rules(o, q);
   }
   @Get("findings")
+  @Permit("compliance")
   @filters("q", "from", "to")
   @ApiOperation({
     summary: "Live recommendations filtered by due date in India",
   })
-  findings(@CurrentOwner() o: Owner, @Query() q: unknown) {
+  findings(@Member() o: Owner, @Query() q: unknown) {
     return this.service.findings(o, q);
   }
   @Post("assess")
@@ -75,18 +79,20 @@ class ComplianceController {
     return this.service.assess(o, body);
   }
   @Get("reports")
+  @Permit("compliance")
   @filters("from", "to")
   @ApiOperation({
     summary: "Assessment history by assessment date and recorded risks",
   })
-  history(@CurrentOwner() o: Owner, @Query() q: unknown) {
+  history(@Member() o: Owner, @Query() q: unknown) {
     return this.service.reports(o, q);
   }
   @Get("reports/:reportId")
+  @Permit("compliance")
   @ApiOperation({
     summary: "Saved snapshot with rule versions and recommendations",
   })
-  report(@CurrentOwner() o: Owner, @Param("reportId") id: string) {
+  report(@Member() o: Owner, @Param("reportId") id: string) {
     return this.service.report(o, id);
   }
 }

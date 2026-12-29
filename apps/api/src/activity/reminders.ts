@@ -179,7 +179,12 @@ export class Reminders extends WorkerHost {
       .lean();
     const prior = new Map(old.map((r) => [r.deduplicationKey, r]));
     for (const [key, a] of alerts) {
-      if (owner.muted.includes(a.type)) continue;
+      if (
+        owner.muted.includes(a.type) ||
+        (a.type === "inventory" &&
+          owner.muted.includes(key === "low" || key === "out" ? key : "expiry"))
+      )
+        continue;
       const existing = prior.get(key);
       const safeMetadata = { count: a.count, day: a.day };
       const expiresAt = new Date(now.getTime() + this.db.noticeDays * 86400000);

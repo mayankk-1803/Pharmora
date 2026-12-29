@@ -74,6 +74,7 @@ export class Notifications {
     );
     return this.db.connection.transaction(async () => {
       const result = await this.db.memberships.updateOne(membership(o), {
+        $inc: { noticeVersion: 1 },
         $set: { mutedNotifications: [...new Set(muted)] },
       });
       if (!result.matchedCount) throw stale();

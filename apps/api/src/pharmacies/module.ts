@@ -38,9 +38,27 @@ export class Pharmacies {
     private tenants: Tenants,
   ) {}
   async list(userId: string): Promise<Choice[]> {
+    const owned = await this.tenants.owned(userId);
+    const teams = await this.db.memberships
+      .find({
+        userId,
+        status: "ACTIVE",
+        role: { $in: ["STAFF", "PHARMACIST"] },
+        pharmacyId: { $ne: null },
+      })
+      .lean();
+    const active = await this.db.tenants.distinct("_id", {
+      _id: { $in: teams.map((t) => t.tenantId) },
+      status: "ACTIVE",
+    });
     return this.db.pharmacies
       .find({
-        tenantId: { $in: await this.tenants.owned(userId) },
+        $or: [
+          { tenantId: { $in: owned } },
+          ...teams
+            .filter((t) => active.some((a) => String(a) === String(t.tenantId)))
+            .map((t) => ({ _id: t.pharmacyId, tenantId: t.tenantId })),
+        ],
         status: "ACTIVE",
       })
       .select("name adminCode -_id")

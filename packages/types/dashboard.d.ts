@@ -1,5 +1,33 @@
 import type { Completion, Summary } from "./management";
+export type Preferences = {
+  landing: string;
+  timezone: string;
+  date: "short" | "medium" | "long";
+  clock: string;
+  currency: string;
+  theme: "system" | "dark" | "light";
+  density: string;
+  collapsed: boolean;
+  reduce: boolean;
+  locale: string;
+  charts: string[];
+};
+export type InventoryPreferences = {
+  threshold: number;
+  warningDays: number;
+  tracked: boolean;
+  fefo: boolean;
+  visible: boolean;
+  sort: string;
+  limit: number;
+  confirm: boolean;
+};
 export interface Dashboard {
+  role?: "PHARMACY_OWNER" | "PHARMACIST" | "STAFF";
+  permissions?: string[];
+  preferences?: Preferences | null;
+  inventoryDefaults?: InventoryPreferences;
+  pending?: number;
   summary: Summary;
   completion: Completion;
   logo: string | null;

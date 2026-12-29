@@ -378,6 +378,12 @@ export class WebsiteService {
         section: page,
         qr,
         version: String(site.currentVersionId),
+        matched:
+          search?.q.trim() && search.page === 1
+            ? data.medicines?.items.find(
+                (m) => m.name.toLowerCase() === search.q.trim().toLowerCase(),
+              )?.name
+            : undefined,
         search: !!search?.q.trim() && search.page === 1,
       });
     }

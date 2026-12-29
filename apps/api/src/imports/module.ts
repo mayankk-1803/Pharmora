@@ -1,3 +1,4 @@
+import { Permit, Member } from "../management/scope";
 import {
   Body,
   Controller,
@@ -28,7 +29,7 @@ import { TenantRoles } from "../common/decorators/auth";
 import { StoreModule } from "../auth/store";
 import { CatalogueModule, InventoryModule } from "../inventory/module";
 import { RedisModule } from "../redis/redis";
-import { CurrentOwner, parse, type Owner } from "../management/scope";
+import { parse, type Owner } from "../management/scope";
 import type { Upload } from "../media/files";
 import { UploadCapacity } from "../media/module";
 import { limit } from "./extract";
@@ -54,6 +55,7 @@ const download = (data: Buffer, name: string) =>
 @ApiCookieAuth("pa")
 @ApiTags("Smart Import")
 @ApiParam({ name: "adminCode", type: String })
+@Permit("imports")
 @TenantRoles("PHARMACY_OWNER")
 @Controller("pharmacies/:adminCode/imports")
 class ImportController {
@@ -76,7 +78,7 @@ class ImportController {
     }),
   )
   upload(
-    @CurrentOwner() o: Owner,
+    @Member() o: Owner,
     @Param("mode") mode: string,
     @UploadedFile() file: Upload,
   ) {
@@ -84,7 +86,7 @@ class ImportController {
   }
   @Get()
   @ApiOperation({ summary: "Import history by page and limit" })
-  history(@CurrentOwner() o: Owner, @Query() q: unknown) {
+  history(@Member() o: Owner, @Query() q: unknown) {
     return this.service.history(o, q);
   }
   @Get("template/:format")
@@ -114,25 +116,25 @@ class ImportController {
   }
   @Get(":id")
   @ApiOperation({ summary: "Import status, counts and progress" })
-  get(@CurrentOwner() o: Owner, @Param("id") id: string) {
+  get(@Member() o: Owner, @Param("id") id: string) {
     return this.service.get(o, id);
   }
   @Get(":id/preview")
   @ApiOperation({ summary: "Private review with proposed changes" })
-  preview(@CurrentOwner() o: Owner, @Param("id") id: string) {
+  preview(@Member() o: Owner, @Param("id") id: string) {
     return this.service.review(o, id);
   }
   @Patch(":id/mapping")
   @body(mapping)
   @ApiOperation({ summary: "Remap original columns and validate again" })
-  map(@CurrentOwner() o: Owner, @Param("id") id: string, @Body() b: unknown) {
+  map(@Member() o: Owner, @Param("id") id: string, @Body() b: unknown) {
     return this.service.change(o, id, b);
   }
   @Patch(":id/rows/:number")
   @body(edit)
   @ApiOperation({ summary: "Replace or exclude one data row" })
   row(
-    @CurrentOwner() o: Owner,
+    @Member() o: Owner,
     @Param("id") id: string,
     @Param("number") n: string,
     @Body() b: unknown,
@@ -147,32 +149,24 @@ class ImportController {
   @Post(":id/approve")
   @body(approval)
   @ApiOperation({ summary: "Approve reviewed revision without posting stock" })
-  approve(
-    @CurrentOwner() o: Owner,
-    @Param("id") id: string,
-    @Body() b: unknown,
-  ) {
+  approve(@Member() o: Owner, @Param("id") id: string, @Body() b: unknown) {
     return this.service.transition(o, id, b, "approve");
   }
   @Post(":id/apply")
   @body(action)
   @ApiOperation({ summary: "Queue approved changes for application" })
-  apply(@CurrentOwner() o: Owner, @Param("id") id: string, @Body() b: unknown) {
+  apply(@Member() o: Owner, @Param("id") id: string, @Body() b: unknown) {
     return this.service.transition(o, id, b, "apply");
   }
   @Post(":id/cancel")
   @body(action)
   @ApiOperation({ summary: "Discard staging before application begins" })
-  cancel(
-    @CurrentOwner() o: Owner,
-    @Param("id") id: string,
-    @Body() b: unknown,
-  ) {
+  cancel(@Member() o: Owner, @Param("id") id: string, @Body() b: unknown) {
     return this.service.transition(o, id, b, "cancel");
   }
   @Get(":id/report")
   @ApiOperation({ summary: "Download validation and application errors" })
-  async report(@CurrentOwner() o: Owner, @Param("id") id: string) {
+  async report(@Member() o: Owner, @Param("id") id: string) {
     return download(await this.service.report(o, id), "import-errors.csv");
   }
 }

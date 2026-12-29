@@ -5,6 +5,10 @@ import { Bell, Settings2, CheckCheck } from "lucide-react";
 import { useCopy, useIndia } from "@/i18n/copy";
 import { useOwner, control } from "../controls";
 const text: Record<string, string> = {
+  STAFF_REVOKED: "Staff invitation revoked",
+  STAFF_INVITED: "Staff invitation created",
+  STAFF_RESENT: "Staff invitation resent",
+  STAFF_ACCEPTED: "Staff member joined",
   licencesDue: "Drug licence expiry or renewal approaching",
   licencesPast: "Drug licence date has passed",
   pharmacistsDue: "Pharmacist registration date approaching",
@@ -26,6 +30,10 @@ const text: Record<string, string> = {
   ADMIN_WEBSITES_RESTORE: "Website restored to unpublished status",
 };
 const topics: Record<string, string> = {
+  staff: "Staff invitations",
+  low: "Low stock",
+  out: "Out of stock",
+  expiry: "Medicine expiry",
   licences: "Drug Licences",
   pharmacists: "Pharmacists",
   inventory: "Medicine Inventory",

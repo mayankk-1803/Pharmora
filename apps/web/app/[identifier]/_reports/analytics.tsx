@@ -1,4 +1,6 @@
 "use client";
+import dynamic from "next/dynamic";
+const Chart = dynamic(() => import("./charts"), { ssr: false });
 import { useEffect, useState } from "react";
 import { useCopy, useIndia } from "@/i18n/copy";
 import { useNow } from "next-intl";
@@ -27,11 +29,13 @@ function Periods({
   from,
   to,
   platform,
+  reduce,
 }: {
   report: Report;
   from: string;
   to: string;
   platform: boolean;
+  reduce?: boolean;
 }) {
   const ui = useCopy(),
     india = useIndia();
@@ -75,11 +79,11 @@ function Periods({
   const stock = report.inventory;
   return (
     <>
-      <div className="grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
+      <div className="flex gap-2 overflow-x-auto pb-2">
         {keys.map((k) => (
           <button
             key={k}
-            className="text-left rounded-2xl border bg-card p-4 aria-pressed:ring-2 ring-primary"
+            className="text-left min-w-36 rounded-xl p-3 aria-pressed:bg-card aria-pressed:shadow-sm border-b-2 border-transparent aria-pressed:border-primary"
             aria-pressed={measure === k}
             onClick={() => select(k)}
           >
@@ -109,34 +113,19 @@ function Periods({
             {ui("No activity for this metric in the selected period.")}
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <div className="flex gap-2 min-w-full w-max border-b">
-              {entries.map(([day, value]) => {
-                const formatted = india.date(
-                  day.length === 7 ? day + "-01" : day,
-                  day.length === 7
-                    ? { month: "short", year: "2-digit" }
-                    : { day: "numeric", month: "short" },
-                );
-                return (
-                  <div
-                    key={day}
-                    className="min-w-14 flex-1 text-center text-xs flex flex-col justify-end gap-1 h-56"
-                    title={day + " · " + value}
-                  >
-                    <strong>{india.number(value)}</strong>
-                    <div
-                      className="report-bar bg-primary rounded-t-md mx-auto w-8"
-                      style={{
-                        height: value ? Math.max(3, (160 * value) / max) : 0,
-                      }}
-                    />
-                    <span className="text-secondary pb-2">{formatted}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          <Chart
+            reduce={reduce}
+            key={mode + measure}
+            mode={
+              measure === "QR visits"
+                ? "line"
+                : measure === "Website visits" || measure === "Active tenants"
+                  ? "area"
+                  : "bars"
+            }
+            rows={entries.map(([name, value]) => ({ name, value }))}
+            fields={{ value: ui(measure) }}
+          />
         )}
         <p className="text-sm text-secondary">
           {ui(
@@ -218,9 +207,11 @@ function Periods({
 export function Analytics({
   call,
   platform = false,
+  reduce,
 }: {
   call: <T>(path: string) => Promise<T>;
   platform?: boolean;
+  reduce?: boolean;
 }) {
   const ui = useCopy(),
     now = useNow().getTime(),
@@ -292,7 +283,12 @@ export function Analytics({
           {ui("Unable to load. Select up to 366 days and retry.")}
         </p>
       ) : report ? (
-        <Periods report={report} {...range} platform={platform} />
+        <Periods
+          report={report}
+          {...range}
+          platform={platform}
+          reduce={reduce}
+        />
       ) : (
         <p role="status">{ui("Loading records")}</p>
       )}

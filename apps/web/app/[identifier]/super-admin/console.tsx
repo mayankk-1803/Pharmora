@@ -23,6 +23,7 @@ import {
   ShieldCheck,
   RefreshCw,
 } from "lucide-react";
+import { Counter } from "../../motion";
 import { Card, Skeleton, useTheme } from "@pharmora/ui";
 import { useCopy, useIndia } from "@/i18n/copy";
 import { api, destination, type Profile } from "../../(auth)/client";
@@ -276,14 +277,14 @@ function Overview({ call, settings }: { call: Call; settings: boolean }) {
         </Card>
       ) : (
         <>
-          <div className="metrics grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4 rounded-2xl p-5 bg-card">
             {Object.entries(summary.metrics).map(([k, v]) => (
-              <Card key={k} className="p-4">
+              <div key={k} className="pl-4 border-l-2 border-primary/40">
                 <p className="text-sm text-secondary">{ui(k)}</p>
                 <strong className="block mt-2 text-2xl tabular-nums">
-                  {india.number(v)}
+                  <Counter value={String(v)} />
                 </strong>
-              </Card>
+              </div>
             ))}
           </div>
           <Analytics call={call} platform />
@@ -293,9 +294,9 @@ function Overview({ call, settings }: { call: Call; settings: boolean }) {
             {summary.activity.map((a, i) => (
               <div
                 key={i}
-                className="flex flex-wrap justify-between gap-2 py-3 border-t text-sm"
+                className="flex flex-wrap justify-between gap-2 py-3 pl-4 ml-2 border-l-2 border-primary/30 text-sm"
               >
-                <span>{ui(a.event.replaceAll("_", " "))}</span>
+                <span>●　{ui(a.event.replaceAll("_", " "))}</span>
                 <time className="text-secondary">
                   {india.stamp(a.createdAt)}
                 </time>

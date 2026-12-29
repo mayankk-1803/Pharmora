@@ -1,3 +1,6 @@
+import type { Tenant } from "../common/types/auth";
+import { general, inventoryDefaults, defaults } from "../workspace/schema";
+import { pharmacy, type Owner } from "../management/scope";
 import { ComplianceService } from "../compliance/service";
 import { InventoryService } from "../inventory/service";
 import { Records } from "../management/records";
@@ -16,6 +19,15 @@ const legacy: Record<string, string> = {
 
 const events: Record<string, string> = {
   ...legacy,
+  STAFF_INVITED: "Staff invitation created",
+  STAFF_RESENT: "Staff invitation resent",
+  STAFF_REVOKED: "Staff invitation revoked",
+  STAFF_ACCEPTED: "Staff member joined",
+  STAFF_SUSPEND: "Staff access suspended",
+  STAFF_REACTIVATE: "Staff access restored",
+  STAFF_REMOVE: "Staff access removed",
+  STAFF_EDIT: "Staff permissions updated",
+  SETTINGS_UPDATED: "Settings updated",
   QR_SETTINGS_SAVED: "QR preferences saved",
   WEBSITE_PUBLISHED: "Website published",
   WEBSITE_UPDATED: "Website updates published",
@@ -107,6 +119,77 @@ export class DashboardService {
     private inventory: InventoryService,
     private compliance: ComplianceService,
   ) {}
+  async workspace(
+    o: Owner,
+    adminCode: string,
+    role: Tenant,
+    permissions: string[],
+  ) {
+    const owner = role === "PHARMACY_OWNER",
+      who = { ...o.scope, userId: o.userId };
+    const [prefs, settings, pending] = await Promise.all([
+      owner ? this.db.preferences.findOne(who).lean() : null,
+      permissions.includes("inventory")
+        ? this.db.workspaceSettings.findOne(o.scope).lean()
+        : null,
+      owner
+        ? this.db.invitations.countDocuments({
+            ...o.scope,
+            status: "PENDING",
+            expiresAt: { $gt: new Date() },
+          })
+        : null,
+    ]);
+    await this.db.memberships.updateOne(
+      {
+        tenantId: o.scope.tenantId,
+        userId: o.userId,
+        status: "ACTIVE",
+        role,
+        $or: [
+          { lastActiveAt: null },
+          { lastActiveAt: { $lt: new Date(Date.now() - 300000) } },
+        ],
+      },
+      { $set: { lastActiveAt: new Date() } },
+      { timestamps: false },
+    );
+    const common = {
+      role,
+      permissions,
+      ...(permissions.includes("inventory")
+        ? {
+            inventoryDefaults: settings
+              ? inventoryDefaults.parse(settings.inventory)
+              : defaults,
+          }
+        : {}),
+    };
+    if (owner)
+      return {
+        ...(await this.read(o.scope.tenantId, adminCode, o.userId)),
+        ...common,
+        pending,
+        preferences: prefs ? general.parse(prefs.values) : null,
+      };
+    const p = await this.db.pharmacies
+      .findOne(pharmacy(o))
+      .select("name pharmacyType adminCode -_id")
+      .lean();
+    if (!p) throw new ForbiddenException();
+    return {
+      ...common,
+      pharmacy: p,
+      metrics: {
+        ...(permissions.includes("inventory")
+          ? { inventory: await this.inventory.summary(o.scope) }
+          : {}),
+        ...(permissions.includes("compliance")
+          ? { compliance: await this.compliance.metrics(o) }
+          : {}),
+      },
+    };
+  }
   async read(
     tenantId: string,
     adminCode: string,
@@ -152,7 +235,7 @@ export class DashboardService {
         ),
         this.inventory.summary({ tenantId, pharmacyId: String(p._id) }),
         this.compliance
-          .metrics({ scope: { tenantId, pharmacyId: String(p._id) }, userId })
+          .summary({ scope: { tenantId, pharmacyId: String(p._id) }, userId })
           .catch(() => null),
         this.db.assets
           .findOne({
