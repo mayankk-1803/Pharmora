@@ -121,7 +121,13 @@ function workbook(data: Buffer) {
 }
 async function excel(bytes: Buffer) {
   const book = new ExcelJS.Workbook();
-  await book.xlsx.load(workbook(bytes) as Parameters<typeof book.xlsx.load>[0]);
+  const sanitized = workbook(bytes);
+  await book.xlsx.load(
+    sanitized.buffer.slice(
+      sanitized.byteOffset,
+      sanitized.byteOffset + sanitized.byteLength,
+    ),
+  );
   if (book.worksheets.length !== 1)
     throw reject("Upload one worksheet at a time.");
   const sheet = book.worksheets[0],

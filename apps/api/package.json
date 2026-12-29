@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "provision": "node -r ts-node/register src/auth/provision.ts",
-    "dev": "node --watch -r ts-node/register src/main.ts",
+    "dev": "node dev.cjs",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",

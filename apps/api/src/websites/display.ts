@@ -152,7 +152,7 @@ export class DisplayService {
       owner,
       kind: d.kind,
       slot: d.kind === "profile" ? "logo" : "photo",
-      phase: "ATTACHED",
+      phase: "ATTACHED" as const,
     };
     const image =
       d.kind === "licences"

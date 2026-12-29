@@ -1,5 +1,9 @@
 # Module 14 — Hindi & English Localization
 
+## Pre-Module 15 compilation and startup maintenance
+
+Both application type checks passed with `tsc --noEmit`. Fixed literal types in the shared disclosure media filter and import job filters, passed the exact sanitized workbook byte range to ExcelJS, and scoped Windows API watching to prevent repeated restarts. Next.js on 3400 and NestJS on 3401 returned HTTP 200 for the homepage and dependency health respectively. Health checked Atlas (`pharmora_dev`) and Redis. Direct and proxied signed-out session-state responses matched with HTTP 200. No automated tests ran. Module-level verification remains deferred.
+
 **Implemented in source · Verification deferred**
 
 14 of 19 main modules implemented (73.7%). Including Module 02.1, 15 stages are implemented. Five main modules remain.

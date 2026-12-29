@@ -47,7 +47,7 @@ export const stage = (scope: Scope, id: string) => ({
   pharmacyId: scope.pharmacyId,
   importId: objectId(id),
 });
-export const active = ["UPLOADED", "PROCESSING", "APPLYING"];
+export const active = ["UPLOADED", "PROCESSING", "APPLYING"] as const;
 export const expired = () =>
   new InputError("file", "Staging expired. Upload a new file.");
 @Injectable()

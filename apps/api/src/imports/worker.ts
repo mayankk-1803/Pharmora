@@ -208,7 +208,7 @@ export class ImportWorker extends WorkerHost {
       const row = review.rows[i];
       const checkpoint = {
         ...where(t),
-        status: "APPLYING",
+        status: "APPLYING" as const,
         processedRows: i,
         approvedBy: o.userId,
       };

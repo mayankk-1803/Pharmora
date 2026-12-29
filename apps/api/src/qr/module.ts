@@ -19,7 +19,7 @@ import {
   ApiParam,
   ApiTags,
 } from "@nestjs/swagger";
-import type { z } from "zod";
+import { z } from "zod";
 import { Store, StoreModule } from "../auth/store";
 import { TenantRoles } from "../common/decorators/auth";
 import {
