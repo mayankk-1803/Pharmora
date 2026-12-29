@@ -5,6 +5,7 @@ export default async function sitemap() {
   const entries = ["/", "/privacy", "/terms"].map((path) => ({
     url: base + path,
   }));
+  if (process.env.PHARMORA_FRONTEND_ONLY === "true") return entries;
   for (let page = 1; page <= 100000; page++) {
     try {
       const res = await fetch(

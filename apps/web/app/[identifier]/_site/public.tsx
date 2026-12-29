@@ -19,6 +19,7 @@ const load = cache(
     params: string,
     qr: boolean,
   ): Promise<PharmacySite> => {
+    if (!process.env.API_INTERNAL_URL) throw Error("Pharmacy unavailable");
     const response = await fetch(
       process.env.API_INTERNAL_URL +
         "/api/v1/public/pharmacies/" +

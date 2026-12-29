@@ -1,4 +1,4 @@
-// Build-only adapter for Amplify Hosting's version 1 deployment specification.
+// Shared deployment checks for Gen 3 and the classic Hosting v1 adapter.
 import { execFileSync } from "node:child_process";
 import {
   cpSync,
@@ -12,6 +12,14 @@ import {
 import { join, resolve } from "node:path";
 
 const env = process.env;
+const gen3 = process.argv[2] === "--gen3";
+const staging = env.PHARMORA_DEPLOY_MODE === "frontend-only-staging";
+if (
+  !staging &&
+  env.PHARMORA_DEPLOY_MODE !== undefined &&
+  env.PHARMORA_DEPLOY_MODE !== "production"
+)
+  throw Error("Invalid PHARMORA_DEPLOY_MODE");
 const root = "apps/web";
 const app = resolve(root);
 const output = join(app, ".amplify-hosting");
@@ -21,7 +29,7 @@ const next = join(app, ".next");
 const json = (file) => JSON.parse(readFileSync(file, "utf8"));
 
 if (
-  env.AMPLIFY_MONOREPO_APP_ROOT !== root ||
+  (!gen3 && env.AMPLIFY_MONOREPO_APP_ROOT !== root) ||
   !existsSync(join(app, "next.config.ts"))
 )
   throw Error(
@@ -34,6 +42,7 @@ if (
   throw Error("Use Linux with Node.js 24 for the Amplify bundle");
 for (const key of ["NEXT_PUBLIC_APP_URL", "API_INTERNAL_URL"]) {
   const value = env[key];
+  if (staging && key === "API_INTERNAL_URL" && value === undefined) continue;
   if (
     !value?.startsWith("https://") ||
     !URL.canParse(value) ||
@@ -43,7 +52,9 @@ for (const key of ["NEXT_PUBLIC_APP_URL", "API_INTERNAL_URL"]) {
 }
 if (env.NEXT_PUBLIC_APP_URL === env.API_INTERNAL_URL)
   throw Error("Backend origin must be distinct to prevent a proxy loop");
-if (!/^[a-f0-9]{64}$/.test(env.PLATFORM_ROUTE_DIGEST ?? ""))
+if (staging && env.API_INTERNAL_URL !== undefined)
+  throw Error("Remove API_INTERNAL_URL for frontend-only staging");
+if (!staging && !/^[a-f0-9]{64}$/.test(env.PLATFORM_ROUTE_DIGEST ?? ""))
   throw Error("Invalid PLATFORM_ROUTE_DIGEST");
 if (
   env.NEXT_PUBLIC_API_BASE_URL !== "/api/v1" ||
@@ -58,6 +69,20 @@ if (
   throw Error(
     "Build Amplify from a clean checkout without local environment files",
   );
+if (gen3) {
+  execFileSync("npx", ["--yes", "@aws-amplifygen3/adapter-nextjs@1.1.1"], {
+    cwd: app,
+    stdio: "inherit",
+    env: {
+      ...env,
+      pnpm_config_verify_deps_before_run: "false",
+      NEXT_TELEMETRY_DISABLED: "1",
+    },
+  });
+  if (!existsSync(join(app, ".amplify", "deployment-manifest.json")))
+    throw Error("Missing Amplify Gen 3 output");
+  process.exit(0);
+}
 if (existsSync(output))
   throw Error("Use a clean output directory for Amplify packaging");
 
@@ -96,7 +121,7 @@ const runtime = {
   NODE_ENV: "production",
   NEXT_TELEMETRY_DISABLED: "1",
   API_INTERNAL_URL: env.API_INTERNAL_URL,
-  PLATFORM_ROUTE_DIGEST: env.PLATFORM_ROUTE_DIGEST,
+  PLATFORM_ROUTE_DIGEST: staging ? undefined : env.PLATFORM_ROUTE_DIGEST,
   NEXT_PUBLIC_APP_URL: env.NEXT_PUBLIC_APP_URL,
   NEXT_PUBLIC_APP_NAME: env.NEXT_PUBLIC_APP_NAME,
   NEXT_PUBLIC_API_BASE_URL: "/api/v1",

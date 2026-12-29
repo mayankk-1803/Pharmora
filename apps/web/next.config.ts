@@ -7,6 +7,8 @@ const config = {
     output: "standalone" as const,
     outputFileTracingRoot: path.resolve(__dirname, "../.."),
   }),
+  // Freeze the mode in the artifact, including proxy and sitemap code.
+  env: { PHARMORA_FRONTEND_ONLY: api ? "false" : "true" },
   poweredByHeader: false,
   async headers() {
     return [
@@ -35,6 +37,7 @@ const config = {
     ];
   },
   async rewrites() {
+    if (!api) return [];
     return [{ source: "/api/v1/:path*", destination: api + "/api/v1/:path*" }];
   },
 };

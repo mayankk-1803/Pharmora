@@ -468,3 +468,9 @@ Local preparation complete. See [Amplify deployment guide](docs/AWS_AMPLIFY_DEPL
 Frontend typecheck, YAML parsing, Linux Node 24 frozen install and production SSR build passed with synthetic configuration. Compute size was 39,741,354 bytes. The packaged server started offline as non-root on a read-only filesystem. Compose resolved only redis and api. No automated test cases, AWS deployment, production database access, commit or push.
 
 Release pending assigned HTTPS origins, backend provisioning, AWS custom bundle acceptance, live proxy/session and dynamic route verification, and a verified large-file route. Hosting compute's 5.72 MB response ceiling is below the 10 MiB document allowance. Module 19 remains untouched.
+
+## Amplify frontend-only staging fix
+
+Added explicit PHARMORA_DEPLOY_MODE=frontend-only-staging, disabled the backend rewrite and dynamic sitemap fetch in that mode, and added localized unavailable pages and API 503 responses. Connected Amplify builds still require a distinct HTTPS backend origin and platform route digest. The Gen 3 wrapper now uses the official Next.js adapter 1.1.1 with apps/web/.amplify output. Classic Hosting retains amplify.yml and its separate artifact. See docs/AWS_AMPLIFY_DEPLOYMENT.md for exact console settings.
+
+Linux Node 24 staging typecheck and both production builds passed without a backend URL or route digest. Gen 3 produced deployment-manifest.json with Next 16.5.3 and Proxy. AWS runtime, live navigation and future Lightsail connectivity remain unverified. No automated tests or AWS changes.

@@ -12,6 +12,7 @@
       ],
       "env": [
         "API_INTERNAL_URL",
+        "PHARMORA_DEPLOY_MODE",
         "NEXT_PUBLIC_APP_NAME",
         "NEXT_PUBLIC_APP_URL",
         "NEXT_PUBLIC_API_BASE_URL",
