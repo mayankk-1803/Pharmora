@@ -2,6 +2,8 @@ packages:
   - apps/*
   - packages/*
 allowBuilds:
+  "@swc/core": false
+  tesseract.js: false
   "@nestjs/core": false
   msgpackr-extract: false
   sharp: true

@@ -1,7 +1,12 @@
 import createNextIntlPlugin from "next-intl/plugin";
+import path from "node:path";
 import { validateWeb } from "../../packages/validation/index";
 const api = validateWeb(process.env);
 const config = {
+  ...(process.env.PHARMORA_STANDALONE === "true" && {
+    output: "standalone" as const,
+    outputFileTracingRoot: path.resolve(__dirname, "../.."),
+  }),
   poweredByHeader: false,
   async headers() {
     return [

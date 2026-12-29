@@ -93,7 +93,7 @@ export default function Chart({
         {hindi ? "अभी कोई आँकड़ा नहीं है।" : "No recorded activity."}
       </p>
     );
-  const slices = rows.map((r, i) => ({
+  const slices: (Row & { fill: string })[] = rows.map((r, i) => ({
     ...r,
     fill: radial && i === 1 ? "#94a3b844" : palette[i % 5],
   }));

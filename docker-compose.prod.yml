@@ -1,0 +1,98 @@
+name: pharmora-prod
+
+x-runtime: &runtime
+  init: true
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  redis:
+    <<: *runtime
+    image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    user: redis
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory-policy", "noeviction"]
+    volumes: ["redis-data:/data"]
+    networks: [queue]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    <<: *runtime
+    image: pharmora-api:phase01
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks: [app, queue]
+    expose: ["3401"]
+    stop_grace_period: 90s
+    environment:
+      NODE_ENV: production
+      PORT: "3401"
+      API_BIND_HOST: 0.0.0.0
+      FRONTEND_URL: ${NEXT_PUBLIC_APP_URL:?Set the public HTTPS origin}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      MONGODB_DB_NAME: pharmora
+      MONGODB_TEST_DB_NAME: pharmora_test
+      MONGODB_URI: ${MONGODB_URI:-}
+      SUPER_ADMIN_ROUTE_CODE: ${SUPER_ADMIN_ROUTE_CODE:-}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-}
+      JWT_ACCESS_EXPIRATION: "900"
+      JWT_ISSUER: pharmora
+      JWT_AUDIENCE: pharmora-web
+      REFRESH_TOKEN_EXPIRATION: "604800"
+      PASSWORD_RESET_EXPIRATION: "900"
+      EMAIL_VERIFICATION_EXPIRATION: "86400"
+      PASSWORD_MIN_LENGTH: "12"
+      COOKIE_SECURE: "true"
+      MAIL_PROVIDER: emailjs
+      EMAILJS_SERVICE_ID: ${EMAILJS_SERVICE_ID:-}
+      EMAILJS_PUBLIC_KEY: ${EMAILJS_PUBLIC_KEY:-}
+      EMAILJS_PRIVATE_KEY: ${EMAILJS_PRIVATE_KEY:-}
+      EMAILJS_VERIFICATION_TEMPLATE_ID: ${EMAILJS_VERIFICATION_TEMPLATE_ID:-}
+      EMAILJS_RESET_PASSWORD_TEMPLATE_ID: ${EMAILJS_RESET_PASSWORD_TEMPLATE_ID:-}
+      EMAILJS_SHARED_INVITATIONS: ${EMAILJS_SHARED_INVITATIONS:-false}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      CLOUDINARY_FOLDER_PREFIX: ${CLOUDINARY_FOLDER_PREFIX:-pharmora}
+      RECORD_REMINDER_DAYS: ${RECORD_REMINDER_DAYS:-30}
+      ANALYTICS_RETENTION_DAYS: ${ANALYTICS_RETENTION_DAYS:-365}
+      NOTIFICATION_RETENTION_DAYS: ${NOTIFICATION_RETENTION_DAYS:-90}
+      INVENTORY_STALE_DAYS: ${INVENTORY_STALE_DAYS:-7}
+
+  web:
+    <<: *runtime
+    image: pharmora-web:phase01
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?Set the public HTTPS origin}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports: ["127.0.0.1:3400:3400"]
+    networks: [app]
+    environment:
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
+      PLATFORM_ROUTE_DIGEST: ${PLATFORM_ROUTE_DIGEST:-}
+
+networks:
+  app: {}
+  queue:
+    internal: true
+volumes:
+  redis-data: {}

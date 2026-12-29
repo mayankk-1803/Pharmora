@@ -452,3 +452,11 @@ Corrected nullable membership grants and narrowed Mongoose role and status filte
 ## Public pharmacy directory cards
 
 The shared pharmacy homepage renderer and CSS module now use medicine.png, druglicense.png and pharmacist.png from apps/web/public. All four presets use the same localized links, preview navigation, responsive image frames and reduced-motion-aware GSAP entrance. No changes to tenant records, publishing, marketing or administration logic. No automated tests or Module 19 work. Visual verification remains pending.
+
+## AWS Phase 01 — local deployment preparation complete
+
+The clean main checkout at 6e29435 had development Compose and environment examples only. Added two multi-stage Dockerfiles, docker-compose.prod.yml, .dockerignore, .env.production.example and [AWS deployment notes](docs/AWS_DEPLOYMENT.md). Hardened Git exclusions, enabled standalone Next.js packaging and production-only API container binding, corrected chart typing and declared optional pnpm install-script policy.
+
+Both Compose configurations validated. The host Nest build and Linux AMD64 image builds for pharmora-api:phase01 and pharmora-web:phase01 passed. The isolated web server started. Native libraries loaded and OCR, PDFium and QR assets were present. No application test cases were generated or run. No production database, AWS resource, live deployment, commit or push. No Module 19 work.
+
+Ready for Phase 02 repository preparation. The origin remote already points at GitHub. Local checks found no obvious tracked credentials. Hosting controls and a full secret audit remain unverified. Before rollout, supply protected runtime settings, rebuild for the final HTTPS origin and verify the proxy, rate limits, services and backups in an authorized environment. Phase 02 has not started.

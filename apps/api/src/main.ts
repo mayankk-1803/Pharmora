@@ -53,6 +53,10 @@ async function bootstrap() {
   const c = app.get(ConfigService);
   configure(app, c.get("NODE_ENV") === "development");
   app.enableShutdownHooks();
-  await app.listen(c.getOrThrow<number>("PORT"), "127.0.0.1");
+  const host =
+    c.get("NODE_ENV") === "production" && c.get("API_BIND_HOST") === "0.0.0.0"
+      ? "0.0.0.0"
+      : "127.0.0.1";
+  await app.listen(c.getOrThrow<number>("PORT"), host);
 }
 if (require.main === module) void bootstrap();
