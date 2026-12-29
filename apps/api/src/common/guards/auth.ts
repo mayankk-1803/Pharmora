@@ -18,6 +18,17 @@ const req = (c: ExecutionContext) => c.switchToHttp().getRequest<AuthRequest>();
 function meta<T>(r: Reflector, key: string, c: ExecutionContext) {
   return r.getAllAndOverride<T>(key, [c.getHandler(), c.getClass()]);
 }
+function unsafeInput(value: unknown, depth = 0): boolean {
+  if (depth > 24) return true;
+  if (value === null || typeof value !== "object") return false;
+  return Object.entries(value).some(
+    ([k, v]) =>
+      k.startsWith("$") ||
+      k.includes(".") ||
+      ["__proto__", "constructor", "prototype"].includes(k) ||
+      unsafeInput(v, depth + 1),
+  );
+}
 @Injectable()
 export class JwtAuthGuard {
   constructor(
@@ -29,8 +40,14 @@ export class JwtAuthGuard {
   async canActivate(c: ExecutionContext) {
     const r = req(c),
       s = this.config.getOrThrow<Settings>("security");
+    if (unsafeInput(r.query) || unsafeInput(r.body))
+      throw new HttpException("Invalid input", 400);
     if (!["GET", "HEAD", "OPTIONS"].includes(r.method)) {
-      if (r.headers.origin !== s.origin || r.headers["x-pharmora"] !== "1")
+      if (
+        r.headers["sec-fetch-site"] === "cross-site" ||
+        r.headers.origin !== s.origin ||
+        r.headers["x-pharmora"] !== "1"
+      )
         throw new ForbiddenException();
       const action = c.getHandler().name;
       const prefix =
@@ -60,8 +77,13 @@ export class JwtAuthGuard {
     if (
       typeof claims === "string" ||
       !claims.exp ||
-      !claims.sub ||
-      typeof claims.sid !== "string"
+      typeof claims.sub !== "string" ||
+      !/^[a-f0-9]{24}$/.test(claims.sub) ||
+      typeof claims.sid !== "string" ||
+      !/^[a-f0-9]{24}$/.test(claims.sid) ||
+      typeof claims.iat !== "number" ||
+      claims.exp <= claims.iat ||
+      claims.exp - claims.iat > s.access
     )
       throw new UnauthorizedException();
     const [session, user] = await Promise.all([
@@ -71,11 +93,13 @@ export class JwtAuthGuard {
         revokedAt: null,
         expiresAt: { $gt: new Date() },
       }),
-      this.store.users.findOne({
-        _id: claims.sub,
-        status: "ACTIVE",
-        emailVerifiedAt: { $ne: null },
-      }),
+      this.store.users
+        .findOne({
+          _id: claims.sub,
+          status: "ACTIVE",
+          emailVerifiedAt: { $ne: null },
+        })
+        .select("platformRole"),
     ]);
     if (r.headers["x-profile"] && r.headers["x-profile"] !== user?.id)
       throw new ForbiddenException();
@@ -114,7 +138,11 @@ export class TenantMembershipGuard {
       const pharmacy = await this.store.pharmacies
         .findOne({ adminCode: code, status: "ACTIVE" })
         .select("tenantId");
-      if (!pharmacy) return false;
+      if (
+        !pharmacy ||
+        (tenantId !== undefined && tenantId !== pharmacy.tenantId.toString())
+      )
+        return false;
       tenantId = pharmacy.tenantId.toString();
       r.authorizedTenantId = tenantId;
       r.authorizedPharmacyId = pharmacy.id;

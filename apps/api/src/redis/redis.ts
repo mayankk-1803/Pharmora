@@ -29,6 +29,17 @@ export class RedisService {
     );
     return Number(count) <= max;
   }
+  async issueView(key: string, grant: string) {
+    if ((await this.client.set(key, grant, "EX", 300, "NX")) !== "OK")
+      throw Error("Ticket unavailable");
+  }
+  async takeView(key: string) {
+    return this.client.eval(
+      "local v=redis.call('GET',KEYS[1]); if v then redis.call('DEL',KEYS[1]) end; return v",
+      1,
+      key,
+    );
+  }
   async reserveMailSlot(key: string) {
     return (await this.client.set(key, "1", "PX", 1100, "NX")) === "OK";
   }
@@ -39,8 +50,10 @@ export class RedisService {
       return false;
     }
   }
-  onModuleDestroy() {
-    this.client.disconnect();
+  async onModuleDestroy() {
+    if (this.client.status === "ready")
+      await this.client.quit().catch(() => this.client.disconnect());
+    else this.client.disconnect();
   }
 }
 @Module({

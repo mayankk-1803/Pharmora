@@ -53,14 +53,18 @@ export function useResource<T>(path: string) {
   }>();
   useEffect(() => {
     let live = true;
-    request<T>(path)
-      .then((value) => {
-        if (live) set({ path, n, value });
-      })
-      .catch((e) => {
-        if (live) set({ path, n, error: message(e) });
-      });
+    // Skip a superseded render before issuing the GET.
+    const timer = window.setTimeout(() => {
+      request<T>(path)
+        .then((value) => {
+          if (live) set({ path, n, value });
+        })
+        .catch((e) => {
+          if (live) set({ path, n, error: message(e) });
+        });
+    }, 0);
     return () => {
+      window.clearTimeout(timer);
       live = false;
     };
   }, [n, path, request]);
@@ -110,7 +114,7 @@ export function useDirty(dirty: boolean) {
       window.removeEventListener("beforeunload", unload);
       document.removeEventListener("click", guard, true);
     };
-  }, [dirty]);
+  }, [dirty, ui]);
 }
 export function message(e: unknown) {
   return e instanceof FieldError

@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { PDFDocument, PDFDict, PDFName } from "pdf-lib";
+import { PDFDocument, PDFDict, PDFName, PDFArray, PDFObject } from "pdf-lib";
 import { InputError } from "../management/scope";
 export const imageLimit = 5 * 1024 * 1024,
   documentLimit = 10 * 1024 * 1024;
@@ -24,9 +24,15 @@ async function pdf(data: Buffer) {
     updateMetadata: false,
   });
   if (!doc.getPageCount() || doc.getPageCount() > 200) throw invalid();
-  for (const [, obj] of doc.context.enumerateIndirectObjects()) {
+  let remaining = 100000;
+  function inspectObject(obj: PDFObject, depth: number) {
+    if (depth > 32 || --remaining < 0) throw invalid();
+    if (obj instanceof PDFArray) {
+      for (const child of obj.asArray()) inspectObject(child, depth + 1);
+    }
     const dict = obj instanceof PDFDict ? obj : "dict" in obj ? obj.dict : null;
     if (dict instanceof PDFDict) {
+      for (const [, child] of dict.entries()) inspectObject(child, depth + 1);
       for (const k of [
         "JS",
         "JavaScript",
@@ -39,6 +45,9 @@ async function pdf(data: Buffer) {
         "AcroForm",
         "A",
         "EF",
+        "EmbeddedFile",
+        "RichMediaContent",
+        "Collection",
       ])
         if (dict.has(PDFName.of(k))) throw invalid();
       if (
@@ -49,6 +58,8 @@ async function pdf(data: Buffer) {
         throw invalid();
     }
   }
+  for (const [, obj] of doc.context.enumerateIndirectObjects())
+    inspectObject(obj, 0);
 }
 export async function inspect(file: Upload, document: boolean) {
   if (!file?.buffer?.length) throw invalid();
@@ -58,6 +69,7 @@ export async function inspect(file: Upload, document: boolean) {
   const ext = originalname.split(".").pop()?.toLowerCase() ?? "";
   if (
     !originalname.includes(".") ||
+    !Object.hasOwn(formats, ext) ||
     formats[ext] !== mime ||
     (document ? ext === "webp" : ext === "pdf")
   )
@@ -88,6 +100,7 @@ export async function inspect(file: Upload, document: boolean) {
     )
       throw invalid();
     const output = await image
+      .timeout({ seconds: 10 })
       .rotate()
       .resize({
         width: document ? 4096 : 640,

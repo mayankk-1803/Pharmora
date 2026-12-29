@@ -213,7 +213,8 @@ export class AuthService {
   }
   async refresh(r: Request, res: Response) {
     const raw = parseCookie(r.headers.cookie || "").pr;
-    if (!raw) throw new UnauthorizedException();
+    if (!raw || !/^[A-Za-z0-9_-]{43}$/.test(raw))
+      throw new UnauthorizedException();
     const result = await this.db.connection.transaction(async () => {
       const old = await this.db.sessions.findOne({
         tokenHash: digest(raw),
@@ -224,7 +225,11 @@ export class AuthService {
       if (old.revokedAt) {
         if (old.replacedBySessionId) {
           await this.db.sessions.updateMany(
-            { sessionFamilyId: old.sessionFamilyId, revokedAt: null },
+            {
+              userId: old.userId,
+              sessionFamilyId: old.sessionFamilyId,
+              revokedAt: null,
+            },
             { revokedAt: new Date() },
           );
           await this.db.log("REFRESH_REUSE", id);
@@ -254,6 +259,7 @@ export class AuthService {
     return (
       await this.db.sessions
         .find({ userId: i.id, ...live() })
+        .select("userAgent createdAt expiresAt")
         .sort({ createdAt: -1 })
     ).map((s) => ({
       id: s.id,
@@ -266,8 +272,20 @@ export class AuthService {
   async revoke(i: Identity, id?: string, event = "SESSION_REVOKED") {
     if (id && !/^[a-f\d]{24}$/.test(id)) throw new NotFoundException();
     await this.db.connection.transaction(async () => {
+      // A refresh can replace the selected session while logout is in flight.
+      const selected = id
+        ? await this.db.sessions
+            .findOne({ _id: id, userId: i.id, expiresAt: { $gt: new Date() } })
+            .select("sessionFamilyId")
+            .lean()
+        : null;
+      if (id && !selected?.sessionFamilyId) throw new NotFoundException();
       const result = await this.db.sessions.updateMany(
-        { userId: i.id, ...live(), ...(id ? { _id: id } : {}) },
+        {
+          userId: i.id,
+          ...live(),
+          ...(selected ? { sessionFamilyId: selected.sessionFamilyId } : {}),
+        },
         { revokedAt: new Date() },
       );
       if (id && !result.matchedCount) throw new NotFoundException();

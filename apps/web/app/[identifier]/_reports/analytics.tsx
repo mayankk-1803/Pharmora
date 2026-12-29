@@ -229,18 +229,24 @@ export function Analytics({
       from: date(now - 29 * 86400000),
       to: today,
     }),
-    [report, set] = useState<Report>(),
-    [error, fail] = useState(false);
+    [result, set] = useState<{
+      range: typeof range;
+      call: typeof call;
+      report?: Report;
+    }>();
+  const current =
+    result?.range === range && result.call === call ? result : undefined;
+  const report = current?.report,
+    error = current && !report;
   useEffect(() => {
     let live = true;
-    set(undefined);
-    fail(false);
+
     void call<Report>("analytics?" + new URLSearchParams(range))
       .then((data) => {
-        if (live) set(data);
+        if (live) set({ range, call, report: data });
       })
       .catch(() => {
-        if (live) fail(true);
+        if (live) set({ range, call });
       });
     return () => {
       live = false;

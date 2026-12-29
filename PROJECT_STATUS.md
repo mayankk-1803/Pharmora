@@ -1,3 +1,17 @@
+# Module 18 — Security & Performance Hardening
+
+**Implemented in source · Comprehensive verification deferred**
+
+18 of 19 main modules implemented (94.7%). Including Module 02.1, 19 stages are implemented.
+
+Hardened session revocation, request validation, public theme separation, CSP, uploads and offline drafts. Updated database index definitions, Redis tickets, reminder retention, responsive rendering and accessibility. Fixed stale route types and API compilation issues.
+
+Lint, type-checking and both builds passed. No automated tests were generated or run. The dependency advisory check was blocked. Live security, database, queue, device and performance verification remain outstanding. No deployment. Module 19 — Complete Testing & Production Deployment awaits explicit approval.
+
+[Implementation report, evidence, file inventory and remaining risks](docs/MODULE_18_REPORT.md)
+
+---
+
 # Module 17 — Notifications, Analytics & Audit Logs
 
 **Implemented in source · Verification deferred**

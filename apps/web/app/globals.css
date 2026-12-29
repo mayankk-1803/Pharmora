@@ -52,15 +52,18 @@ strong {
 }
 :lang(hi) {
   font-family: "Noto Sans Devanagari Variable", sans-serif;
+  line-height: 1.6;
 }
 :focus-visible {
-  outline: 3px solid var(--accent);
+  scroll-margin-block: 6rem;
+  outline: 3px solid var(--foreground);
   outline-offset: 4px;
 }
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
+    scroll-behavior: auto !important;
     animation: none !important;
     transition: none !important;
   }
@@ -126,6 +129,12 @@ html[lang="hi"] code {
   }
   body {
     overscroll-behavior-y: contain;
+  }
+}
+@media (max-width: 79.99rem) {
+  .stock-workspace tbody > tr {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 18rem;
   }
 }
 @media (pointer: coarse), (max-width: 640px) {

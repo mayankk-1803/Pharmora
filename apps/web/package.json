@@ -5,7 +5,7 @@
     "dev": "next dev -H 127.0.0.1 -p 3400",
     "build": "next build",
     "start": "next start -H 127.0.0.1 -p 3400",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@fontsource-variable/inter": "6.0.0",

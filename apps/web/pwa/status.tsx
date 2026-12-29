@@ -40,6 +40,7 @@ export function AppStatus() {
     let live = true,
       timer: number | undefined,
       seq = 0;
+    let unwatch: (() => void) | undefined;
     const check = async () => {
       window.clearTimeout(timer);
       const current = ++seq;
@@ -71,17 +72,18 @@ export function AppStatus() {
     window.addEventListener("offline", check);
     document.addEventListener("visibilitychange", check);
     if (secure && "serviceWorker" in navigator) {
-      showIos(
+      const safari =
         "standalone" in navigator &&
-          /Safari/.test(navigator.userAgent) &&
-          !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent),
-      );
+        /Safari/.test(navigator.userAgent) &&
+        !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
       standalone.addEventListener("change", mode);
       window.addEventListener("beforeinstallprompt", offered);
       window.addEventListener("appinstalled", done);
       void navigator.serviceWorker
         .register("/sw.js", { scope: "/", updateViaCache: "none" })
         .then((reg) => {
+          if (!live) return;
+          showIos(safari);
           const inspect = () => {
             if (!live) return;
             if (reg.waiting && navigator.serviceWorker.controller)
@@ -98,11 +100,13 @@ export function AppStatus() {
           };
           inspect();
           reg.addEventListener("updatefound", inspect);
+          unwatch = () => reg.removeEventListener("updatefound", inspect);
         })
         .catch(() => {});
     }
     return () => {
       live = false;
+      unwatch?.();
       window.clearTimeout(timer);
       window.removeEventListener("online", check);
       window.removeEventListener("offline", check);

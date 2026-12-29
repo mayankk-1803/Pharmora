@@ -48,7 +48,7 @@ export function objectId(value: string) {
     throw new InputError("id", "Invalid record identifier.");
   return value;
 }
-export function audit(
+export async function audit(
   db: Store,
   o: Owner,
   event: string,

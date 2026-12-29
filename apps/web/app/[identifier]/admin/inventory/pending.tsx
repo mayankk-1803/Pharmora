@@ -77,7 +77,7 @@ export function Pending({
     } catch {
       return;
     }
-    support(true);
+    let live = true;
     const reset = () => {
       display([]);
       enable(undefined);
@@ -87,10 +87,11 @@ export function Pending({
       display([]);
     };
     const resume = () => {
-      if (navigator.onLine && !document.hidden)
-        void optedIn(profile.id).then((enabled) => {
-          if (enabled) void check(false);
-        });
+      void optedIn(profile.id).then((enabled) => {
+        if (!live) return;
+        support(true);
+        if (enabled && navigator.onLine && !document.hidden) void check(false);
+      });
     };
     resume();
     const stop = watchAccount(() => {
@@ -101,6 +102,7 @@ export function Pending({
     window.addEventListener("offline", hide);
     document.addEventListener("visibilitychange", hide);
     return () => {
+      live = false;
       stop();
       window.removeEventListener("online", resume);
       window.removeEventListener("offline", hide);

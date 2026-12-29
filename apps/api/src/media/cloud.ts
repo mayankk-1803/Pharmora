@@ -70,6 +70,8 @@ export class Cloud {
   }
   async get(key: string, bytes: number) {
     this.check(key);
+    if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > 10 * 1024 * 1024)
+      throw new ServiceUnavailableException();
     const opts = this.options();
     // This delivery signature stays inside the API. The browser receives only bytes.
     const url = sdk.utils.private_download_url(key, "", {

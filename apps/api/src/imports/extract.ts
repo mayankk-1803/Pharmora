@@ -54,7 +54,14 @@ function workbook(data: Buffer) {
   let offset = data.readUInt32LE(end + 16),
     remaining = 12 * 1024 * 1024;
   const count = data.readUInt16LE(end + 10);
-  if (count > 200) throw reject();
+  if (
+    !count ||
+    count > 200 ||
+    offset + data.readUInt32LE(end + 12) !== end ||
+    data.readUInt32LE(end + 4) !== 0 ||
+    data.readUInt16LE(end + 8) !== count
+  )
+    throw reject();
   const files: Record<string, Uint8Array> = Object.create(null);
   for (let i = 0; i < count; i++) {
     if (
@@ -80,6 +87,14 @@ function workbook(data: Buffer) {
       data.readUInt32LE(local) !== 0x04034b50
     )
       throw reject();
+    if (
+      offset > end ||
+      data.readUInt16LE(local + 6) & 1 ||
+      data.readUInt16LE(local + 8) !== method ||
+      data.readUInt16LE(local + 26) !== n ||
+      data.toString("utf8", local + 30, local + 30 + n) !== name
+    )
+      throw reject();
     if (name.endsWith("/")) continue;
     if (
       !/\.(xml|rels)$/i.test(name) ||
@@ -93,6 +108,7 @@ function workbook(data: Buffer) {
       30 +
       data.readUInt16LE(local + 26) +
       data.readUInt16LE(local + 28);
+    if (start + length > data.readUInt32LE(end + 16)) throw reject();
     const raw = data.subarray(start, start + length);
     const xml =
       method === 8 ? inflateRawSync(raw, { maxOutputLength: size + 1 }) : raw;
@@ -100,7 +116,7 @@ function workbook(data: Buffer) {
     remaining -= size;
     const content = new TextDecoder("utf8", { fatal: true }).decode(xml);
     if (
-      /\0|<!DOCTYPE|<!ENTITY|macroEnabled|vbaProject|TargetMode\s*=\s*["']External|<(?:\w+:)?f(?:\s|\/|>)/i.test(
+      /\0|<!DOCTYPE|<!ENTITY|macroEnabled|vbaProject|<(?:\w+:)?(?:mergeCell|hyperlink|oleObject|externalReference)\b|TargetMode\s*=\s*["']External|<(?:\w+:)?f(?:\s|\/|>)/i.test(
         content,
       )
     )
@@ -108,14 +124,19 @@ function workbook(data: Buffer) {
         "Remove formulas, macros and external links. Paste values only.",
       );
     if (
-      /^xl\/worksheets\/sheet\d+.xml$/.test(name) &&
-      ((content.match(/<row\b/g)?.length ?? 0) > 101 ||
+      /^xl\/worksheets\/sheet\d+\.xml$/.test(name) &&
+      ((content.match(/<c\b/g)?.length ?? 0) > 4040 ||
+        (content.match(/<row\b/g)?.length ?? 0) > 101 ||
         /<(?:row|c)\b[^>]*\br="(?:[A-Z]{3,}\d+|[A-Z]*\d{4,})"/.test(content))
     )
       throw reject("Use up to 100 data rows and 40 columns.");
     files[name] = xml;
   }
-  if (!files["xl/workbook.xml"] || !files["[Content_Types].xml"])
+  if (
+    offset !== end ||
+    !files["xl/workbook.xml"] ||
+    !files["[Content_Types].xml"]
+  )
     throw reject();
   return Buffer.from(zipSync(files, { level: 0 }));
 }
@@ -172,6 +193,7 @@ async function scan(
     });
     async function read(image: sharp.Sharp) {
       const png = await image
+        .timeout({ seconds: 10 })
         .rotate()
         .resize({ width: 2600, height: 3000, fit: "inside" })
         .flatten({ background: "white" })
@@ -180,11 +202,13 @@ async function scan(
         .sharpen()
         .png()
         .toBuffer();
-      const { data } = await worker.recognize(
-        png,
-        {},
-        { blocks: true, text: true },
-      );
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const { data } = await Promise.race([
+        worker.recognize(png, {}, { blocks: true, text: true }),
+        new Promise<never>((_, fail) => {
+          timer = setTimeout(() => fail(reject()), 45000);
+        }),
+      ]).finally(() => clearTimeout(timer));
       for (const block of data.blocks ?? [])
         for (const paragraph of block.paragraphs)
           for (const line of paragraph.lines) {
@@ -229,25 +253,28 @@ async function scan(
             throw reject("Use one to five unencrypted scanned PDF pages.");
           for (let i = 0; i < pages; i++) {
             const page = doc.getPage(i);
-            const { originalWidth: w, originalHeight: h } =
-              page.getOriginalSize();
-            if (!(w > 0 && h > 0 && w < 5000 && h < 5000)) throw reject();
-            const bitmap = await page.render({
-              scale: Math.min(3, 2800 / Math.max(w, h)),
-              render: "bitmap",
-              colorSpace: "RGBA",
-              renderFormFields: false,
-            });
-            await read(
-              sharp(bitmap.data, {
-                raw: {
-                  width: bitmap.width,
-                  height: bitmap.height,
-                  channels: 4,
-                },
-              }),
-            );
-            page.close();
+            try {
+              const { originalWidth: w, originalHeight: h } =
+                page.getOriginalSize();
+              if (!(w > 0 && h > 0 && w < 5000 && h < 5000)) throw reject();
+              const bitmap = await page.render({
+                scale: Math.min(3, 2800 / Math.max(w, h)),
+                render: "bitmap",
+                colorSpace: "RGBA",
+                renderFormFields: false,
+              });
+              await read(
+                sharp(bitmap.data, {
+                  raw: {
+                    width: bitmap.width,
+                    height: bitmap.height,
+                    channels: 4,
+                  },
+                }),
+              );
+            } finally {
+              page.close();
+            }
             await progress(10 + Math.round((45 * (i + 1)) / pages));
           }
         } finally {
@@ -284,12 +311,13 @@ export async function extract(
     if (ext === "xlsx") lines = await excel(bytes);
     else if (ext === "csv") {
       const raw = new TextDecoder("utf8", { fatal: true }).decode(bytes);
+      if (raw.length > 500000)
+        throw reject("Split the CSV into smaller files.");
       const first = raw.split(/\r?\n/, 1)[0];
       const delimiter = [",", ";", "\t"].sort(
         (a, b) => first.split(b).length - first.split(a).length,
       )[0];
-      if (raw.length > 500000)
-        throw reject("Split the CSV into smaller files.");
+
       const rows = csv(raw, {
         delimiter,
         bom: true,
@@ -311,7 +339,9 @@ export async function extract(
           l.cells.some(
             (c) =>
               c.length > 600 ||
-              /^[\s]*[=+@]|^\s*-\D|[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(c),
+              /^[\s\u200b-\u200f]*[=+@]|^\s*-\D|[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(
+                c,
+              ),
           ),
       )
     )

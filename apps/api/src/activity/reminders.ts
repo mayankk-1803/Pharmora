@@ -12,7 +12,7 @@ const options = {
   attempts: 4,
   backoff: { type: "exponential", delay: 15000 },
   removeOnComplete: 48,
-  removeOnFail: 100,
+  removeOnFail: { age: 604800, count: 100 },
 };
 type Alert = {
   type: Topic;
@@ -53,7 +53,7 @@ export class Reminders extends WorkerHost {
           {
             ...options,
             jobId: "check-" + String(p._id) + "-" + bucket,
-            removeOnComplete: { age: 7200 },
+            removeOnComplete: { age: 7200, count: 10000 },
           },
         );
       }

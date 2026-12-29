@@ -19,6 +19,9 @@ export class Notifications {
         ...(q.severity ? { severity: q.severity } : {}),
         ...(q.unread ? { readAt: null } : {}),
       };
+    const unreadCount = this.db.notifications
+      .countDocuments({ ...scope, readAt: null })
+      .exec();
     const [items, total, unread, member] = await Promise.all([
       this.db.notifications
         .find(filter)
@@ -29,8 +32,10 @@ export class Notifications {
         .skip((q.page - 1) * 12)
         .limit(12)
         .lean(),
-      this.db.notifications.countDocuments(filter),
-      this.db.notifications.countDocuments({ ...scope, readAt: null }),
+      q.unread && !q.severity
+        ? unreadCount
+        : this.db.notifications.countDocuments(filter),
+      unreadCount,
       this.db.memberships
         .findOne(membership(o))
         .select("mutedNotifications")

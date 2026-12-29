@@ -1,16 +1,20 @@
 import { useLocale, useTranslations } from "next-intl";
 
 import { lookup } from "./lookup";
+import { useCallback } from "react";
 export function useCopy() {
   const t = useTranslations(),
     locale = useLocale();
-  return function ui<T>(source: T): T extends string ? string : T {
-    const output =
-      typeof source === "string" && locale === "hi"
-        ? lookup(source, (key) => t.raw(key) as string)
-        : source;
-    return output as T extends string ? string : T;
-  };
+  return useCallback(
+    function ui<T>(source: T): T extends string ? string : T {
+      const output =
+        typeof source === "string" && locale === "hi"
+          ? lookup(source, (key) => t.raw(key) as string)
+          : source;
+      return output as T extends string ? string : T;
+    },
+    [locale, t],
+  );
 }
 export function useIndia() {
   const locale = useLocale() === "hi" ? "hi-IN" : "en-IN";

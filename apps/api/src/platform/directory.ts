@@ -1,4 +1,4 @@
-import { categoryFilter, describe } from "../activity/history";
+import { describe } from "../activity/history";
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Types, type PipelineStage } from "mongoose";

@@ -43,6 +43,7 @@ imports.index(
   { ...keys, claim: 1 },
   { unique: true, partialFilterExpression: { claim: { $type: "string" } } },
 );
+imports.index({ createdAt: 1, status: 1 });
 imports.index({ status: 1, updatedAt: 1 });
 export const errors = new Schema(
   {

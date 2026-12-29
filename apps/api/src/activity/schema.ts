@@ -21,6 +21,8 @@ export const notification = new Schema(
 notification.index({ ...owner, deduplicationKey: 1 }, { unique: true });
 notification.index({ ...owner, createdAt: -1, _id: -1 });
 notification.index({ ...owner, readAt: 1, severity: 1 });
+notification.index({ ...owner, readAt: 1, createdAt: -1, _id: -1 });
+notification.index({ createdAt: 1, readAt: 1 });
 notification.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 export const bucket = new Schema(
   {

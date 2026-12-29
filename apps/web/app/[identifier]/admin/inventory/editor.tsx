@@ -318,7 +318,8 @@ export function Editor({
   function cancel() {
     if (!busy && (!dirty || confirm(ui("Discard changes?")))) close();
   }
-  async function submit(local = false) {
+  async function submit(localCreatedAt?: number) {
+    const local = localCreatedAt !== undefined;
     if (busy) return;
     lock(true);
     fail(undefined);
@@ -347,7 +348,7 @@ export function Editor({
             item: edit.item.id,
             name: edit.item.medicine.name,
             batch: edit.batch?.number,
-            created: Date.now(),
+            created: localCreatedAt,
             body: {
               type: values.type,
               quantity,
@@ -471,7 +472,7 @@ export function Editor({
               variant="ghost"
               type="button"
               disabled={busy}
-              onClick={() => void submit(true)}
+              onClick={() => void submit(Date.now())}
             >
               {ui("Save local draft")}
             </Button>

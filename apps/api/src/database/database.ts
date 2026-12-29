@@ -20,6 +20,7 @@ export class Database {
             autoIndex: false,
             serverSelectionTimeoutMS: 3000,
             connectTimeoutMS: 3000,
+            waitQueueTimeoutMS: 3000,
             socketTimeoutMS: 3000,
           })
           .then(() => {})

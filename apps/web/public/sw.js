@@ -1,5 +1,5 @@
 const prefix = "pharmora-shell-",
-  version = prefix + "v1";
+  version = prefix + "v2";
 const files = [
   "/offline.html",
   "/pharmora-192.png",
@@ -43,6 +43,7 @@ self.addEventListener("fetch", (e) => {
   if (
     r.method !== "GET" ||
     url.origin !== self.location.origin ||
+    url.pathname === "/api" ||
     url.pathname.startsWith("/api/")
   )
     return;
@@ -54,7 +55,7 @@ self.addEventListener("fetch", (e) => {
   }
   if (r.mode === "navigate")
     e.respondWith(
-      fetch(r).catch(
+      fetch(r, { cache: "no-store" }).catch(
         async () =>
           (await (await caches.open(version)).match("/offline.html")) ||
           Response.error(),

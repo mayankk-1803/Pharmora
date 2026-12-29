@@ -12,7 +12,9 @@ export const audit = new Schema(
   },
   { timestamps: { createdAt: true, updatedAt: false } },
 );
-audit.index({ tenantId: 1, pharmacyId: 1, createdAt: -1 });
+audit.index({ tenantId: 1, pharmacyId: 1, createdAt: -1, _id: -1 });
+
+audit.index({ event: 1, createdAt: -1 });
 
 function immutableAudit(): never {
   throw Error("Audit events are append-only");

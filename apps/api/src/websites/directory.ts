@@ -86,8 +86,8 @@ export async function directory(
   const [result] = await db.inventory.aggregate<{
     items: InventoryItem[];
     count: { n: number }[];
-    categories: { _id: string }[];
-    forms: { _id: string }[];
+    categories?: { _id: string }[];
+    forms?: { _id: string }[];
   }>([
     ...stages,
     {
@@ -109,16 +109,20 @@ export async function directory(
           },
         ],
         count: [{ $match: filter }, { $count: "n" }],
-        categories: [
-          { $group: { _id: "$medicine.category" } },
-          { $sort: { _id: 1 } },
-          { $limit: 100 },
-        ],
-        forms: [
-          { $group: { _id: "$medicine.form" } },
-          { $sort: { _id: 1 } },
-          { $limit: 20 },
-        ],
+        ...(featured
+          ? {}
+          : {
+              categories: [
+                { $group: { _id: "$medicine.category" } },
+                { $sort: { _id: 1 } },
+                { $limit: 100 },
+              ],
+              forms: [
+                { $group: { _id: "$medicine.form" } },
+                { $sort: { _id: 1 } },
+                { $limit: 20 },
+              ],
+            }),
       },
     },
   ]);
@@ -129,7 +133,7 @@ export async function directory(
       limit,
       total: result.count[0]?.n ?? 0,
     },
-    categories: result.categories.map((c) => c._id),
-    forms: result.forms.map((f) => f._id),
+    categories: (result.categories ?? []).map((c) => c._id),
+    forms: (result.forms ?? []).map((f) => f._id),
   };
 }

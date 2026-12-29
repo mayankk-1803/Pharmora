@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
 import { Language } from "../i18n/language";
@@ -29,7 +30,11 @@ export default async function Layout({
   return (
     <html lang={await getLocale()} suppressHydrationWarning>
       <body>
-        <ThemeProvider attribute="class" defaultTheme="system">
+        <ThemeProvider
+          nonce={(await headers()).get("x-nonce") ?? undefined}
+          attribute="class"
+          defaultTheme="system"
+        >
           <NextIntlClientProvider>
             <Language />
             {children}

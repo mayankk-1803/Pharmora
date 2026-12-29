@@ -22,6 +22,7 @@ export function security(e: Record<string, unknown>) {
   if (
     !/^[\w-]{43,}$/.test(secret) ||
     new Set(secret).size < 16 ||
+    !URL.canParse(origin) ||
     new URL(origin).origin !== origin
   )
     throw Error("Invalid secret or origin");

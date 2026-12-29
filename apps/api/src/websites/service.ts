@@ -230,12 +230,14 @@ export class WebsiteService {
     ]);
     if (!tenant || !site) throw new NotFoundException();
     const [theme, logo] = await Promise.all([
-      this.db.themes
-        .findOne({ ...scope, _id: site.themeId })
-        .select(
-          "primaryColor secondaryColor accentColor backgroundColor textColor borderRadius",
-        )
-        .lean(),
+      typeof target === "string"
+        ? null
+        : this.db.themes
+            .findOne({ ...scope, _id: site.themeId })
+            .select(
+              "primaryColor secondaryColor accentColor backgroundColor textColor borderRadius",
+            )
+            .lean(),
       this.db.assets
         .findOne({
           ...scope,

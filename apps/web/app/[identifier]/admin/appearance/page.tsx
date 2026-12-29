@@ -20,7 +20,12 @@ import type {
   Slot,
 } from "../../../../../../packages/types/studio";
 import { Title, useResource, useOwner, useDirty, message } from "../controls";
-import { Renderer, type Navigate } from "../../_site/renderer";
+import dynamic from "next/dynamic";
+import type { Navigate } from "../../_site/renderer";
+const Renderer = dynamic(
+  () => import("../../_site/renderer").then((m) => m.Renderer),
+  { loading: () => <progress aria-label="Preview / पूर्वावलोकन" /> },
+);
 import { query, keys, pages, type Search } from "../../_site/routes";
 import { Customize, names } from "./customize";
 import { contrast } from "../../_site/colors";

@@ -48,7 +48,7 @@ const session = new Schema(
   },
   { timestamps: true },
 );
-session.index({ userId: 1, revokedAt: 1 });
+session.index({ userId: 1, revokedAt: 1, createdAt: -1 });
 mongoose.set("transactionAsyncLocalStorage", true);
 export class Store {
   constructor(

@@ -55,7 +55,7 @@ export async function accountChanged(user?: string) {
 }
 export function watchAccount(reset: () => void) {
   const listener = (event: StorageEvent) => {
-    if (event.key === marker && event.oldValue) reset();
+    if (event.key === null || (event.key === marker && event.oldValue)) reset();
   };
   window.addEventListener("storage", listener);
   return () => window.removeEventListener("storage", listener);
@@ -114,7 +114,7 @@ export async function unlock(
         (store) => store.getAll(range),
         owner,
       );
-      return Promise.all(
+      const drafts = await Promise.all(
         rows.map(async (row) => {
           const data = await crypto.subtle.decrypt(
             { name: "AES-GCM", iv: row.iv },
@@ -125,6 +125,8 @@ export async function unlock(
           return draft;
         }),
       );
+      if (currentMarker() !== owner) throw Error("Account changed.");
+      return drafts;
     },
     remove: (d: Draft) =>
       transact((store) => store.delete(prefix + d.body.idempotencyKey), owner),

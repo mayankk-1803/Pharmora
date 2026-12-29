@@ -81,7 +81,7 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
       queue.current = job.catch(() => {});
       return job;
     },
-    [p.id],
+    [p.id, ui],
   );
   useEffect(() => {
     if (busy || done || persisted === snapshot(step, d)) return;

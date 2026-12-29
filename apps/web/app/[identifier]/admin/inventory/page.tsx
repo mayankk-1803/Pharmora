@@ -76,7 +76,10 @@ function Results({
   return (
     <>
       <div className="min-w-0">
-        <table className="w-full text-left block xl:table xl:table-fixed">
+        <table
+          aria-label={ui(catalogue ? "Catalogue" : "Inventory")}
+          className="w-full text-left block xl:table xl:table-fixed"
+        >
           <thead className="hidden xl:table-header-group text-secondary">
             <tr>
               <th className="p-3">{ui("Medicine")}</th>
