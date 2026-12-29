@@ -239,7 +239,7 @@ function Frame({
   return (
     <MotionConfig reducedMotion="user">
       <Workspace.Provider value={{ data, profile, base }}>
-        <div className="flex min-h-dvh bg-background text-sm wrap-anywhere">
+        <div className="workspace flex min-h-dvh bg-background text-sm wrap-anywhere">
           <motion.aside
             initial={false}
             animate={{ width: compact ? 76 : 272 }}

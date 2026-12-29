@@ -1,11 +1,16 @@
 "use client";
-import { useCopy } from "@/i18n/copy";
+import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 
+import { useCopy, useIndia } from "@/i18n/copy";
+
+import { LandingMotion, useEntrance } from "../motion";
 import Link from "next/link";
 import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -42,7 +47,10 @@ export function Marketing({ children }: { children: ReactNode }) {
   }, []);
   return (
     <Session.Provider value={url}>
-      <MotionConfig reducedMotion="user">{children}</MotionConfig>
+      <MotionConfig reducedMotion="user">
+        <LandingMotion />
+        {children}
+      </MotionConfig>
     </Session.Provider>
   );
 }
@@ -183,59 +191,193 @@ export function Navigation() {
     </header>
   );
 }
-export function Reveal({
-  children,
-  index = 0,
-}: {
-  children: ReactNode;
-  index?: number;
-}) {
+
+export function FAQIntro() {
+  const { hindi } = useIndia(),
+    ui = useCopy(),
+    ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = ref.current!;
+    const fit = () =>
+      box.toggleAttribute(
+        "data-fits",
+        box.offsetHeight + 120 < window.innerHeight,
+      );
+    const observer = new ResizeObserver(fit);
+    observer.observe(box);
+    fit();
+    window.addEventListener("resize", fit);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, []);
+  useEntrance(() => {
+    const box = ref.current!;
+    const art = box.querySelector("svg")!;
+    const tl = gsap.timeline({
+      scrollTrigger: { trigger: art, start: "top 94%", once: true },
+    });
+    tl.from(art.querySelectorAll("[data-bubble]"), {
+      scale: 0.78,
+      opacity: 0.15,
+      transformOrigin: "center",
+      duration: 0.62,
+      stagger: 0.12,
+      ease: "back.out(1.3)",
+    }).from(
+      art.querySelectorAll("[data-float]"),
+      {
+        y: 9,
+        rotation: 5,
+        transformOrigin: "center",
+        stagger: 0.15,
+        yoyo: true,
+        repeat: 3,
+        duration: 1.35,
+        ease: "sine.inOut",
+      },
+      0.12,
+    );
+  });
   return (
-    <motion.div
-      initial={{ y: 14 }}
-      whileInView={{ y: 0 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.42, delay: index * 0.045 }}
-    >
-      {children}
-    </motion.div>
+    <div ref={ref} className="faq-intro">
+      <div className="eyebrow">{ui("FAQs")}</div>
+      <h2>{ui("Common questions")}</h2>
+      <p>
+        {hindi
+          ? "फ़ार्मेसी सेटअप, इन्वेंटरी प्रबंधन और वेबसाइट प्रकाशन से जुड़े सवालों के जवाब यहाँ पाएँ।"
+          : "Find answers about setting up your pharmacy, managing inventory and publishing your website with Pharmora."}
+      </p>
+      <svg
+        className="faq-art"
+        viewBox="0 0 360 172"
+        fill="none"
+        aria-hidden="true"
+        stroke="currentColor"
+        strokeWidth="3.5"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      >
+        <path
+          d="M34 114C52 18 285-3 324 87S59 185 34 114Z"
+          fill="currentColor"
+          opacity=".08"
+          stroke="none"
+        />
+        <g data-bubble="">
+          <path
+            d="M87 25h104q19 0 19 19v52q0 19-19 19h-48l-36 26 5-26H87q-20 0-20-19V44q0-19 20-19Z"
+            fill="var(--card)"
+          />
+          <path
+            data-float=""
+            d="M121 58c0-20 35-22 35-2 0 14-18 12-18 25m0 13v1"
+            strokeWidth="7"
+          />
+        </g>
+        <g data-bubble="">
+          <path
+            d="M191 66h71q17 0 17 16v33q0 16-17 16h-5l5 20-30-20h-41q-17 0-17-16V82q0-16 17-16Z"
+            fill="var(--brand)"
+            stroke="var(--brand)"
+          />
+          <path d="M227 83v31m-16-15h32" stroke="white" strokeWidth="10" />
+        </g>
+        <g data-float="">
+          <path d="M288 44c1-15 23-14 23-1 0 10-12 9-12 18m0 10v1" />
+          <path d="M26 70h22m-11-11v22" />
+        </g>
+        <g data-float="">
+          <path d="M42 142l22-22a10 10 0 0 1 14 14l-22 22a10 10 0 0 1-14-14Zm11-11 14 14M228 35l23 12a9 9 0 0 0 8-16l-23-12a9 9 0 0 0-8 16Zm12 6 8-16" />
+        </g>
+      </svg>
+      <div className="faq-help">
+        <h3>{hindi ? "कोई और सवाल है?" : "Still have questions?"}</h3>
+        <p>
+          {hindi
+            ? "खाता बनाकर अपनी फ़ार्मेसी का सेटअप शुरू करें।"
+            : "Start with a guided setup for your pharmacy. You can save your draft and return later."}
+        </p>
+        <Action />
+      </div>
+    </div>
+  );
+}
+function Answer({
+  open,
+  answer,
+  id,
+}: {
+  open: boolean;
+  answer: string;
+  id: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current!,
+      content = el.firstElementChild!;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const finish = () => {
+      el.style.height = open ? "auto" : "0px";
+      gsap.set(content, { clearProps: "transform,opacity" });
+    };
+    if (reduced.matches) {
+      finish();
+      return;
+    }
+    if (!open && !el.offsetHeight) return;
+    const tl = gsap.timeline({
+      onComplete: () => {
+        finish();
+        ScrollTrigger.refresh();
+      },
+    });
+    tl.to(
+      el,
+      { height: open ? "auto" : 0, duration: 0.34, ease: "power3.out" },
+      0,
+    );
+    if (open)
+      tl.fromTo(
+        content,
+        { y: -5, opacity: 0.2 },
+        { y: 0, opacity: 1, duration: 0.24 },
+        0.06,
+      );
+    else tl.to(content, { y: -5, opacity: 0, duration: 0.16 }, 0);
+    const stop = () => {
+      tl.kill();
+      finish();
+    };
+    reduced.addEventListener("change", stop);
+    return () => {
+      tl.kill();
+      reduced.removeEventListener("change", stop);
+    };
+  }, [open]);
+  return (
+    <div className="faq-answer" ref={ref} aria-hidden={!open} id={id}>
+      <p>{answer}</p>
+    </div>
   );
 }
 export function Questions({ items }: { items: string[][] }) {
-  const ui = useCopy();
-
   const [active, show] = useState(-1);
   return items.map(([q, a], i) => (
-    <div key={q} className="border-b">
+    <div key={q} className="faq-item" data-active={i === active}>
       <h3>
         <button
-          aria-expanded={i === active}
+          type="button"
+          aria-expanded={active === i}
           aria-controls={"a" + i}
-          onClick={() => show(i === active ? -1 : i)}
-          className="flex w-full items-center gap-4 justify-between text-left py-5 font-semibold cursor-pointer"
+          onClick={() => show(active === i ? -1 : i)}
         >
-          {ui(q)}
-          <Plus
-            className={
-              "shrink-0 transition-transform " +
-              (active === i ? "rotate-45" : "")
-            }
-            size={20}
-          />
+          {q}
+          <span className="faq-sign" aria-hidden="true" />
         </button>
       </h3>
-      <div
-        id={"a" + i}
-        className={
-          "grid transition-[grid-template-rows] " +
-          (active === i ? "grid-rows-[1fr]" : "grid-rows-[0fr]")
-        }
-        aria-hidden={active !== i}
-      >
-        <div className="overflow-hidden">
-          <p className="pb-6">{ui(a)}</p>
-        </div>
-      </div>
+      <Answer id={"a" + i} answer={a} open={active === i} />
     </div>
   ));
 }

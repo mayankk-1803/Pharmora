@@ -20,7 +20,11 @@ import {
   message,
   refreshDashboard,
 } from "../controls";
-import { Review } from "./review";
+import dynamic from "next/dynamic";
+import { useImportFeedback } from "../../../feedback";
+const Review = dynamic(() => import("./review").then((m) => m.Review), {
+  loading: () => <progress aria-label="Loading / लोड हो रहा है" />,
+});
 const modes: Record<Mode, string> = {
   CREATE: "Create medicines & opening stock",
   UPDATE: "Update catalogue details",
@@ -337,6 +341,12 @@ function Detail({ id }: { id: string }) {
     [error, fail] = useState(""),
     [tick, refresh] = useState(0);
   const path = "imports/" + id;
+  useImportFeedback(
+    id,
+    job?.status,
+    !!job && ongoing.includes(job.status),
+    job ? ui(label(job.status)) : "",
+  );
   useEffect(() => {
     if (busy) return;
     let live = true,

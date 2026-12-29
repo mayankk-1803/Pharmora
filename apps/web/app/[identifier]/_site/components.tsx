@@ -76,11 +76,35 @@ function current(hours: Hours[]) {
     hours[(i + hours.length - 1) % hours.length].intervals.some(
       (r) => r.closes < r.opens && minute < time(r.closes),
     );
-  return { i, isOpen };
+  let next: { day: string; opens: string } | undefined;
+  if (!isOpen)
+    for (let offset = 0; offset <= hours.length; offset++) {
+      const day = hours[(i + offset) % hours.length];
+      const slots =
+        day.mode === "ALL_DAY"
+          ? ["00:00"]
+          : day.mode === "CLOSED"
+            ? []
+            : day.intervals.map((r) => r.opens).sort();
+      const opens = slots.find((t) => offset > 0 || time(t) > minute);
+      if (opens) {
+        next = { day: day.day, opens };
+        break;
+      }
+    }
+  return { i, isOpen, next };
 }
-export function HoursPanel({ hours }: { hours: Hours[] }) {
+export function HoursPanel({
+  hours,
+  summary = false,
+  expanded = false,
+}: {
+  hours: Hours[];
+  summary?: boolean;
+  expanded?: boolean;
+}) {
   const ui = useCopy();
-  const { clock } = useIndia();
+  const { clock, hindi } = useIndia();
   const [now, set] = useState<ReturnType<typeof current>>(null);
   useEffect(() => {
     const update = () => set(current(hours));
@@ -88,8 +112,46 @@ export function HoursPanel({ hours }: { hours: Hours[] }) {
     const id = setInterval(update, 30000);
     return () => clearInterval(id);
   }, [hours]);
+  const today = now ? hours[now.i] : undefined;
+  const line =
+    today &&
+    (today.mode === "ALL_DAY"
+      ? ui("Open 24 hours")
+      : today.mode === "CLOSED"
+        ? ui("Closed")
+        : today.intervals
+            .map(
+              (r) =>
+                clock(r.opens) +
+                " – " +
+                clock(r.closes) +
+                (r.closes < r.opens ? ui(" (next day)") : ""),
+            )
+            .join(", "));
+  if (summary)
+    return (
+      <div data-today="" aria-live="polite">
+        {now && today && (
+          <>
+            <strong key={String(now.isOpen)} data-open={now.isOpen}>
+              {ui(now.isOpen ? "Open now" : "Closed now")}
+            </strong>
+            <span>
+              {ui(today.day)} · {line} IST
+              {now.next && (
+                <>
+                  {" "}
+                  · {hindi ? "अगली बार खुलेगा" : "Opens"} {ui(now.next.day)}{" "}
+                  {clock(now.next.opens)}
+                </>
+              )}
+            </span>
+          </>
+        )}
+      </div>
+    );
   return (
-    <Card className="p-5 @lg:p-7">
+    <Card className="p-5 @lg:p-7" data-hours="">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <h2 className="flex items-center gap-2 text-xl font-bold">
           <Clock3 size={20} />
@@ -107,31 +169,48 @@ export function HoursPanel({ hours }: { hours: Hours[] }) {
           </strong>
         )}
       </div>
-      <dl>
-        {hours.map((h, i) => (
-          <div
-            key={h.day}
-            className={
-              "flex flex-wrap justify-between border-t py-2.5 gap-2 text-sm " +
-              (i === now?.i ? "font-bold" : "")
-            }
-          >
-            <dt>{ui(h.day)}</dt>
-            <dd className="text-right">
-              {h.mode === "ALL_DAY"
-                ? ui("Open 24 hours")
-                : h.mode === "CLOSED"
-                  ? ui("Closed")
-                  : h.intervals.map((r) => (
-                      <div key={r.opens}>
-                        {clock(r.opens)} – {clock(r.closes)}
-                        {r.closes < r.opens ? ui(" (next day)") : ""}
-                      </div>
-                    ))}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <details>
+        <summary className="py-3 font-semibold">
+          {expanded
+            ? hindi
+              ? "सप्ताह का समय"
+              : "This week’s hours"
+            : hindi
+              ? "पूरे सप्ताह का समय"
+              : "Weekly schedule"}
+          {today && !expanded && (
+            <small className="block font-normal">
+              {ui(today.day)} · {line}
+            </small>
+          )}
+        </summary>
+        <dl>
+          {hours.map((h, i) => (
+            <div
+              key={h.day}
+              aria-current={i === now?.i ? "date" : undefined}
+              className={
+                "flex flex-wrap justify-between border-t py-2.5 gap-2 text-sm " +
+                (i === now?.i ? "font-bold" : "")
+              }
+            >
+              <dt>{ui(h.day)}</dt>
+              <dd className="text-right">
+                {h.mode === "ALL_DAY"
+                  ? ui("Open 24 hours")
+                  : h.mode === "CLOSED"
+                    ? ui("Closed")
+                    : h.intervals.map((r) => (
+                        <div key={r.opens}>
+                          {clock(r.opens)} – {clock(r.closes)}
+                          {r.closes < r.opens ? ui(" (next day)") : ""}
+                        </div>
+                      ))}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </details>
       <p className="text-secondary text-xs mt-3">
         {ui("Local time · Asia/Kolkata (IST)")}
       </p>
@@ -142,7 +221,7 @@ export function Contact({ site: s }: { site: PharmacySite }) {
   const ui = useCopy();
 
   return (
-    <Card className="p-5 @lg:p-7 grid content-start gap-5">
+    <Card data-contact="" className="p-5 @lg:p-7 grid content-start gap-5">
       <h2 className="font-bold text-xl">
         {ui("Visit")} {s.name}
       </h2>
@@ -232,7 +311,7 @@ export function Amenities({ site: s }: { site: PharmacySite }) {
       {(["services", "facilities"] as const).map(
         (k) =>
           s[k].length > 0 && (
-            <section key={k}>
+            <section data-amenities="" key={k}>
               <h2 className="text-xl font-bold capitalize mb-3">{ui(k)}</h2>
               <ul className="flex gap-2 flex-wrap">
                 {s[k].map((name, i) => (
@@ -272,7 +351,7 @@ export function Credential({ record: r }: { record: WebRecord }) {
   const ui = useCopy();
   const { day } = useIndia();
   return (
-    <Card className="p-5 grid gap-3 content-start">
+    <Card data-credential="" className="p-5 grid gap-3 content-start">
       <div className="flex gap-3 items-center">
         {r.name ? (
           <Portrait person src={r.photo} />
@@ -291,36 +370,85 @@ export function Credential({ record: r }: { record: WebRecord }) {
       {r.state && <p className="text-secondary text-sm">{r.state}</p>}
       {r.qualification && <p>{r.qualification}</p>}
       {r.designation && <p>{r.designation}</p>}
-      <dl className="text-sm">
-        {[
-          [r.name ? "Registration" : "Licence number", r.number],
-          ["Authority", r.authority],
-          ["Issued", day(r.issued)],
-          ["Recorded status", ui(r.status)],
-          [
-            "Validity",
-            r.validity === "RENEWAL"
-              ? "Renewal due " + day(r.due)
-              : r.validity === "EXPIRY"
-                ? "Expires " + day(r.due)
-                : r.validity === "NONE"
-                  ? "No date specified"
-                  : "Unknown",
-          ],
-        ].map(
-          ([label, v]) =>
-            v && (
-              <div
-                key={label}
-                className="flex flex-wrap justify-between gap-2 py-2 border-t"
-              >
-                <dt className="text-secondary">{ui(label)}</dt>
-                <dd>{v}</dd>
-              </div>
-            ),
-        )}
-      </dl>
+      <details open={!r.name}>
+        <summary>{ui(r.name ? "Registration" : "Details")}</summary>
+        <dl className="text-sm">
+          {[
+            [r.name ? "Registration" : "Licence number", r.number],
+            ["Authority", r.authority],
+            ["Issued", day(r.issued)],
+            ["Recorded status", ui(r.status)],
+            [
+              "Validity",
+              r.validity === "RENEWAL"
+                ? "Renewal due " + day(r.due)
+                : r.validity === "EXPIRY"
+                  ? "Expires " + day(r.due)
+                  : r.validity === "NONE"
+                    ? "No date specified"
+                    : "Unknown",
+            ],
+          ].map(
+            ([label, v]) =>
+              v && (
+                <div
+                  key={label}
+                  className="flex flex-wrap justify-between gap-2 py-2 border-t"
+                >
+                  <dt className="text-secondary">{ui(label)}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ),
+          )}
+        </dl>
+      </details>
     </Card>
+  );
+}
+export function Featured({ items }: { items: WebMedicine[] }) {
+  const [filter, select] = useState("");
+  const { hindi, date } = useIndia();
+  const categories = Array.from(
+    new Set(items.map((m) => m.category).filter(Boolean)),
+  );
+  const active = categories.includes(filter) ? filter : "";
+  const results = items.filter((m) => !active || m.category === active);
+  const update = results
+    .map((m) => m.lastUpdate)
+    .filter((t): t is string => !!t && Number.isFinite(Date.parse(t)))
+    .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+  return (
+    <>
+      {categories.length > 1 && (
+        <div
+          data-filters=""
+          role="group"
+          aria-label={hindi ? "दवा श्रेणी" : "Featured categories"}
+        >
+          {["", ...categories].map((k) => (
+            <button
+              type="button"
+              aria-pressed={active === k}
+              key={k}
+              onClick={() => select(k)}
+            >
+              {k || (hindi ? "सभी" : "All")}
+            </button>
+          ))}
+        </div>
+      )}
+      {update && (
+        <small>
+          {hindi
+            ? "दिखाई गई दवाओं का नवीनतम अपडेट"
+            : "Latest update among these medicines"}{" "}
+          · {date(update)} IST
+        </small>
+      )}
+      <div aria-live="polite">
+        <Medicines items={results} />
+      </div>
+    </>
   );
 }
 export function Medicines({ items }: { items: WebMedicine[] }) {
@@ -346,7 +474,7 @@ export function Medicines({ items }: { items: WebMedicine[] }) {
           className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3"
         >
           {items.map((m, i) => (
-            <Card key={i} className="p-5 flex flex-col gap-3">
+            <Card key={m.name + m.form + i} className="p-5 flex flex-col gap-3">
               <div className="flex gap-2 justify-between flex-wrap items-center">
                 <span className="text-xs font-semibold text-secondary">
                   {m.category} · {m.form}
@@ -368,29 +496,35 @@ export function Medicines({ items }: { items: WebMedicine[] }) {
                 <h3 className="text-xl font-bold">{m.name}</h3>
                 <p>{m.generic}</p>
               </div>
-              <p className="text-sm whitespace-pre-line">
-                {m.composition
-                  .split("\n")
-                  .map((line) =>
-                    line
-                      .split("|")
-                      .map((v) => v.trim())
-                      .join(" "),
-                  )
-                  .join("\n")}
-              </p>
-              <p className="text-sm text-secondary">{m.manufacturer}</p>
-              <p className="text-sm">
-                {[
-                  m.packaging,
-                  m.baseUnit,
-                  m.content,
-                  m.stripSize && m.stripSize + ui(" per strip"),
-                  m.boxSize && m.boxSize * (m.stripSize ?? 1) + ui(" per box"),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
+              <details>
+                <summary className="font-semibold text-sm py-2">
+                  {ui("Details")}
+                </summary>
+                <p className="text-sm whitespace-pre-line">
+                  {m.composition
+                    .split("\n")
+                    .map((line) =>
+                      line
+                        .split("|")
+                        .map((v) => v.trim())
+                        .join(" "),
+                    )
+                    .join("\n")}
+                </p>
+                <p className="text-sm text-secondary">{m.manufacturer}</p>
+                <p className="text-sm">
+                  {[
+                    m.packaging,
+                    m.baseUnit,
+                    m.content,
+                    m.stripSize && m.stripSize + ui(" per strip"),
+                    m.boxSize &&
+                      m.boxSize * (m.stripSize ?? 1) + ui(" per box"),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </details>
               <p className="pt-3 border-t mt-auto text-xs text-secondary">
                 {ui("Last stock update ·")}{" "}
                 {m.lastUpdate

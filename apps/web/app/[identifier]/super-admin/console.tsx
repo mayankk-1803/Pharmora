@@ -1,5 +1,10 @@
 "use client";
-import { Analytics } from "../_reports/analytics";
+import { RevealText } from "../../motion";
+import dynamic from "next/dynamic";
+const Analytics = dynamic(
+  () => import("../_reports/analytics").then((m) => m.Analytics),
+  { loading: () => <progress aria-label="Loading / लोड हो रहा है" /> },
+);
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import {
@@ -100,7 +105,7 @@ export function Console({ code, section }: { code: string; section: Section }) {
       </main>
     );
   return (
-    <div className="lg:flex min-h-dvh">
+    <div className="workspace platform lg:flex min-h-dvh">
       <aside
         className={
           "bg-card border-b lg:border-r lg:sticky lg:top-0 lg:h-dvh shrink-0 p-3 " +
@@ -160,10 +165,13 @@ export function Console({ code, section }: { code: string; section: Section }) {
           <div className="mr-auto">
             <p className="text-xs font-semibold text-secondary flex items-center gap-2">
               <ShieldCheck size={16} />
-              {ui("Platform administrator")}
+              <Link href={base}>{ui("Platform administrator")}</Link> /{" "}
+              {ui(pages.find((p) => p.path === section)!.label)}
             </p>
             <h1 className="mt-2 text-2xl md:text-3xl font-bold tracking-tight">
-              {ui(pages.find((p) => p.path === section)!.label)}
+              <RevealText>
+                {ui(pages.find((p) => p.path === section)!.label)}
+              </RevealText>
             </h1>
           </div>
           <Link
@@ -268,7 +276,7 @@ function Overview({ call, settings }: { call: Call; settings: boolean }) {
         </Card>
       ) : (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+          <div className="metrics grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
             {Object.entries(summary.metrics).map(([k, v]) => (
               <Card key={k} className="p-4">
                 <p className="text-sm text-secondary">{ui(k)}</p>

@@ -196,6 +196,8 @@ export class AuthService {
     const ok = await verify(u?.passwordHash ?? (await this.dummy), d.password);
     if (!u || !ok || !u.emailVerifiedAt || u.status !== "ACTIVE") {
       if (u) await this.db.log("LOGIN_FAILED", u.id);
+      if (u?.passwordHash && ok && u.status === "ACTIVE" && !u.emailVerifiedAt)
+        res.setHeader("X-Pharmora-Action", "verify-email");
       throw new UnauthorizedException();
     }
     const t = await this.db.connection.transaction(async () => {

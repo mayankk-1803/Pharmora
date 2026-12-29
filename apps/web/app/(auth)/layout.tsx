@@ -1,121 +1,178 @@
 "use client";
-import { useCopy } from "@/i18n/copy";
-
-import { Plus, Moon, Sun } from "lucide-react";
-import { Button, useTheme } from "@pharmora/ui";
+import { useRef, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
-import { motion, useReducedMotion } from "motion/react";
-export default function Layout({ children }: { children: React.ReactNode }) {
-  const ui = useCopy();
+import { Plus, ArrowLeft, Moon, Sun } from "lucide-react";
+import { useTheme } from "@pharmora/ui";
+import { Language } from "@/i18n/language";
+import { useCopy, useIndia } from "@/i18n/copy";
+import { gsap } from "gsap";
+import { SplitText } from "gsap/SplitText";
+import { typeTitle, useEntrance } from "../motion";
+import "./access.css";
 
-  const { resolvedTheme, setTheme } = useTheme(),
-    reduce = useReducedMotion();
+const stories: Record<string, string[]> = {
+  "/login": [
+    "One pharmacy. One powerful platform.",
+    "Manage stock, update your website and keep your team informed.",
+    "एक फ़ार्मेसी। एक शक्तिशाली प्लेटफ़ॉर्म।",
+    "स्टॉक संभालें, वेबसाइट अपडेट करें और टीम को जानकारी दें।",
+  ],
+  "/register": [
+    "Your digital pharmacy starts here.",
+    "Create an account, verify your email and choose your pharmacy’s web address.",
+    "आपकी डिजिटल फ़ार्मेसी की शुरुआत यहाँ से होती है।",
+    "खाता बनाएँ, ईमेल की पुष्टि करें और अपनी फ़ार्मेसी का वेब पता चुनें।",
+  ],
+  "/forgot-password": [
+    "Let's get you back on track.",
+    "Enter your account email to request a password reset link.",
+    "आइए, फिर से शुरुआत करें।",
+    "पासवर्ड रीसेट लिंक के लिए अपने खाते का ईमेल दर्ज करें।",
+  ],
+  "/reset-password": [
+    "A fresh start for your account.",
+    "Choose a unique password you haven’t used elsewhere.",
+    "आपके खाते की नई शुरुआत।",
+    "ऐसा पासवर्ड चुनें जिसका इस्तेमाल किसी अन्य खाते में न किया हो।",
+  ],
+  "/verify-email": [
+    "You're one step away.",
+    "Confirm your email to finish setting up your sign-in.",
+    "बस एक कदम बाकी है।",
+    "साइन इन करने के लिए अपने ईमेल की पुष्टि करें।",
+  ],
+};
+function Story({ title, copy }: { title: string; copy: string }) {
+  const ref = useRef<HTMLElement>(null);
+  useEntrance(() => {
+    const el = ref.current!,
+      tl = gsap.timeline({ defaults: { ease: "power3.out" } });
+    tl.from(
+      el.querySelector(".access-photo")!,
+      { scale: 1.065, duration: 4.8, ease: "power2.out" },
+      0,
+    )
+      .from(
+        el.querySelector(".access-brand")!,
+        { x: -15, opacity: 0.25, duration: 0.65 },
+        0.08,
+      )
+      .from(
+        el.querySelector(".access-edge rect")!,
+        { attr: { height: 0 }, duration: 0.9 },
+        0,
+      );
+    const supporting = el.querySelector("p")!;
+    const split = supporting.offsetWidth
+      ? SplitText.create(supporting, {
+          type: "lines",
+          mask: "lines",
+          tag: "span",
+          autoSplit: true,
+          onSplit(self) {
+            return gsap.from(self.lines, {
+              yPercent: 100,
+              opacity: 0.2,
+              duration: 0.65,
+              stagger: 0.075,
+              delay: 0.28,
+            });
+          },
+        })
+      : null;
+    const reset = typeTitle(tl, el.querySelector<HTMLElement>(".typed-title")!);
+    return () => {
+      reset?.();
+      split?.revert();
+    };
+  });
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[.94fr_1.06fr]">
-      <aside className="relative flex flex-col p-5 sm:p-9 lg:p-14 lg:text-white lg:bg-linear-to-br lg:from-[#10265c] lg:via-[#1e3a8a] lg:to-[#2563eb]">
-        <div className="flex justify-between items-center">
-          <Link href="/" className="flex gap-3 items-center">
-            <Plus
-              strokeWidth={4}
-              className="size-10 rounded-xl bg-primary text-white p-1 lg:bg-white lg:text-blue-700"
-            />
-            <strong className="text-2xl tracking-tight">Pharmora</strong>
+    <aside ref={ref} className="access-story">
+      <Image
+        className="access-photo"
+        priority
+        fill
+        sizes="(min-width: 960px) 55vw, 100vw"
+        src="/pharmorahero.png"
+        alt=""
+      />
+      <svg
+        className="access-edge"
+        viewBox="0 0 120 800"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <defs>
+          <clipPath id="access-reveal">
+            <rect width="120" height="800" />
+          </clipPath>
+        </defs>
+        <g clipPath="url(#access-reveal)">
+          <path
+            fill="var(--brand)"
+            opacity=".52"
+            d="M55 0 C-75 285 205 490 22 800H120V0Z"
+          />
+          <path fill="var(--card)" d="M72 0 C-58 285 222 490 39 800H120V0Z" />
+        </g>
+      </svg>
+      <Link className="access-brand" href="/">
+        <Plus strokeWidth={4} size={36} />
+        <strong>Pharmora</strong>
+      </Link>
+      <div className="access-copy">
+        <h2 className="typed-title">
+          <span className="sr-only">{title}</span>
+          <span className="type-line" aria-hidden="true">
+            <span data-original="">{title}</span>
+            <span data-typing="" />
+          </span>
+        </h2>
+        <p>{copy}</p>
+      </div>
+    </aside>
+  );
+}
+export default function Layout({ children }: { children: ReactNode }) {
+  const path = usePathname(),
+    { hindi } = useIndia(),
+    ui = useCopy(),
+    { resolvedTheme, setTheme } = useTheme();
+  const story = stories[path] ?? [
+    "Your account security.",
+    "Manage sign-in details and active sessions.",
+    "आपके खाते की सुरक्षा।",
+    "साइन इन विवरण और सक्रिय सत्र संभालें।",
+  ];
+  return (
+    <div className="access">
+      <Story
+        key={path + String(hindi)}
+        title={story[hindi ? 2 : 0]}
+        copy={story[hindi ? 3 : 1]}
+      />
+      <main>
+        <div className="access-bar">
+          <Link href="/">
+            <ArrowLeft size={17} />
+            {hindi ? "होम पर वापस" : "Back to home"}
           </Link>
-          <Button
-            variant="ghost"
-            className="lg:hover:bg-white/15"
+          <Language compact />
+          <button
             aria-label={ui("Toggle theme")}
             onClick={() =>
               setTheme(resolvedTheme === "dark" ? "light" : "dark")
             }
           >
-            <Moon className="dark:hidden" size={20} />
-            <Sun className="hidden dark:block" size={20} />
-          </Button>
+            <Sun className="hidden dark:block" size={19} />
+            <Moon className="dark:hidden" size={19} />
+          </button>
         </div>
-        <div className="hidden lg:block my-auto">
-          <svg
-            className="max-w-lg mx-auto w-full"
-            viewBox="0 0 500 340"
-            aria-hidden="true"
-          >
-            <defs>
-              <linearGradient id="glass" x2="1" y2="1">
-                <stop stopColor="white" />
-                <stop offset="1" stopColor="#93c5fd" />
-              </linearGradient>
-            </defs>
-            {[105, 135, 165].map((r) => (
-              <circle
-                key={r}
-                cx="250"
-                cy="170"
-                r={r}
-                fill="none"
-                stroke="#93c5fd"
-                opacity=".3"
-              />
-            ))}
-            <g transform="rotate(-10 250 170)">
-              <rect
-                x="175"
-                y="68"
-                width="150"
-                height="210"
-                rx="46"
-                fill="url(#glass)"
-              />
-              <rect
-                x="185"
-                y="48"
-                width="130"
-                height="44"
-                rx="12"
-                fill="#60a5fa"
-              />
-              <rect
-                x="175"
-                y="123"
-                width="150"
-                height="118"
-                rx="12"
-                fill="#2563eb"
-              />
-              <path
-                d="M250 154v56m-28-28h56"
-                stroke="white"
-                strokeWidth="19"
-                strokeLinecap="round"
-              />
-            </g>
-            <g transform="translate(288 246) rotate(-35)">
-              <rect width="121" height="50" rx="25" fill="url(#glass)" />
-              <path d="M60 0H25a25 25 0 0 0 0 50H60Z" fill="#60a5fa" />
-            </g>
-            <path
-              d="M53 192h44l14-29 19 54 15-25h55"
-              stroke="white"
-              opacity=".8"
-              strokeWidth="5"
-              fill="none"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <h2 className="text-4xl xl:text-5xl tracking-tight font-bold leading-tight">
-            {ui("The Digital Era")}
-            <br />
-            {ui("of Pharmacy.")}
-          </h2>
-        </div>
-      </aside>
-      <main className="flex items-center justify-center px-5 py-8 sm:px-10 min-w-0">
-        <motion.div
-          initial={false}
-          animate={reduce ? {} : { opacity: [0.7, 1], y: [6, 0] }}
-          className="w-full max-w-md min-w-0"
-        >
+        <div className="access-form" key={path}>
           {children}
-        </motion.div>
+        </div>
       </main>
     </div>
   );

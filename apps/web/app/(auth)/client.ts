@@ -1,3 +1,4 @@
+import { withFeedback } from "../feedback";
 import { accountChanged } from "@/pwa/drafts";
 export type Profile = {
   platformDestination?: string;
@@ -20,6 +21,9 @@ export function destination(p: Profile) {
           /^[1-9]\d{5}$/.test(p.pharmacies[0].adminCode)
         ? "/" + p.pharmacies[0].adminCode + "/admin"
         : "/account/security";
+}
+export class VerificationRequired extends Error {
+  override name = "VerificationRequired";
 }
 export class FieldError extends Error {
   constructor(
@@ -103,13 +107,34 @@ export async function landingDestination() {
     response = await request("me");
   return response.ok ? destination(await response.json()) : null;
 }
-export async function api(
+export function api(
   path: string,
   method = "GET",
   body?: unknown,
   privateRoute = true,
   profile?: string,
   options: Options = {},
+) {
+  let accepted = false;
+  return withFeedback(
+    path,
+    method,
+    perform(path, method, body, privateRoute, profile, options, () => {
+      accepted = true;
+    }),
+    options.signal,
+    body instanceof FormData,
+    () => accepted,
+  );
+}
+async function perform(
+  path: string,
+  method = "GET",
+  body?: unknown,
+  privateRoute = true,
+  profile?: string,
+  options: Options = {},
+  acknowledge?: () => void,
 ) {
   if (privateRoute && path === "me" && !(await refresh())) {
     location.replace("/login");
@@ -140,13 +165,19 @@ export async function api(
     if (response.status === 413) throw Error("File exceeds the allowed size.");
     if (response.status === 404) throw Error("This record is unavailable.");
   }
+  if (
+    path === "login" &&
+    response.status === 401 &&
+    response.headers.get("X-Pharmora-Action") === "verify-email"
+  )
+    throw new VerificationRequired();
   if (response.ok && options.binary) return response.blob();
   if (!response.ok)
     throw Error(
       response.status === 429
         ? "Too many attempts. Please wait a minute."
         : response.status === 401
-          ? "Check your email, password and email verification."
+          ? "Check your email and password."
           : response.status === 403
             ? "Access denied."
             : response.status >= 500
@@ -168,6 +199,7 @@ export async function api(
     await accountChanged(p.id);
     return p;
   }
+  if (response.status === 202) acknowledge?.();
   return response.status === 204 || response.status === 202
     ? null
     : response.json();

@@ -3,19 +3,28 @@ import { AppStatus } from "../pwa/status";
 import { useLocale } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-export function Language() {
+export function Language({ compact = false }: { compact?: boolean } = {}) {
   const locale = useLocale(),
     router = useRouter(),
     [pending, start] = useTransition();
   return (
     <nav
+      data-language=""
       aria-label={locale === "hi" ? "भाषा चुनें" : "Choose language"}
-      className="language-bar flex flex-wrap items-center justify-end px-4 bg-card border-b text-sm"
+      className={
+        compact
+          ? "inline-flex shrink-0 text-sm"
+          : "language-bar flex flex-wrap items-center justify-end px-4 bg-card border-b text-sm"
+      }
     >
-      <AppStatus />
+      {!compact && <AppStatus />}
       {(["en", "hi"] as const).map((code, i) => (
-        <span key={code}>
-          {i !== 0 && (
+        <span
+          data-language-choice=""
+          key={code}
+          hidden={compact && locale === code}
+        >
+          {!compact && i !== 0 && (
             <span aria-hidden="true" className="text-secondary">
               {" "}
               |{" "}
@@ -37,7 +46,7 @@ export function Language() {
               start(() => router.refresh());
             }}
           >
-            {code === "en" ? "English" : "हिंदी"}
+            {code === "en" ? (compact ? "EN" : "English") : "हिंदी"}
           </button>
         </span>
       ))}

@@ -352,7 +352,7 @@ export default function Inventory() {
         </>
       ) : (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-3 2xl:grid-cols-6 gap-3">
+          <div className="metrics grid grid-cols-2 sm:grid-cols-3 2xl:grid-cols-6 gap-3">
             {metrics.map(([label, n, f]) => (
               <button
                 key={label}
@@ -389,7 +389,7 @@ export default function Inventory() {
             <History />
           ) : (
             <>
-              <Card className="p-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4 items-end">
+              <Card className="filters p-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4 items-end">
                 <label className="min-w-0 sm:col-span-2">
                   <span className="flex items-center gap-2">
                     <Search size={16} />
@@ -397,6 +397,7 @@ export default function Inventory() {
                   </span>
                   <input
                     id="stock-search"
+                    autoComplete="off"
                     type="search"
                     className={control}
                     maxLength={80}

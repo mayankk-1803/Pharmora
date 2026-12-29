@@ -1,18 +1,22 @@
+import { ProductLab } from "./landing/lab";
 import { getCopy } from "@/i18n/server";
 
 import { useCopy } from "@/i18n/copy";
 import Image from "next/image";
-import { Globe2, ArrowDown, Clock, Plus, Check } from "lucide-react";
+import { ArrowDown, Check } from "lucide-react";
 import {
   Marketing,
   Navigation,
   Action,
-  Reveal,
   Brand,
   Questions,
+  FAQIntro,
 } from "./landing/interactions";
 import { Demo } from "./landing/demo";
-import { features, benefits, questions, steps, types } from "./landing/content";
+import { useIndia } from "@/i18n/copy";
+import { WorkBench } from "./landing/workbench";
+import { Tour } from "./landing/tour";
+import { questions, types } from "./landing/content";
 import "./landing/style.css";
 const pageTitle = "Pharmora — Digital Pharmacy Information & Management",
   pageDescription =
@@ -41,7 +45,8 @@ export async function generateMetadata() {
   };
 }
 export default function Home() {
-  const ui = useCopy();
+  const ui = useCopy(),
+    { hindi } = useIndia();
 
   return (
     <Marketing>
@@ -50,24 +55,41 @@ export default function Home() {
           {ui("Skip to content")}
         </a>
         <Navigation />
+        <div aria-hidden="true" className="reading-progress" />
         <main id="main">
           <section className="intro">
-            <div className="wrap grid lg:grid-cols-2 items-center">
+            <div className="wrap">
               <div className="copy">
                 <div className="eyebrow">
                   {ui("The Digital Era of Pharmacy")}
                 </div>
-                <h1>
-                  {ui("Your pharmacy.")}
-                  <br />
-                  {ui("Now digitally")}
-                  <br />
-                  <span>{ui("connected.")}</span>
+                <h1 className="typed-title">
+                  <span className="sr-only">
+                    {[
+                      ui("Your pharmacy."),
+                      ui("Now digitally"),
+                      ui("connected."),
+                    ].join(" ")}
+                  </span>
+                  {[
+                    ui("Your pharmacy."),
+                    ui("Now digitally"),
+                    ui("connected."),
+                  ].map((line, i) => (
+                    <span
+                      key={line}
+                      className={"type-line " + (i === 2 ? "highlight" : "")}
+                      aria-hidden="true"
+                    >
+                      <span data-original="">{line}</span>
+                      <span data-typing="" />
+                    </span>
+                  ))}
                 </h1>
                 <p className="mt-6 max-w-[490px] text-lg">
-                  {ui(
-                    "Bring your pharmacy’s hours, location and contact details together. Reserve a website address today and preview how visitors could check medicine availability.",
-                  )}
+                  {hindi
+                    ? "स्टॉक संभालें, अपनी वेबसाइट बनाएँ और लोगों को दवा की उपलब्धता और खुलने के समय की जानकारी दें।"
+                    : "Manage stock, design your website and help visitors check medicine availability and opening hours before they travel."}
                 </p>
                 <div className="flex flex-wrap gap-3 mt-8">
                   <Action />
@@ -80,115 +102,37 @@ export default function Home() {
                   </a>
                 </div>
               </div>
-              <div className="scene">
+            </div>
+            <svg width="0" height="0" aria-hidden="true" className="absolute">
+              <defs>
+                <clipPath id="shore" clipPathUnits="objectBoundingBox">
+                  <path d="M.14 0 C.31 .38 -.12 .58 .06 1 H1 V0Z" />
+                </clipPath>
+                <clipPath id="wave" clipPathUnits="objectBoundingBox">
+                  <path d="M0 .09 C.37 -.12 .62 .24 1 .04 V1 H0Z" />
+                </clipPath>
+              </defs>
+            </svg>
+            <div className="photo-shell">
+              <div className="photograph">
                 <Image
                   priority
-                  width={640}
-                  height={530}
-                  src="/pharmacy.svg"
-                  alt={ui(
-                    "Blue and white neighborhood pharmacy with a striped awning and location marker",
-                  )}
+                  fill
+                  sizes="(max-width: 850px) 100vw, 59vw"
+                  src="/pharmorahero.png"
+                  alt={
+                    hindi
+                      ? "फार्मेसी में ग्राहक से बात करते फार्मासिस्ट"
+                      : "Pharmacist speaking with a customer at the counter"
+                  }
                 />
-                <div className="float site">
-                  <Globe2 />
-                  <div>
-                    <b>{ui("Website preview")}</b>
-                    <small>{ui("pharmora.in/rose-hill")}</small>
-                  </div>
-                </div>
-                <div className="float hours">
-                  <Plus strokeWidth={4} />
-                  <div>
-                    <b>{ui("Rose Hill Pharmacy")}</b>
-                    <small>
-                      <Clock size={13} />
-                      {ui("9 AM – 9 PM · Sample")}
-                    </small>
-                  </div>
-                </div>
               </div>
-            </div>
+            </div>{" "}
           </section>
-          <section className="wrap blockspace">
-            <div className="eyebrow">{ui("Why Pharmora")}</div>
-            <h2>{ui("One profile, many ways to help.")}</h2>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-9 mt-10">
-              {benefits.map(([Icon, name, body]) => (
-                <div className="flex gap-4" key={name}>
-                  <Icon className="symbol" />
-                  <div>
-                    <h3>{ui(name)}</h3>
-                    <p>{ui(body)}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-          <section id="features" className="tint">
-            <div className="wrap blockspace">
-              <div className="eyebrow">{ui("Platform features")}</div>
-              <h2>{ui("From setup to a public presence.")}</h2>
-              <div className="bento">
-                {features.map(([Icon, name, body], i) => (
-                  <Reveal key={name} index={i % 3}>
-                    <article>
-                      <div className="flex items-center justify-between">
-                        <Icon size={29} />
-                        <small>
-                          {i ? ui("Planned") : ui("Draft available")}
-                        </small>
-                      </div>
-                      <h3>{ui(name)}</h3>
-                      <p>{ui(body)}</p>
-                      {i === 0 && (
-                        <div className="mt-7 flex gap-3 rounded-xl p-4 bg-white text-blue-900 items-center text-sm">
-                          <Globe2 size={18} />
-                          {ui("pharmora.in/rose-hill")}
-                        </div>
-                      )}
-                      {i === 1 && (
-                        <div className="flex mt-6 gap-2">
-                          {["XLSX", "CSV", "OCR"].map((t) => (
-                            <span
-                              key={t}
-                              className="border rounded-lg px-3 py-2 text-xs font-mono"
-                            >
-                              {ui(t)}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                      {i === 3 && (
-                        <div className="flex mt-6 gap-2">
-                          {["#2563eb", "#0f766e", "#047857", "#334155"].map(
-                            (c) => (
-                              <span
-                                key={c}
-                                style={{ backgroundColor: c }}
-                                className="size-7 rounded-full"
-                              />
-                            ),
-                          )}
-                        </div>
-                      )}
-                      {i === 4 && (
-                        <div className="text-3xl mt-6 font-bold">
-                          {ui("Aa")}{" "}
-                          <span lang="hi" className="text-blue-500">
-                            अ
-                          </span>
-                        </div>
-                      )}
-                    </article>
-                  </Reveal>
-                ))}
-              </div>
-            </div>
-          </section>
+          <WorkBench />
           <section id="preview" className="wrap blockspace">
             <div className="text-center">
-              <div className="eyebrow">{ui("Interactive concept")}</div>
+              <div className="eyebrow">{"Website Studio"}</div>
               <h2>{ui("See it through a visitor’s eyes.")}</h2>
               <p>
                 {ui(
@@ -198,31 +142,12 @@ export default function Home() {
             </div>
             <Demo />
           </section>
+          <ProductLab />
           <section className="tint" id="how">
             <div className="wrap blockspace">
               <div className="eyebrow">{ui("How it works")}</div>
               <h2>{ui("Start with the essentials.")}</h2>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-7 mt-10">
-                {steps.map(([name, body], i) => (
-                  <Reveal index={i} key={name}>
-                    <div className="border-t pt-5">
-                      <div className="flex items-center gap-3 mb-4 text-sm">
-                        <b
-                          className={
-                            "rounded-full size-10 grid place-items-center " +
-                            (i < 2 ? "bg-primary text-white" : "border")
-                          }
-                        >
-                          {i + 1}
-                        </b>
-                        {i < 2 ? ui("Available now") : ui("Planned")}
-                      </div>
-                      <h3>{ui(name)}</h3>
-                      <p>{ui(body)}</p>
-                    </div>
-                  </Reveal>
-                ))}
-              </div>
+              <Tour />
               <div className="mt-7">
                 <Action />
               </div>
@@ -233,41 +158,30 @@ export default function Home() {
             <h2>{ui("Two settings. One platform.")}</h2>
             <div className="grid md:grid-cols-2 mt-9 gap-6">
               {types.map(([Icon, name, ...items]) => (
-                <article
-                  key={name}
-                  className="border rounded-3xl p-7 bg-background"
-                >
+                <article key={name} className="border-t pt-6">
                   <Icon className="symbol" />
                   <h3 className="mt-5">{ui(name)}</h3>
-                  {items.map((item, i) => (
+                  {items.map((item) => (
                     <div
                       key={item}
                       className="flex gap-3 items-center border-t py-3 text-sm"
                     >
                       <Check size={16} className="shrink-0" />
                       {ui(item)}
-                      <small className="ml-auto text-secondary">
-                        {i ? ui("Planned") : ui("Available")}
-                      </small>
                     </div>
                   ))}
                 </article>
               ))}
             </div>
           </section>
-          <section
-            id="faq"
-            className="wrap blockspace border-t grid lg:grid-cols-[2fr_3fr] gap-6"
-          >
-            <div>
-              <div className="eyebrow">{ui("FAQs")}</div>
-              <h2>{ui("Common questions")}</h2>
-            </div>
-            <div>
-              <Questions items={questions} />
+          <section id="faq" className="wrap blockspace border-t faq-layout">
+            <FAQIntro />
+            <div className="faq-items">
+              <Questions items={questions(hindi)} />
             </div>
           </section>
-          <section className="bg-[#1e3a8a] text-white text-center">
+          <section className="closing bg-[var(--royal)] text-white text-center">
+            <span aria-hidden="true" className="orbit" />
             <div className="wrap blockspace">
               <h2>{ui("Take your pharmacy into the digital era.")}</h2>
               <div className="mb-7 text-blue-100">
@@ -295,6 +209,10 @@ export default function Home() {
             >
               {[
                 ["#features", "Features"],
+                ["#preview", "Preview"],
+                ["#imports", hindi ? "स्मार्ट आयात" : "Smart Import"],
+                ["#publish", "QR Studio"],
+                ["#privacy-info", ui("Privacy")],
                 ["#how", "How it works"],
                 ["#faq", "FAQs"],
                 ["/login", "Sign in"],

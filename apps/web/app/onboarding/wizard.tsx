@@ -1,4 +1,5 @@
 "use client";
+import { RevealText } from "../motion";
 import { useCopy } from "@/i18n/copy";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -192,7 +193,9 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
     return (
       <Card className="text-center p-12">
         <CheckCircle2 size={54} className="mx-auto text-blue-500" />
-        <h1 className="font-bold text-2xl my-4">{ui("Pharmacy created")}</h1>
+        <h1 className="font-bold text-2xl my-4">
+          <RevealText>{ui("Pharmacy created")}</RevealText>
+        </h1>
         <p>{ui("Your website remains a draft.")}</p>
         <a href={done} className="block mt-4 underline">
           {ui("Open pharmacy administration")}
@@ -205,11 +208,13 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
         <strong className="text-lg">{ui("Pharmacy setup")}</strong>
         <span
           role="status"
+          aria-busy={status === ui("Saving…")}
+          data-saved={persisted === snapshot(step, d)}
           className="text-secondary text-sm flex items-center gap-2"
         >
           <Cloud size={17} />
           {ui(
-            status === "Saving…" || persisted === snapshot(step, d)
+            status === ui("Saving…") || persisted === snapshot(step, d)
               ? status
               : "Unsaved",
           )}
@@ -258,12 +263,13 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
           tabIndex={-1}
           className="text-2xl sm:text-3xl font-bold tracking-tight focus:outline-none"
         >
-          {ui(headings[step - 1])}
+          <RevealText>{ui(headings[step - 1])}</RevealText>
         </h1>
         <p className="text-secondary mt-2 mb-7 text-sm">
           {ui(hints[step - 1])}
         </p>
         <form
+          data-setup=""
           noValidate
           onSubmit={(e) => {
             e.preventDefault();

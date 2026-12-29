@@ -2,6 +2,9 @@
 import { useCopy } from "@/i18n/copy";
 
 import { useIndia } from "@/i18n/copy";
+import { Language } from "@/i18n/language";
+import { RevealText, useScene } from "../../motion";
+import { Suggestions } from "./suggestions";
 import Image from "next/image";
 import type { Draft, Block } from "../../../../../packages/types/studio";
 import { Fragment, useRef, type CSSProperties, type ReactNode } from "react";
@@ -13,7 +16,9 @@ import {
   ArrowRight,
   Moon,
   Sun,
+  Phone,
   MapPin,
+  MessageCircle,
 } from "lucide-react";
 import { Card, useTheme } from "@pharmora/ui";
 import type { PharmacySite, SitePage } from "@pharmora/types";
@@ -25,11 +30,13 @@ import {
   Contact,
   About,
   Medicines,
+  Featured,
   Amenities,
   Credential,
   action,
   quiet,
 } from "./components";
+import { Storefront, useHeaderFit } from "./storefront";
 import styles from "./website.module.css";
 export type Navigate = (page: SitePage, search: Search) => void;
 const field =
@@ -50,7 +57,7 @@ const font = (name: string) =>
       : name === "Inter"
         ? '"Inter Variable",sans-serif'
         : '"Plus Jakarta Sans Variable",sans-serif';
-import { ink, contrast } from "./colors";
+import { ink } from "./colors";
 export function Renderer({
   site: original,
   draft,
@@ -89,6 +96,9 @@ export function Renderer({
           footerNote: source.footerNoteHi?.trim() || source.footerNote,
         }
       : source;
+  const root = useRef<HTMLDivElement>(null);
+  useScene(root);
+  useHeaderFit(root);
   const menu = useRef<HTMLDialogElement>(null);
   const { setTheme, resolvedTheme } = useTheme();
   const home = page === "home";
@@ -148,11 +158,6 @@ export function Renderer({
       "--title-size": d.headingSize + "px",
       "--copy-size": d.bodySize + "px",
       "--section-gap": d.spacing + "px",
-      "--foot": d.footerBackground,
-      "--foot-ink":
-        contrast(d.footerBackground, d.footerText) >= 4.5
-          ? d.footerText
-          : ink(d.footerBackground),
     }),
   } as CSSProperties;
   function finder(advanced = false) {
@@ -171,25 +176,22 @@ export function Renderer({
             navigate("medicines", params);
           }
         }}
-        className="grid gap-3 text-foreground"
+        className="grid min-w-0 grid-cols-1 gap-3 text-foreground"
       >
         <div className="flex flex-col @lg:flex-row gap-2">
-          <input
-            className={field}
-            type="search"
-            name="q"
-            aria-label={ui("Search medicines")}
-            placeholder={ui("Brand, generic or ingredient")}
-            maxLength={80}
-            defaultValue={search.q}
+          <Suggestions
+            site={s}
+            preview={!!navigate}
+            field={field}
+            search={search}
           />
-          <button className={action}>
+          <button className={action + " shrink-0 whitespace-nowrap"}>
             <Magnifier size={17} />
             {ui("Search")}
           </button>
         </div>
         {advanced && (
-          <div className="grid gap-3 @2xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @4xl:grid-cols-4">
             {(["category", "form"] as const).map((k) => (
               <select
                 className={field}
@@ -197,6 +199,7 @@ export function Renderer({
                 name={k}
                 aria-label={k === "form" ? ui("Dosage form") : ui("Category")}
                 defaultValue={search[k] || ""}
+                onChange={(e) => e.currentTarget.form?.requestSubmit()}
               >
                 <option value="">
                   {k === "form" ? ui("All forms") : ui("All categories")}
@@ -214,6 +217,7 @@ export function Renderer({
               className={field}
               name="sort"
               defaultValue={search.sort || "name"}
+              onChange={(e) => e.currentTarget.form?.requestSubmit()}
             >
               <option value="name">{ui("Brand A–Z")}</option>
               <option value="brand-desc">{ui("Brand Z–A")}</option>
@@ -249,26 +253,29 @@ export function Renderer({
       </nav>
     );
   const visit = (
-    <div className="grid gap-5 @3xl:grid-cols-2">
+    <div
+      data-visit=""
+      className={home ? "grid gap-5" : "grid gap-5 @3xl:grid-cols-2"}
+    >
       <Contact site={s} />
-      <HoursPanel hours={s.hours} />
+      {!home && <HoursPanel hours={s.hours} />}
     </div>
   );
   const blocks = {
     medicines: d?.showMedicines !== false && !!s.medicines?.items.length && (
       <Section
         title={ui("Available medicines")}
-        link={link("medicines", ui("Browse directory"))}
+        link={link("medicines", hindi ? "सभी दवाएँ देखें" : "View all medicines")}
       >
-        <Medicines items={s.medicines.items} />
+        <Featured items={s.medicines.items} />
       </Section>
     ),
     amenities: d?.showAmenities !== false && <Amenities site={s} />,
     credentials: (s.primary || !!s.records?.items.length) && (
-      <div className="grid gap-6 @3xl:grid-cols-2">
+      <div data-credentials="" className="grid gap-6 @3xl:grid-cols-2">
         {s.primary && (
           <Section
-            title={ui("Primary pharmacist")}
+            title={hindi ? "हमारे फ़ार्मासिस्ट" : "Meet our pharmacist"}
             link={link("pharmacist", ui("View team"))}
           >
             <Credential record={s.primary} />
@@ -301,6 +308,11 @@ export function Renderer({
     <MotionConfig reducedMotion="user">
       <div
         className={styles.site + " @container wrap-anywhere min-w-0 text-base"}
+        ref={root}
+        data-site=""
+        data-page={page}
+        data-preset={d?.preset}
+        data-public={!navigate || undefined}
         data-studio={d ? "yes" : undefined}
         data-layout={d?.layout}
         data-directory={d?.directory}
@@ -311,23 +323,26 @@ export function Renderer({
       >
         <header
           className={
-            "bg-card border-b " + (d?.sticky ? "sticky top-0 z-10" : "")
+            "bg-card border-b " +
+            (d?.sticky !== false ? "sticky top-0 z-10" : "")
           }
         >
-          <div className="mx-auto max-w-7xl p-4 @2xl:px-8 flex items-center gap-2">
+          <div
+            data-topbar=""
+            className="mx-auto max-w-7xl p-4 @2xl:px-8 flex items-center gap-2"
+          >
             {link(
               "home",
               identity,
               "flex min-w-0 items-center gap-3 mr-auto text-left",
             )}
-            <nav
-              aria-label={ui("Pharmacy website")}
-              className="hidden @5xl:flex shrink-0"
-            >
+            <nav aria-label={ui("Pharmacy website")} data-links="">
               {navigation}
             </nav>
+            <Language compact />
             <button
               className="p-3 rounded-xl hover:bg-muted"
+              data-theme-toggle=""
               aria-label={ui("Switch colour theme")}
               onClick={() =>
                 setTheme(resolvedTheme === "dark" ? "light" : "dark")
@@ -337,7 +352,8 @@ export function Renderer({
               <Sun size={18} className="hidden dark:block" />
             </button>
             <button
-              className="@5xl:hidden p-2.5"
+              data-menu=""
+              className="p-2.5"
               aria-label={ui("Open website menu")}
               onClick={() => menu.current?.showModal()}
             >
@@ -355,77 +371,189 @@ export function Renderer({
               >
                 <X />
               </button>
+              <div className="flex gap-3 items-center my-6">{identity}</div>
               <nav className="grid gap-2">{navigation}</nav>
             </dialog>
           </div>
         </header>
         <motion.div
-          initial={{ y: 4 }}
-          animate={{ y: 0 }}
+          initial={{ y: 12, opacity: 0.7 }}
+          animate={{ y: 0, opacity: 1 }}
           transition={{ duration: 0.18 }}
           className="max-w-7xl mx-auto grid gap-8 @2xl:gap-12 py-6 px-4 @2xl:px-8 @2xl:py-10"
         >
           <section
+            data-hero=""
             className={
               styles.hero +
               " p-6 @2xl:p-10 @5xl:p-14 rounded-[var(--radius)] text-white grid gap-7 items-center " +
               (home ? "@4xl:grid-cols-[1.15fr_1fr]" : "")
             }
           >
-            <div className="grid justify-items-start gap-4">
-              <span className="rounded-full py-1.5 px-3 bg-white/15 text-sm font-semibold">
-                {ui(type)}
-              </span>
+            <div className="grid min-w-0 justify-items-start gap-4">
+              {home && (
+                <div data-brandline="">
+                  {(draft?.images.logo || s.logo) && (
+                    <Portrait src={draft?.images.logo || s.logo} />
+                  )}
+                  <span>
+                    {ui(type)}
+                    {s.year && ui(" · Established ") + s.year}
+                  </span>
+                </div>
+              )}
+              {!home && (
+                <span className="rounded-full py-1.5 px-3 bg-white/15 text-sm font-semibold">
+                  {ui(type)}
+                </span>
+              )}
               <h1 className="font-bold text-3xl @2xl:text-5xl leading-tight tracking-tight">
-                {home ? d?.heading || s.name : ui(pages[page])}
+                {navigate && home ? (
+                  <span data-live-title="">{d?.heading || s.name}</span>
+                ) : (
+                  <RevealText>
+                    {home ? d?.heading || s.name : ui(pages[page])}
+                  </RevealText>
+                )}
               </h1>
-              {(!home || d?.heading) && <p>{s.name}</p>}
+              {((!home && page !== "about" && page !== "contact") ||
+                (home && d?.heading && d.heading !== s.name)) && (
+                <p data-pharmacy-name="">{s.name}</p>
+              )}
               {home && (d?.description || s.description) && (
                 <p className="text-blue-50 leading-relaxed whitespace-pre-line">
                   {d?.description || s.description}
                 </p>
               )}
-              {s.address && (
+              {page !== "about" && page !== "contact" && s.address && (
                 <p className="flex items-start gap-2 text-sm text-blue-50">
                   <MapPin size={17} className="shrink-0" />
                   {s.address}
                 </p>
               )}
-              {home &&
-                link(
-                  "contact",
-                  <>
-                    {ui("Contact & hours")} <ArrowRight size={16} />
-                  </>,
-                  "inline-flex gap-2 items-center font-semibold underline underline-offset-4",
-                )}
+              {home && (
+                <>
+                  <HoursPanel summary hours={s.hours} />
+                  <div
+                    data-actions=""
+                    className="flex gap-3 items-center flex-wrap"
+                  >
+                    {s.phone && (
+                      <a href={"tel:" + s.phone.replace(/[^+0-9]/g, "")}>
+                        <Phone size={17} />
+                        {hindi ? "फ़ोन करें" : "Call pharmacy"}
+                      </a>
+                    )}
+                    {s.address && (
+                      <a
+                        rel="noreferrer"
+                        target="_blank"
+                        href={
+                          "https://www.google.com/maps/dir/?api=1&destination=" +
+                          encodeURIComponent(s.address)
+                        }
+                      >
+                        <MapPin size={17} />
+                        {ui("Get directions")}
+                      </a>
+                    )}
+                    {s.whatsapp && (
+                      <a
+                        href={"https://wa.me/" + s.whatsapp}
+                        rel="noreferrer"
+                        target="_blank"
+                      >
+                        <MessageCircle size={17} />
+                        WhatsApp
+                      </a>
+                    )}
+                    {!s.phone &&
+                      !s.address &&
+                      link(
+                        "contact",
+                        <>
+                          {ui("Contact & hours")} <ArrowRight size={16} />
+                        </>,
+                        "",
+                      )}
+                  </div>
+                </>
+              )}
             </div>
             {home && (
-              <div className="grid gap-4">
-                {draft?.images.heroImage && (
-                  <Image
-                    unoptimized
-                    width={640}
-                    height={360}
-                    alt={ui("")}
-                    className="w-full max-h-56 rounded-[var(--radius)] object-cover"
-                    src={draft.images.heroImage}
-                  />
-                )}
-                <Card className="text-foreground grid gap-4 p-5 @lg:p-7">
-                  <h2 className="text-xl font-bold">{ui("Find a medicine")}</h2>
-                  {finder()}
-                  <p className="text-secondary text-sm">
-                    {ui(
-                      "Search by name or composition and confirm availability with the pharmacy.",
+              <>
+                <div data-visual="">
+                  <div data-photo="" aria-hidden="true">
+                    {draft?.images.heroImage ? (
+                      <Image
+                        priority={!navigate}
+                        unoptimized
+                        width={840}
+                        height={600}
+                        alt=""
+                        src={draft.images.heroImage}
+                      />
+                    ) : (
+                      <Storefront />
                     )}
-                  </p>
-                </Card>
-              </div>
+                  </div>
+                  <div data-week="">
+                    <HoursPanel hours={s.hours} expanded />
+                  </div>
+                </div>
+                <div data-finder="">
+                  <h2>{ui("Find a medicine")}</h2>
+                  {finder()}
+                  {d?.showMedicines !== false &&
+                    !!s.medicines?.items.length && (
+                      <nav data-shortcuts="" aria-label={ui("Category")}>
+                        {Array.from(
+                          new Set(
+                            s.medicines.items
+                              .map((m) => m.category)
+                              .filter(Boolean),
+                          ),
+                        ).map((category) => (
+                          <Fragment key={category}>
+                            {link("medicines", <span>{category}</span>, "", {
+                              category,
+                            })}
+                          </Fragment>
+                        ))}
+                        {link("medicines", ui("Browse directory"), "")}
+                      </nav>
+                    )}
+                </div>
+              </>
             )}
           </section>
           {home && (
             <>
+              {(s.hospital ||
+                s.department ||
+                s.unitLocation ||
+                (s.description &&
+                  d?.description &&
+                  s.description !== d.description)) && (
+                <div data-intro="">
+                  <h2>
+                    {ui("About")} {s.name}
+                  </h2>
+                  <p>
+                    {[
+                      s.hospital,
+                      s.department,
+                      s.unitLocation,
+                      d?.description && s.description !== d.description
+                        ? s.description
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join("\n")}
+                  </p>
+                  {link("about", ui("About"))}
+                </div>
+              )}
               {(d?.order ?? defaultOrder).map((k) => (
                 <Fragment key={k}>{blocks[k]}</Fragment>
               ))}
@@ -466,7 +594,29 @@ export function Renderer({
             </>
           )}
         </motion.div>
-        <footer className="border-t bg-card">
+        <footer className={styles.pharmacyFooter}>
+          <div data-quick="">
+            <nav aria-label={ui("Footer")}>
+              {keys.map((k) => (
+                <Fragment key={k}>{link(k, ui(pages[k]), "")}</Fragment>
+              ))}
+            </nav>
+            <div>
+              {s.phone && (
+                <a href={"tel:" + s.phone.replace(/[^+0-9]/g, "")}>{s.phone}</a>
+              )}
+              {s.email && (
+                <a
+                  href={
+                    "mailto:" + encodeURIComponent(s.email).replace("%40", "@")
+                  }
+                >
+                  {s.email}
+                </a>
+              )}
+            </div>
+            <HoursPanel hours={s.hours} summary />
+          </div>
           {d?.footerNote && (
             <p className="px-6 pt-4 text-center whitespace-pre-line">
               {d.footerNote}
@@ -479,11 +629,14 @@ export function Renderer({
           </p>
           <div className="mx-auto max-w-7xl flex items-center flex-wrap justify-between gap-4 p-6">
             <div>
+              {(draft?.images.logo || s.logo) && (
+                <Portrait src={draft?.images.logo || s.logo} />
+              )}
               <strong>{s.name}</strong>
-              <p className="text-sm text-secondary">{ui(type)}</p>
+              <p className="text-sm">{ui(type)}</p>
             </div>
-            {link("contact", ui("Contact pharmacy"))}
-            <span className="text-sm text-secondary">
+            {link("contact", ui("Contact pharmacy"), styles.footerAction)}
+            <span className="text-sm">
               {ui("Powered by")} <strong>Pharmora</strong>
             </span>
           </div>

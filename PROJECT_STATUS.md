@@ -413,3 +413,26 @@ Historical verification before authentication was added.
 ## Local runtime and scope
 
 Compiled Next frontend and Nest API started locally with the development database. Use the README commands after stopping the running servers or rebooting. No production database access, local MongoDB, business collections or public deployment. Browser tests used mobile emulation. Jest requires Node VM modules and ESLint 9 is deprecated. No outstanding Module 01 verification blockers. Module 02 was subsequently approved.
+
+## Platform UI redesign across Modules 01–18
+
+Source changes cover the photographic landing page, shared light/dark tokens, authentication, onboarding, both admin workspaces, Studio and the shared public renderer. The supplied asset is public/pharmorahero.png. GSAP entrances and counters, React-Toastify request feedback and deferred analytics, import review and editor loading are wired in the web app. Super-admin sorting applies to the current page.
+
+Verification deferred by request. No lint, type checks, tests, builds, browser or device checks for this redesign. Existing test files unchanged. No deployment or Module 19 work.
+
+## Interactive UI refinements
+
+Landing uses the original PNG, a layered curve and a ScrollTrigger walkthrough built from onboarding Fields with disabled fictional inputs. Shared SplitText headings and the public renderer cover both languages and all four presets. Public autocomplete reads the published medicine directory. Studio suggestions use only loaded preview items. Client changes only. Verification remains deferred, including keyboard, visual, performance and live inventory checks. No test changes or Module 19 work.
+
+## Homepage and navigation refinements
+
+The landing timeline now types graphemes alongside the existing image and divider. Sample inventory, import, publishing and QR demonstrations are isolated from tenant records. The pharmacy renderer measures navigation labels, uses approved images or a storefront SVG, and presents hours, category shortcuts, featured inventory and contact options using existing public fields. Only the supplied text was present in the latest attachment. Screenshot comparison, device checks, builds and tests remain deferred. No changes to tests or Module 19.
+
+## Shared pharmacy footer contrast
+
+The shared renderer and its CSS module now use a fixed navy footer palette for both modes on public pages and previews. Stored Studio settings are unchanged. Verification deferred by request.
+
+## Authentication and landing FAQ
+
+Five authentication routes share responsive photography and localized GSAP transitions. Login retains 401 and adds X-Pharmora-Action only after a valid password for an active unverified user. The sign-in form reuses the existing rate-limited resend endpoint. The landing FAQ now has 14 English and Hindi entries and a Get Started fallback because no support destination was configured. Verification deferred by request, including auth and live email checks. No test changes or Module 19 work.
+Shared authentication photo panel now centers the logo and copy with 44/18 px desktop and 40/16 px mobile spacing. Visual verification deferred.

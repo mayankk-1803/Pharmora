@@ -27,7 +27,11 @@ const Renderer = dynamic(
   { loading: () => <progress aria-label="Preview / पूर्वावलोकन" /> },
 );
 import { query, keys, pages, type Search } from "../../_site/routes";
-import { Customize, names } from "./customize";
+import { names } from "./presets";
+const Customize = dynamic(
+  () => import("./customize").then((m) => m.Customize),
+  { loading: () => <progress aria-label="Loading / लोड हो रहा है" /> },
+);
 import { contrast } from "../../_site/colors";
 
 export default function Appearance() {
@@ -185,7 +189,7 @@ function Editor({
         style={{ zoom: !full && fit && space ? Math.min(space / width, 1) : 1 }}
         animate={{ width: full ? "100%" : width }}
         transition={{ duration: 0.2 }}
-        className="mx-auto shadow-sm"
+        className="studio-canvas mx-auto shadow-sm"
       >
         {site.value ? (
           <Renderer
@@ -226,6 +230,7 @@ function Editor({
           <div className="flex flex-wrap gap-2 items-center">
             <span
               role="status"
+              aria-busy={busy}
               className={
                 "rounded-full px-3 py-1.5 text-xs font-semibold " +
                 (dirty ? "bg-amber-100 text-amber-950" : "bg-muted")

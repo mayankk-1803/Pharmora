@@ -1,3 +1,4 @@
+import { Feedback } from "./feedback";
 import { headers } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
@@ -12,7 +13,7 @@ export const viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#2563eb",
+  themeColor: "#4169E1",
 };
 export const metadata = {
   manifest: "/manifest.webmanifest",
@@ -37,6 +38,7 @@ export default async function Layout({
         >
           <NextIntlClientProvider>
             <Language />
+            <Feedback />
             {children}
           </NextIntlClientProvider>
         </ThemeProvider>

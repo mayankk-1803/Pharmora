@@ -13,12 +13,7 @@ const labels: Record<Block, string> = {
   visit: "Contact & hours",
 };
 const fonts = ["Plus Jakarta Sans", "Inter", "Georgia", "Arial"];
-export const names: Record<Design["preset"], string> = {
-  CLINICAL_PREMIUM: "Clinical Premium",
-  MODERN_TEAL: "Modern Teal",
-  WELLNESS_GREEN: "Wellness Green",
-  HOSPITAL_PROFESSIONAL: "Hospital Professional",
-};
+import { names } from "./presets";
 export function Customize({
   d,
   presets,

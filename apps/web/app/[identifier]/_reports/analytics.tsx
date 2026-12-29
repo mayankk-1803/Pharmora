@@ -126,7 +126,7 @@ function Periods({
                   >
                     <strong>{india.number(value)}</strong>
                     <div
-                      className="bg-gradient-to-t from-blue-700 to-blue-400 rounded-t-lg mx-auto w-8"
+                      className="report-bar bg-primary rounded-t-md mx-auto w-8"
                       style={{
                         height: value ? Math.max(3, (160 * value) / max) : 0,
                       }}
@@ -180,7 +180,7 @@ function Periods({
               </div>
               <div className="rounded-full h-2 bg-muted">
                 <div
-                  className="h-full rounded-full bg-teal-600"
+                  className="h-full rounded-full bg-primary"
                   style={{ width: (n / sections[0][1]) * 100 + "%" }}
                 />
               </div>

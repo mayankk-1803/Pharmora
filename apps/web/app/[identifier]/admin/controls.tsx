@@ -1,4 +1,5 @@
 "use client";
+import { RevealText } from "../../motion";
 import { useCopy, useIndia } from "@/i18n/copy";
 
 import { motion } from "motion/react";
@@ -148,7 +149,9 @@ export function Title({
       </Link>
       <div className="flex flex-wrap justify-between items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">{ui(title)}</h1>
+          <h1 className="text-2xl font-bold tracking-tight">
+            <RevealText>{ui(title)}</RevealText>
+          </h1>
           <p className="mt-2 text-secondary">{ui(subtitle)}</p>
         </div>
         {children}

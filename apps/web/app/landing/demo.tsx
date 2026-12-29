@@ -9,10 +9,10 @@ const samples = [
   ["Oral rehydration salts", "Available"],
 ];
 const colors = [
-  ["Royal blue", "#1e3a8a"],
-  ["Teal", "#115e59"],
-  ["Emerald", "#065f46"],
-  ["Slate", "#334155"],
+  ["Clinical Premium", "#1e3a8a"],
+  ["Modern Teal", "#115e59"],
+  ["Wellness Green", "#065f46"],
+  ["Hospital Professional", "#334155"],
 ];
 export function Demo() {
   const ui = useCopy();
@@ -42,7 +42,10 @@ export function Demo() {
             </button>
           ))}
         </div>
-        <div className="flex">
+        <div className="flex flex-wrap justify-center items-center">
+          <strong className="text-sm mr-3">
+            {colors.find(([, v]) => v === color)?.[0]}
+          </strong>
           {colors.map(([name, value]) => (
             <button
               key={name}
@@ -63,8 +66,10 @@ export function Demo() {
         </div>
       </div>
       <div
+        data-studio-demo=""
+        data-look={colors.findIndex(([, v]) => v === color)}
         className={
-          "mx-auto overflow-hidden rounded-3xl border bg-card shadow-xl shadow-blue-950/5 transition-[max-width] duration-500 " +
+          "mx-auto overflow-hidden rounded-xl border bg-card shadow-xl shadow-blue-950/5 transition-[max-width] duration-500 " +
           (compact ? "max-w-[370px] ring-[6px] ring-slate-700" : "max-w-4xl")
         }
       >
@@ -79,6 +84,7 @@ export function Demo() {
           </div>
         )}
         <div
+          data-banner=""
           style={{ backgroundColor: color }}
           className="text-white p-6 transition-colors"
         >

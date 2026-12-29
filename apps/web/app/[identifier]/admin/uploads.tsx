@@ -310,7 +310,9 @@ function Picker({
           {ui(error)}
         </p>
       )}
-      <p role="status">{busy ? ui("Working…") : ui(notice)}</p>
+      <p role="status" aria-busy={busy}>
+        {busy ? ui("Working…") : ui(notice)}
+      </p>
     </div>
   );
 }

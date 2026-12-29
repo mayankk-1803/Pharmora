@@ -40,6 +40,7 @@ export function Records({
 }) {
   const ui = useCopy(),
     india = useIndia();
+  const [order, sort] = useState(0);
   const [group, choose] = useState(section),
     [query, filter] = useState(""),
     [page, go] = useState(1),
@@ -71,6 +72,7 @@ export function Records({
   }, [call, group, page, query, revision, history]);
   function reset(section: Group, code = "") {
     choose(section);
+    sort(0);
     filter("");
     go(1);
     view(code);
@@ -190,6 +192,22 @@ export function Records({
         );
     }
   }
+  function displayName(r: Row) {
+    return String(
+      (audit ? r.summary : (r.name ?? r.fullName ?? r.pharmacy?.name)) ?? "",
+    );
+  }
+  const rows = result?.items.slice() ?? [];
+  if (order)
+    rows.sort(
+      (a, b) =>
+        order *
+        displayName(a).localeCompare(
+          displayName(b),
+          india.hindi ? "hi" : "en",
+          { numeric: true },
+        ),
+    );
   function buttons(r: Row) {
     const command = (kind: Task["kind"], title: string) => (
       <button
@@ -326,6 +344,26 @@ export function Records({
         <Skeleton className="h-52" />
       ) : (
         <Card className="overflow-hidden">
+          <div className="flex flex-wrap justify-between gap-2 px-4 py-2 items-center text-sm border-b">
+            <span>
+              {india.number(rows.length)} / {india.number(result.total)}{" "}
+              {ui("records")}
+            </span>
+            <label>
+              {india.hindi ? "इस पृष्ठ पर क्रम" : "Sort this page"}{" "}
+              <select
+                className="bg-card p-2"
+                value={order}
+                onChange={(e) => sort(Number(e.target.value))}
+              >
+                <option value="0">
+                  {india.hindi ? "मूल क्रम" : "Original order"}
+                </option>
+                <option value="1">A → Z</option>
+                <option value="-1">Z → A</option>
+              </select>
+            </label>
+          </div>
           <table className="w-full text-sm text-left block lg:table lg:table-fixed">
             <thead className="bg-muted text-secondary hidden lg:table-header-group">
               <tr>
@@ -339,7 +377,7 @@ export function Records({
               </tr>
             </thead>
             <tbody className="block lg:table-row-group">
-              {result.items.map((r) => (
+              {rows.map((r) => (
                 <tr
                   key={r._id}
                   className="block lg:table-row border-b align-top wrap-anywhere"
@@ -378,7 +416,27 @@ export function Records({
                     {details(r)}
                   </td>
                   <td className="block lg:table-cell p-4">
-                    <div className="flex flex-wrap gap-2">{buttons(r)}</div>
+                    {audit ||
+                    history ||
+                    (group === "users" && r._id === user) ? (
+                      buttons(r)
+                    ) : (
+                      <details
+                        className="row-options"
+                        onKeyDown={(e) => {
+                          if (e.key === "Escape") {
+                            e.currentTarget.open = false;
+                            e.currentTarget.querySelector("summary")?.focus();
+                          }
+                        }}
+                      >
+                        <summary>
+                          {ui("Actions")}{" "}
+                          <span className="sr-only">{displayName(r)}</span>
+                        </summary>
+                        <div className="grid gap-2 pt-2">{buttons(r)}</div>
+                      </details>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -396,7 +454,9 @@ export function Records({
               {ui("Previous")}
             </button>
             <span>
-              {ui("Page")} {page} · {india.number(result.total)} {ui("records")}
+              {ui("Page")} {page} /{" "}
+              {Math.max(1, Math.ceil(result.total / result.pageSize))} ·{" "}
+              {india.number(result.total)} {ui("records")}
             </span>
             <button
               disabled={page * result.pageSize >= result.total}

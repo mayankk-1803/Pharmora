@@ -435,7 +435,11 @@ function Dashboard({
           >
             {ui("Cancel")}
           </Button>
-          <Button disabled={busy} onClick={() => void submit()}>
+          <Button
+            aria-busy={busy}
+            disabled={busy}
+            onClick={() => void submit()}
+          >
             {busy ? ui("Saving…") : ui("Confirm")}
           </Button>
         </div>

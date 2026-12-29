@@ -4,6 +4,7 @@ import { useCopy, useIndia } from "@/i18n/copy";
 
 import { useContext, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { Counter, RevealText } from "../../motion";
 import { motion } from "motion/react";
 import {
   Store,
@@ -142,7 +143,9 @@ function Progress({ setup: s }: { setup: Dashboard["setup"] }) {
         <span>
           {s.completed} {ui("of")} {s.total} {ui("available steps")}
         </span>
-        <strong className="text-xl">{s.percentage}%</strong>
+        <strong className="text-xl">
+          <Counter value={s.percentage + "%"} />
+        </strong>
       </div>
       <progress
         aria-label={ui("Pharmacy setup")}
@@ -201,7 +204,9 @@ function Stat({
         <Icon className="size-10 p-2.5 rounded-xl bg-muted text-blue-700 dark:text-blue-300" />
         {ui(label)}
       </div>
-      <strong className="text-lg capitalize">{ui(value)}</strong>
+      <strong className="text-lg capitalize">
+        <Counter value={ui(value)} />
+      </strong>
     </Card>
   );
 }
@@ -233,14 +238,18 @@ export default function Overview() {
           {ui(p.pharmacyType.toLowerCase())} {ui("pharmacy ·")} {p.name}
         </p>
         <h1 className="text-2xl sm:text-3xl tracking-tight font-bold mt-2">
-          {ui(
-            hour < 12
-              ? "Good morning"
-              : hour < 17
-                ? "Good afternoon"
-                : "Good evening",
-          )}
-          , {profile.fullName}.
+          <RevealText>
+            {ui(
+              hour < 12
+                ? "Good morning"
+                : hour < 17
+                  ? "Good afternoon"
+                  : "Good evening",
+            ) +
+              ", " +
+              profile.fullName +
+              "."}
+          </RevealText>
         </h1>
         <p className="mt-2 text-secondary">
           {ui(
@@ -248,7 +257,7 @@ export default function Overview() {
           )}
         </p>
       </div>
-      <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="metrics grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <Stat
           icon={Store}
           label={ui("Pharmacy Profile")}

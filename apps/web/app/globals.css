@@ -2,28 +2,39 @@
 @source "../../../packages/ui";
 @custom-variant dark (&:where(.dark, .dark *));
 :root {
-  --royal: #1e3a8a;
-  --action: #2563eb;
-  --accent: #60a5fa;
-  --clinical: #eff6ff;
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  /* HSV 225° / 71.11% / 88.24%. Light uses S 61.8%, V 81%.
+Dark multiplies V by .382. Interactive hue +137.5°, S 61.8%, V 95%. */
+  --brand: #4169e1;
+  --royal: #192856;
+  --action: var(--brand);
+  --accent: #4f6fce;
+  --interactive: #f2635d;
+  --clinical: #f0f2f5;
+  --background: #f7f8fa;
+  --foreground: #171e30;
   --card: #fff;
   --primary: var(--action);
   --muted: var(--clinical);
-  --secondary: #52647f;
-  --border: #dce6f3;
-  --radius: 24px;
-  --shadow: 0 14px 45px #1e3a8a0a;
+  --secondary: #515c70;
+  --border: #dfe3e9;
+  --radius: 14px;
+  --shadow: 0 2px 4px #15254a05;
   --space: 4px;
+  --success: #16734e;
+  --warning: #895307;
+  --error: #b32737;
 }
 .dark {
-  --background: #080f20;
-  --foreground: #f1f5ff;
-  --card: #111e36;
-  --muted: #1a3054;
-  --secondary: #b6c9e3;
-  --border: #294064;
+  --background: #101319;
+  --foreground: #f3f5fa;
+  --card: #191e27;
+  --muted: #252b36;
+  --secondary: #b6bfce;
+  --border: #353d4d;
+  --accent: #aabcff;
+  --error: #ff9da7;
+  --success: #81dbad;
+  --warning: #ffd184;
 }
 @theme inline {
   --color-card: var(--card);
@@ -39,9 +50,7 @@
   border-color: var(--border);
 }
 body {
-  background:
-    radial-gradient(ellipse at 80% 34%, var(--muted), transparent 54%),
-    var(--background);
+  background: var(--background);
   color: var(--foreground);
   font-family: "Inter Variable", "Noto Sans Devanagari Variable", sans-serif;
 }
@@ -56,11 +65,12 @@ strong {
 }
 :focus-visible {
   scroll-margin-block: 6rem;
-  outline: 3px solid var(--foreground);
+  outline: 2px solid var(--foreground);
+  box-shadow: 0 0 0 4px var(--interactive);
   outline-offset: 4px;
 }
 @media (prefers-reduced-motion: reduce) {
-  *,
+  *:not(.Toastify--animate, .Toastify__progress-bar--animated),
   *::before,
   *::after {
     scroll-behavior: auto !important;
@@ -160,4 +170,399 @@ html[lang="hi"] code {
     background: var(--card);
     padding-block: 0.5rem;
   }
+}
+:where(button, a, input, select, textarea, summary) {
+  touch-action: manipulation;
+}
+button:enabled,
+summary {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+:where(button, a, summary) {
+  transition:
+    background-color 0.16s,
+    color 0.16s,
+    box-shadow 0.16s,
+    translate 0.16s;
+}
+button:enabled:active,
+.action:active {
+  translate: 0 1px;
+}
+:where(.workspace, .access, form)
+  :is(
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="color"],
+      [type="file"],
+      [type="range"]
+    ),
+    textarea,
+    select
+  ):not([data-site] *) {
+  border-radius: 9px;
+  border-color: color-mix(in srgb, var(--secondary) 44%, var(--card));
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+:where(.workspace, .access, form) :is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+[aria-invalid="true"] {
+  border-color: var(--error) !important;
+}
+:where(main, form) [role="alert"] {
+  animation: appear 0.19s ease-out;
+  overflow-wrap: anywhere;
+}
+dialog[open],
+[role="dialog"][data-state="open"] {
+  animation: appear 0.2s ease-out;
+}
+dialog::backdrop {
+  backdrop-filter: blur(3px);
+}
+dialog {
+  box-shadow: 0 20px 80px #11182726;
+}
+progress {
+  accent-color: var(--primary);
+  max-width: 100%;
+}
+[role="status"][aria-busy="true"] svg {
+  animation: pulse 1s ease-in-out infinite alternate;
+}
+[data-saved="true"][aria-busy="false"]::after {
+  content: "✓";
+  color: var(--success);
+  animation: appear 0.25s;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@keyframes grow {
+  from {
+    scale: 1 0;
+  }
+}
+@keyframes pulse {
+  to {
+    opacity: 0.42;
+  }
+}
+.access main {
+  background: var(--card);
+}
+.access h1,
+form[data-setup] h2,
+.workspace main h1:not([data-site] *) {
+  letter-spacing: -0.035em;
+  font-size: clamp(1.45rem, 2.25vw, 2rem);
+  line-height: 1.24;
+}
+form[data-setup] {
+  border-top: 2px solid var(--brand);
+  padding-block: 1.5rem;
+}
+.workspace > aside {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.platform > aside {
+  transition: width 0.18s ease;
+}
+.workspace > aside nav a,
+.workspace dialog nav a {
+  font-size: 0.875rem;
+  border-radius: 8px;
+  min-height: 42px;
+  transition: background-color 0.16s;
+}
+.workspace > aside nav a[aria-current="page"],
+.workspace dialog nav a[aria-current="page"] {
+  background: var(--muted);
+  color: var(--foreground);
+  box-shadow: inset 3px 0 var(--primary);
+  font-weight: 650;
+}
+.workspace > aside nav a[aria-current] svg {
+  color: var(--accent);
+}
+.workspace-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  min-height: 68px;
+}
+.platform main > header {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 1rem;
+}
+.workspace main:not([data-site] *) {
+  padding-block: clamp(1rem, 2vw, 2rem);
+}
+.workspace :is(table, code, .metrics) {
+  font-variant-numeric: tabular-nums;
+}
+.workspace th {
+  font-size: 0.77rem;
+  letter-spacing: 0.015em;
+  font-weight: 650;
+  background: var(--muted);
+  color: var(--secondary);
+}
+.workspace :is(th, td) {
+  padding-block: 0.8rem;
+}
+.workspace tbody tr:where(:hover, :focus-within) {
+  background: color-mix(in srgb, var(--primary) 5%, var(--card));
+}
+.workspace input[type="search"] {
+  background-color: var(--card);
+  padding-inline: 1rem;
+}
+.workspace input[type="search"]::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+.workspace .metrics {
+  gap: 1px;
+  border: 1px solid var(--border);
+  background: var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.workspace .metrics > * {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--card);
+  padding: 1rem;
+}
+.report-bar {
+  transform-origin: bottom;
+  animation: grow 0.35s ease-out;
+  transition: height 0.24s;
+}
+:where(.dark) .workspace .text-primary:not([data-site] *) {
+  color: var(--accent);
+}
+@media (max-width: 640px) {
+  :where(form, .workspace) :is(input, select, textarea) {
+    font-size: 16px;
+  }
+  .platform > aside nav {
+    scroll-snap-type: x proximity;
+  }
+  .platform > aside nav a {
+    scroll-snap-align: start;
+  }
+  .workspace button {
+    min-height: 44px;
+  }
+}
+body .Toastify__toast {
+  background: var(--card);
+  color: var(--foreground);
+  font:
+    500 0.9rem/1.45 "Inter Variable",
+    "Noto Sans Devanagari Variable",
+    sans-serif;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 36px #101d3521;
+  --toastify-color-success: var(--success);
+  --toastify-color-warning: var(--warning);
+  --toastify-color-error: var(--error);
+  --toastify-color-info: var(--accent);
+}
+body .Toastify__close-button {
+  color: var(--foreground);
+}
+
+body .Toastify__toast--success {
+  --notice: var(--success);
+}
+body .Toastify__toast--error {
+  --notice: var(--error);
+}
+body .Toastify__toast--warning {
+  --notice: var(--warning);
+}
+body .Toastify__toast-icon svg {
+  fill: var(--notice, var(--accent));
+}
+body .Toastify__progress-bar {
+  height: 3px;
+  background: var(--notice, var(--accent));
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Toastify listens for animationend to dismiss. */
+  body .Toastify--animate {
+    animation-duration: 1ms !important;
+    animation-name: toastFade !important;
+  }
+  @keyframes toastFade {
+    from {
+      opacity: 0.99;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  body .Toastify__progress-bar--animated {
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (pointer: fine) {
+  html:has([data-public]):not(:has(.workspace)) {
+    scroll-behavior: smooth;
+    scroll-padding-top: 6rem;
+  }
+}
+.row-options summary {
+  cursor: pointer;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  width: fit-content;
+}
+.row-options[open] summary {
+  background: var(--muted);
+}
+.workspace .metrics > button:hover,
+.workspace .metrics > button[class*="ring-2"] {
+  background: var(--muted);
+  box-shadow: inset 0 -3px var(--brand);
+}
+.workspace .metrics > *:focus-visible {
+  outline-offset: -4px;
+}
+.workspace .filters {
+  border-inline: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.studio-canvas {
+  outline: 1px solid var(--border);
+  background: var(--card);
+}
+:where(button, p, span)[aria-busy="true"]::before {
+  display: inline-block;
+  content: "";
+  height: 0.85em;
+  width: 0.85em;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  margin-inline-end: 0.4em;
+  animation: working 0.8s linear infinite;
+}
+@keyframes working {
+  to {
+    rotate: 360deg;
+  }
+}
+.type-run {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.type-run span {
+  vertical-align: baseline;
+}
+:where(.marketing header nav, [data-site] header nav) a:not(.action) {
+  position: relative;
+}
+:where(.marketing header nav, [data-site] header nav) a:not(.action)::after,
+[data-site] header nav span > button:after {
+  content: "";
+  position: absolute;
+  inset: auto 10% 3px;
+  height: 2px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.28s;
+}
+:where(.marketing header nav, [data-site] header nav)
+  a:not(.action):is(:hover, :focus-visible)::after,
+[data-site] header nav [aria-current] :is(button, a)::after,
+[data-site] header nav span > button:hover::after {
+  transform: scaleX(1);
+}
+[data-site] header nav span > button {
+  position: relative;
+}
+body:has([data-site][data-public]) .language-bar > [data-language-choice] {
+  display: none;
+}
+body:has([data-site][data-public])
+  .language-bar:not(:has(> :not([data-language-choice]))) {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace main > header,
+  .workspace .metrics,
+  form[data-setup] {
+    animation: appear 0.3s ease-out;
+  }
+}
+.type-line {
+  display: block;
+  position: relative;
+}
+.type-line [data-typing] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  white-space: pre-wrap;
+}
+.type-caret {
+  position: relative;
+}
+.type-caret:after {
+  content: "";
+  position: absolute;
+  left: 0.035em;
+  bottom: 0.08em;
+  width: 0.042em;
+  height: 0.96em;
+  background: currentColor;
+  animation: blink 0.78s steps(1) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0.1;
+  }
+}
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .typed-title:not([data-finished]) [data-original] {
+    visibility: hidden;
+  }
+  .typed-title:not([data-running], [data-finished]) [data-original] {
+    animation: restoreTitle 0s 5s forwards;
+  }
+  @keyframes restoreTitle {
+    to {
+      visibility: visible;
+    }
+  }
+}
+.typed-title[data-running] [data-original] {
+  visibility: hidden;
+}
+.typed-title[data-finished] [data-typing] {
+  display: none;
 }
