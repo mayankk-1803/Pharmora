@@ -1,3 +1,4 @@
+import { PlatformModule } from "./platform/module";
 import { QrModule } from "./qr/module";
 import { PublishingModule } from "./publishing/module";
 import { SmartImportModule } from "./imports/module";
@@ -22,6 +23,7 @@ import { configure } from "./common/http";
   imports: [
     EnvironmentModule,
     AuthModule,
+    PlatformModule,
     OnboardingModule,
     ComplianceModule,
     WebsiteModule,

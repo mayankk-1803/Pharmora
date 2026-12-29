@@ -59,6 +59,7 @@ export class Change extends NewPassword {
   currentPassword!: string;
 }
 export interface ProfileDto {
+  platformDestination?: string;
   pharmacies: { name: string; adminCode: string }[];
   id: string;
   fullName: string;

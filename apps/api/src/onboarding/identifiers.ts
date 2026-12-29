@@ -1,3 +1,4 @@
+import { ConfigService } from "@nestjs/config";
 import { randomInt } from "node:crypto";
 import {
   BadRequestException,
@@ -31,9 +32,19 @@ export function normalize(s: string) {
 }
 @Injectable()
 export class Identifiers {
-  constructor(private db: Store) {}
+  constructor(
+    private db: Store,
+    private config: ConfigService,
+  ) {}
   code() {
-    return String(randomInt(100000, 1000000));
+    const reservedCode = this.config.getOrThrow<string>(
+      "SUPER_ADMIN_ROUTE_CODE",
+    );
+    let candidate: string;
+    do {
+      candidate = String(randomInt(100000, 1000000));
+    } while (candidate === reservedCode);
+    return candidate;
   }
   async propose({
     name,

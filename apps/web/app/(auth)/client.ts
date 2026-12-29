@@ -1,5 +1,6 @@
 import { accountChanged } from "@/pwa/drafts";
 export type Profile = {
+  platformDestination?: string;
   id: string;
   pharmacies: { name: string; adminCode: string }[];
   fullName: string;
@@ -9,7 +10,10 @@ export type Profile = {
 };
 export function destination(p: Profile) {
   return p.platformRole === "SUPER_ADMIN"
-    ? "/super-admin"
+    ? p.platformDestination &&
+      /^\/[1-9]\d{5}\/super-admin$/.test(p.platformDestination)
+      ? p.platformDestination
+      : "/account/security"
     : p.onboardingStatus === "PENDING"
       ? "/onboarding"
       : p.pharmacies.length === 1 &&
@@ -25,7 +29,12 @@ export class FieldError extends Error {
     super(message);
   }
 }
-type Options = { replace?: string; signal?: AbortSignal; binary?: boolean };
+type Options = {
+  platformCode?: string;
+  replace?: string;
+  signal?: AbortSignal;
+  binary?: boolean;
+};
 function request(
   path: string,
   method = "GET",
@@ -35,7 +44,7 @@ function request(
 ) {
   return fetch(
     "/api/v1/" +
-      (/^(onboarding|pharmacies)\//.test(path) ? path : "auth/" + path),
+      (/^(admin|onboarding|pharmacies)\//.test(path) ? path : "auth/" + path),
     {
       method,
       cache: "no-store",
@@ -46,6 +55,9 @@ function request(
           : { "Content-Type": "application/json" }),
         ...(options.replace ? { "X-Replace": options.replace } : {}),
         "X-Pharmora": "1",
+        ...(options.platformCode
+          ? { "X-Platform-Code": options.platformCode }
+          : {}),
         ...(profile ? { "X-Profile": profile } : {}),
       },
       body:
@@ -116,7 +128,10 @@ export async function api(
     throw Error(
       "This draft or website address has changed. Reload to review the latest version.",
     );
-  if (!response.ok && path.startsWith("pharmacies/")) {
+  if (
+    !response.ok &&
+    (path.startsWith("pharmacies/") || path.startsWith("admin/"))
+  ) {
     const error = await response
       .clone()
       .json()

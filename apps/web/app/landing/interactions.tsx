@@ -68,7 +68,9 @@ export function Action({
             ? ui("Continue setup")
             : url === "/account/security"
               ? ui("Open account")
-              : ui("Go to dashboard")}
+              : url.endsWith("/super-admin")
+                ? ui("Open platform dashboard")
+                : ui("Go to dashboard")}
         <ArrowRight size={17} />
       </a>
     </Button>

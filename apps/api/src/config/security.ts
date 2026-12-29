@@ -27,6 +27,9 @@ export function security(e: Record<string, unknown>) {
     throw Error("Invalid secret or origin");
   if (production && (!secure || !origin.startsWith("https://")))
     throw Error("Unsafe production settings");
+  const platformCode = need("SUPER_ADMIN_ROUTE_CODE");
+  if (!/^[1-9]\d{5}$/.test(platformCode))
+    throw Error("Invalid SUPER_ADMIN_ROUTE_CODE");
   const provider = need("MAIL_PROVIDER");
   if (provider !== "local" && provider !== "emailjs")
     throw Error("Invalid MAIL_PROVIDER");
@@ -54,6 +57,7 @@ export function security(e: Record<string, unknown>) {
   if (emailjs && new Set(Object.values(emailjs.templates)).size !== 2)
     throw Error("Use distinct EmailJS templates");
   return {
+    platformCode,
     secret,
     origin,
     secure,

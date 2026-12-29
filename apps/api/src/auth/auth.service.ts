@@ -40,6 +40,12 @@ export class AuthService {
     if (!u) throw new UnauthorizedException();
     return {
       id: u.id,
+      ...(u.platformRole === "SUPER_ADMIN"
+        ? {
+            platformDestination:
+              "/" + this.settings.platformCode + "/super-admin",
+          }
+        : {}),
       pharmacies:
         u.onboardingStatus === "COMPLETED"
           ? await this.pharmacies.list(id)
