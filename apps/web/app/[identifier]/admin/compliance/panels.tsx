@@ -1,7 +1,7 @@
 "use client";
 import { useCopy, useIndia } from "@/i18n/copy";
 
-import Link from "next/link";
+import { CurtainLink as Link } from "@/app/transitions";
 import { AlertTriangle, ArrowUpRight, ClipboardCheck } from "lucide-react";
 import { Button, Card } from "@pharmora/ui";
 import type {
@@ -25,7 +25,7 @@ const colours: Record<Risk, string> = {
   CRITICAL: "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200",
   HIGH: "bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200",
   MEDIUM: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
-  LOW: "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200",
+  LOW: "bg-plum-100 text-plum-900 dark:bg-plum-950 dark:text-plum-200",
   INFO: "bg-muted text-secondary",
 };
 export const severities = Object.keys(colours) as Risk[];

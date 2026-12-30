@@ -1,4 +1,6 @@
 "use client";
+import { useSearchParams } from "next/navigation";
+import { swashTab } from "@/app/transitions";
 import { useCopy, useIndia } from "@/i18n/copy";
 
 import { useEffect, useState } from "react";
@@ -11,6 +13,7 @@ import {
   useOwner,
   useResource,
   refreshDashboard,
+  notifyMedia,
 } from "../controls";
 import { Pending } from "./pending";
 import type { Vault } from "@/pwa/drafts";
@@ -107,6 +110,8 @@ function Results({
               return (
                 <tr
                   key={row.id}
+                  data-order=""
+                  data-flip-id={"inventory-" + row.id}
                   className="grid gap-2 bg-card border rounded-2xl p-4 xl:table-row xl:border-x-0 xl:rounded-none [&_td]:align-top xl:[&_td]:p-3"
                 >
                   <td>
@@ -133,11 +138,7 @@ function Results({
                         <p>
                           {india.number(item.onHand)} {ui("on hand")}
                         </p>
-                        <p>
-                          {item.visible
-                            ? ui("Show on future site")
-                            : ui("Hidden")}
-                        </p>
+                        <p>{item.visible ? ui("Public") : ui("Hidden")}</p>
                       </td>
                       <td>
                         {item.tracked ? (
@@ -237,21 +238,24 @@ export default function Inventory() {
   };
   const [vault, enable] = useState<Vault>(),
     [count, changed] = useState(0);
+  const q = useSearchParams(),
+    filter = q.get("filter") ?? "";
   const [tab, setTab] = useState<Tab>("Inventory"),
     [focus, select] = useState<Focus>(),
-    [edit, open] = useState<Edit>(),
-    [params, set] = useState(options);
-  useEffect(() => {
-    const q = new URLSearchParams(location.search);
-    const filter = q.get("filter") ?? "";
-    set((prev) => ({
-      ...prev,
+    [edit, open] = useState<Edit | undefined>(() =>
+      q.get("add") === "1" && manage ? { kind: "medicine" } : undefined,
+    ),
+    [params, set] = useState(() => ({
+      ...options,
+      q: q.get("q") ?? "",
       filter: [
         "IN_STOCK",
         "LOW_STOCK",
         "OUT_OF_STOCK",
         "expired",
         "soon",
+        "visible",
+        "hidden",
       ].includes(filter)
         ? filter
         : "",
@@ -259,10 +263,7 @@ export default function Inventory() {
       category: q.get("category") ?? "",
       warningDays: q.get("warningDays") ?? "",
     }));
-    type(q.get("q") ?? "");
-    if (q.get("add") === "1" && manage) open({ kind: "medicine" });
-  }, [manage]);
-  const [search, type] = useState(""),
+  const [search, type] = useState(q.get("q") ?? ""),
     [notice, tell] = useState(""),
     [revision, reload] = useState(0);
   useEffect(() => {
@@ -292,6 +293,7 @@ export default function Inventory() {
     set({ ...params, page: 1, [k]: v });
   }
   function saved(id: string) {
+    notifyMedia(data.pharmacy.adminCode);
     open(undefined);
     reload((n) => n + 1);
     refreshDashboard();
@@ -413,8 +415,14 @@ export default function Inventory() {
               <Button
                 key={t}
                 variant={t === tab ? "default" : "ghost"}
+                data-subnav=""
                 aria-pressed={t === tab}
-                onClick={() => navigate(t)}
+                onClick={(e) => {
+                  if (tab !== t)
+                    swashTab(e.currentTarget, "inventory:" + t, () =>
+                      navigate(t),
+                    );
+                }}
               >
                 {ui(t)}
               </Button>
@@ -514,6 +522,7 @@ export default function Inventory() {
                         "damaged",
                         "quarantined",
                         "visible",
+                        "hidden",
                         "tracked",
                       ].map((v) => (
                         <option key={v} value={v}>

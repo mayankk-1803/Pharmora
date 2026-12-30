@@ -1,4 +1,5 @@
 "use client";
+import { SuccessTick } from "@/app/action-motion";
 import { toast, ToastContainer, Slide } from "react-toastify";
 import { useEffect, useRef } from "react";
 import { useLocale } from "next-intl";
@@ -20,6 +21,7 @@ export function Feedback() {
       position="bottom-right"
       autoClose={3500}
       transition={Slide}
+
       pauseOnFocusLoss={false}
       theme="colored"
       role="status"
@@ -28,6 +30,7 @@ export function Feedback() {
 }
 export function notify(level: Level, text: string) {
   toast[level](text, {
+    ...(level === "success" ? { icon: <SuccessTick /> } : {}),
     toastId: level + text,
     role: level === "error" ? "alert" : "status",
   });
@@ -68,6 +71,7 @@ export async function withFeedback<T>(
   if (
     typeof document === "undefined" ||
     method === "GET" ||
+    path.endsWith("/website/image-preview") ||
     /slug-availability|qr\/preview|notifications\/|logout|\/search/.test(path)
   )
     return task;
@@ -121,12 +125,19 @@ export async function withFeedback<T>(
                       ];
   let id: ReturnType<typeof toast.loading> | undefined;
   const timer = setTimeout(() => {
-    if (!draft) id = toast.loading(pending);
+    const inline =
+      path.startsWith("pharmacies/") &&
+      (upload ||
+        document.querySelector(
+          'dialog[open] [data-action-state="busy"],main [data-action-state="busy"]',
+        ));
+    if (!draft && !inline) id = toast.loading(pending);
   }, 400);
   function finish(type: Level, message: string) {
     if (id !== undefined)
       toast.update(id, {
         render: message,
+        ...(type === "success" ? { icon: <SuccessTick /> } : {}),
         type,
         isLoading: false,
         autoClose: 3500,

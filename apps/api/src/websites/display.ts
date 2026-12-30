@@ -1,9 +1,13 @@
+import { published, thumbnail as validImage } from "./service";
+import { credentialFilter } from "../publishing/configuration";
+import { browse } from "../inventory/queries";
+import { randomUUID } from "node:crypto";
 import { Injectable, NotFoundException } from "@nestjs/common";
-import sharp from "sharp";
+import { smallImage, masks, derivative } from "./preview";
 import { z } from "zod";
 import { Store } from "../auth/store";
 import { Cloud } from "../media/cloud";
-import { text } from "../management/profile";
+import { text, whatsappEnabled, whatsappNumber } from "../management/profile";
 import {
   parse,
   pharmacy,
@@ -37,7 +41,19 @@ const entry = z.strictObject({
   kind: z.enum(["licences", "pharmacists"]),
   id: z.string().regex(/^[a-f0-9]{24}$/),
   approved: z.boolean(),
+  holder: z.boolean().optional(),
+  intro: z
+    .string()
+    .max(500)
+    .regex(/^[^<>]*$/)
+    .optional(),
   photo: z.boolean(),
+  consent: z.boolean().optional(),
+  boxes: masks.optional(),
+  asset: z
+    .string()
+    .regex(/^[a-f0-9]{24}$/)
+    .optional(),
 });
 const choice = paging.extend({ kind: z.enum(["licences", "pharmacists"]) });
 const mediaVersion = (n: number) =>
@@ -54,7 +70,9 @@ export class DisplayService {
     const [p, w, logo] = await Promise.all([
       this.db.pharmacies
         .findOne(pharmacy(o))
-        .select("profileVersion mediaRevision whatsapp")
+        .select(
+          "profileVersion mediaRevision whatsapp whatsappUseBusiness businessPhone",
+        )
         .lean(),
       this.db.websites
         .findOne(o.scope)
@@ -79,8 +97,8 @@ export class DisplayService {
       profileVersion: v,
       version: w.contentVersion ?? 0,
       about: w.aboutVersion === v,
-      whatsapp: w.whatsappVersion === v,
-      hasWhatsapp: !!p.whatsapp,
+      whatsapp: whatsappEnabled(p, w.whatsappVersion) && !!whatsappNumber(p),
+      hasWhatsapp: !!whatsappNumber(p),
       logo: !!logo?.publicThumbnail,
       hasLogo: !!logo,
       mediaRevision: p.mediaRevision ?? 0,
@@ -89,6 +107,86 @@ export class DisplayService {
       facilitiesHi: w.facilitiesHi ?? [],
       facilities: w.facilities ?? [],
     };
+  }
+  async medicines(o: Owner, input: unknown) {
+    const query = parse(
+      paging.extend({
+        q: text(80).default(""),
+        filter: z.enum(["visible", "hidden"]).optional(),
+      }),
+      input,
+    );
+    const active = { ...o.scope, archivedAt: null };
+    const [page, total, shown] = await Promise.all([
+      browse(this.db, o.scope, false, query),
+      this.db.inventory.countDocuments(active),
+      this.db.inventory.countDocuments({ ...active, visible: true }),
+    ]);
+    return {
+      ...page,
+      active: total,
+      shown,
+      items: page.items.flatMap((item) =>
+        "medicine" in item && !item.medicine.archivedAt
+          ? [
+              {
+                id: item.id,
+                version: item.version,
+                visible: !!item.visible,
+                status: item.status,
+                name: item.medicine.name,
+                generic: item.medicine.generic,
+                manufacturer: item.medicine.manufacturer,
+                form: item.medicine.form,
+              },
+            ]
+          : [],
+      ),
+    };
+  }
+  async visibility(o: Owner, input: unknown) {
+    const { visible, rows } = parse(
+      z.strictObject({
+        visible: z.boolean(),
+        rows: z
+          .array(
+            z.strictObject({ id: z.string().regex(/^[a-f0-9]{24}$/), version }),
+          )
+          .min(1)
+          .max(50),
+      }),
+      input,
+    );
+    return this.db.connection.transaction(async () => {
+      for (const row of rows) {
+        const item = await this.db.inventory
+          .findOneAndUpdate(
+            {
+              ...o.scope,
+              _id: row.id,
+              version: row.version,
+              archivedAt: null,
+              visible: { $ne: visible },
+            },
+            { $set: { visible }, $inc: { version: 1 } },
+          )
+          .select("medicineId");
+        if (
+          !item ||
+          !(await this.db.medicines.exists({
+            ...o.scope,
+            _id: item.medicineId,
+            archivedAt: null,
+          }))
+        )
+          throw stale();
+        await audit(this.db, o, "VISIBILITY_UPDATED", "inventory", row.id, [
+          "visible",
+          visible ? "shown" : "hidden",
+        ]);
+      }
+      return { changed: rows.length };
+    });
   }
   async choices(o: Owner, input: unknown): Promise<StockPage<DisplayChoice>> {
     const { kind, page, limit } = parse(choice, input);
@@ -101,23 +199,42 @@ export class DisplayService {
     const model = this.db[kind];
     const rows = await model
       .find(filter)
-      .select("name number category version publicVersion mediaRevision")
+      .select(
+        "name number category version publicVersion publicIntro publicHolderVersion mediaRevision",
+      )
       .sort({ name: 1, _id: 1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .lean();
-    const assets = staff
-      ? await this.db.assets
-          .find({
+    const assets = await this.db.assets
+      .find({
+        ...o.scope,
+        kind,
+        slot: staff ? "photo" : "certificate",
+        owner: { $in: rows.map((r) => r._id) },
+        phase: "ATTACHED",
+      })
+      .select("owner credentialApproval +publicThumbnail")
+      .lean();
+    const site = await this.db.websites
+      .findOne({ ...o.scope, ...published() })
+      .select("currentVersionId")
+      .lean();
+    const live = site
+      ? await this.db.versions
+          .findOne({
             ...o.scope,
-            kind,
-            slot: "photo",
-            owner: { $in: rows.map((r) => r._id) },
-            phase: "ATTACHED",
+            websiteId: site._id,
+            _id: site.currentVersionId,
           })
-          .select("owner +publicThumbnail")
+          .select("credentialApprovals")
           .lean()
-      : [];
+      : null;
+    const eligible = await model.distinct("_id", {
+      ...o.scope,
+      ...credentialFilter(staff),
+      _id: { $in: rows.map((r) => r._id) },
+    });
     return {
       page,
       limit,
@@ -127,54 +244,274 @@ export class DisplayService {
         const approved = r.publicVersion === r.version;
         return {
           id: String(r._id),
-          label: (staff ? r.name : r.category) + " · " + r.number,
+          intro: staff && approved ? (r.publicIntro ?? undefined) : undefined,
+          holder: !staff && approved && r.publicHolderVersion === r.version,
+          label:
+            (staff ? r.name : r.category + " · " + r.name) + " · " + r.number,
           version: r.version,
           mediaRevision: r.mediaRevision ?? 0,
           approved,
           hasPhoto: !!image,
+          asset: image ? String(image._id) : undefined,
           photo: approved && !!image?.publicThumbnail,
+          photoState:
+            !image ||
+            !validImage(image.publicThumbnail) ||
+            !eligible.some((id) => String(id) === String(r._id))
+              ? "hidden"
+              : live &&
+                  (image.credentialApproval === undefined ||
+                    (image.credentialApproval &&
+                      live.credentialApprovals?.includes(
+                        image.credentialApproval,
+                      )))
+                ? "published"
+                : "awaiting",
         };
       }),
+    };
+  }
+  async credentialStatus(o: Owner, asset: string) {
+    const id = parse(z.string().regex(/^[a-f0-9]{24}$/), asset);
+    const image = await this.db.assets
+      .findOne({
+        ...o.scope,
+        _id: id,
+        phase: "ATTACHED",
+        $or: [
+          { kind: "licences", slot: "certificate" },
+          { kind: "pharmacists", slot: "photo" },
+        ],
+      })
+      .select("kind owner credentialApproval +publicThumbnail +publicSmall")
+      .lean();
+    if (!image) throw new NotFoundException();
+    const staff = image.kind === "pharmacists";
+    const model = staff ? this.db.pharmacists : this.db.licences;
+    const owner = { ...o.scope, _id: image.owner, archivedAt: null };
+    const record = await model
+      .findOne(owner)
+      .select("version publicVersion")
+      .lean();
+    if (!record) throw new NotFoundException();
+    const approved = record.version === record.publicVersion;
+    const eligible =
+      approved &&
+      !!(await model.exists({ ...owner, ...credentialFilter(staff) }));
+    const derivative =
+      typeof image.publicThumbnail === "string"
+        ? (validImage(image.publicThumbnail) ?? validImage(image.publicSmall))
+        : undefined;
+    const site = await this.db.websites
+      .findOne({ ...o.scope, ...published() })
+      .select("currentVersionId")
+      .lean();
+    const version = site
+      ? await this.db.versions
+          .findOne({
+            ...o.scope,
+            websiteId: site._id,
+            _id: site.currentVersionId,
+          })
+          .select("credentialApprovals")
+          .lean()
+      : null;
+    const live =
+      version &&
+      (image.credentialApproval === undefined ||
+        (!!image.credentialApproval &&
+          version.credentialApprovals?.includes(image.credentialApproval)));
+    const status = derivative
+      ? !eligible
+        ? "hidden"
+        : live
+          ? "published"
+          : "awaiting"
+      : image.credentialApproval === null
+        ? "hidden"
+        : "private";
+    return {
+      approved,
+      eligible,
+      status,
+      hasDerivative: !!derivative,
+      src: derivative,
+    };
+  }
+  async preview(o: Owner, body: unknown) {
+    const d = parse(
+      z.strictObject({
+        asset: z.string().regex(/^[a-f0-9]{24}$/),
+        kind: z.enum(["medicines", "licences", "pharmacists"]),
+        boxes: masks,
+        thumbnail: z.boolean().optional(),
+        recordVersion: version.optional(),
+        consent: z.boolean().optional(),
+        action: z.enum(["preview", "approve", "revoke"]).default("preview"),
+      }),
+      body,
+    );
+    const query = {
+      ...o.scope,
+      _id: d.asset,
+      kind: d.kind,
+      slot: d.kind === "licences" ? "certificate" : "photo",
+      phase: "ATTACHED" as const,
+    };
+    const image = await this.db.assets
+      .findOne(query)
+      .select("key bytes mime owner +publicThumbnail")
+      .lean();
+    if (!image) throw stale();
+
+    if (d.thumbnail && d.action === "preview") {
+      const src = image.publicThumbnail
+        ? await smallImage(image.publicThumbnail)
+        : await derivative(
+            await this.cloud.get(image.key, image.bytes),
+            image.mime === "application/pdf",
+            160,
+          );
+      return { src, approved: !!image.publicThumbnail };
+    }
+    if (d.kind !== "medicines" && d.action !== "preview") {
+      const record = await this.db[d.kind]
+        .findOne({ ...o.scope, _id: image.owner, archivedAt: null })
+        .select(
+          "version mediaRevision publicVersion publicHolderVersion publicIntro",
+        )
+        .lean();
+      if (!record || record.version !== d.recordVersion) throw stale();
+      const publish = d.action === "approve";
+      await this.save(o, {
+        kind: d.kind,
+        id: String(record._id),
+        version: record.version,
+        mediaRevision: record.mediaRevision ?? 0,
+        consent: d.consent,
+        approved: record.publicVersion === record.version,
+        photo: publish,
+        asset: d.asset,
+        holder: record.publicHolderVersion === record.version,
+        intro:
+          record.publicVersion === record.version
+            ? (record.publicIntro ?? undefined)
+            : undefined,
+        boxes: d.boxes,
+      });
+      return { src: null, approved: publish };
+    }
+    const src =
+      d.action === "revoke"
+        ? null
+        : await derivative(
+            await this.cloud.get(image.key, image.bytes),
+            image.mime === "application/pdf",
+            d.kind === "licences" ? 1440 : 600,
+            d.kind === "licences" ? d.boxes : [],
+          );
+    if (d.action !== "preview")
+      await this.db.connection.transaction(async () => {
+        if (
+          !(await this.db.medicines.exists({
+            ...o.scope,
+            _id: image.owner,
+            archivedAt: null,
+          }))
+        )
+          throw stale();
+        if (
+          !(
+            await this.db.assets.updateOne(query, {
+              $set: {
+                publicThumbnail: src,
+                publicSmall: await smallImage(src),
+              },
+            })
+          ).matchedCount
+        )
+          throw stale();
+        await audit(
+          this.db,
+          o,
+          "WEBSITE_DISPLAY_UPDATED",
+          d.kind,
+          String(image.owner),
+          [src ? "image-approved" : "image-hidden"],
+        );
+      });
+    return {
+      src,
+      approved: d.action === "preview" ? !!image.publicThumbnail : !!src,
     };
   }
   async save(o: Owner, body: unknown) {
     const d = parse(z.union([profile, entry]), body);
     const owner = d.kind === "profile" ? o.scope.pharmacyId : d.id;
     const include = d.kind === "profile" ? d.logo : d.photo;
+    if (d.kind !== "profile" && include && !d.consent)
+      throw new InputError(
+        "consent",
+        "Confirm permission to share this image.",
+      );
     if (
       d.kind !== "profile" &&
       include &&
-      (d.kind !== "pharmacists" || !d.approved)
+      (!d.approved ||
+        !(await this.db[d.kind].exists({
+          ...o.scope,
+          _id: d.id,
+          version: d.version,
+          ...credentialFilter(d.kind === "pharmacists"),
+        })))
     )
-      throw new InputError("photo", "Approve the pharmacist first.");
+      throw new InputError(
+        "photo",
+        "Approve an active, currently valid record first.",
+      );
     const query = {
       ...o.scope,
       owner,
       kind: d.kind,
-      slot: d.kind === "profile" ? "logo" : "photo",
+      slot:
+        d.kind === "profile"
+          ? "logo"
+          : d.kind === "licences"
+            ? "certificate"
+            : "photo",
       phase: "ATTACHED" as const,
     };
-    const image =
-      d.kind === "licences"
-        ? null
-        : await this.db.assets
-            .findOne(query)
-            .select("key bytes +publicThumbnail")
-            .lean();
+    const image = await this.db.assets
+      .findOne(query)
+      .select("key bytes mime credentialApproval +publicThumbnail")
+      .lean();
     if (include && !image) throw stale();
+    if (d.kind !== "profile" && d.asset && d.asset !== String(image?._id))
+      throw stale();
     let thumbnail = include ? image?.publicThumbnail : null;
-    if (include && image && !thumbnail) {
-      const raw = await this.cloud.get(image.key, image.bytes);
-      const webp = await sharp(raw, { limitInputPixels: 25000000 })
-        .rotate()
-        .resize(160, 160, {
-          fit: d.kind === "profile" ? "inside" : "cover",
-          withoutEnlargement: true,
-        })
-        .webp({ quality: 80 })
-        .toBuffer();
-      thumbnail = "data:image/webp;base64," + webp.toString("base64");
+    if (
+      include &&
+      image &&
+      d.kind !== "profile" &&
+      d.asset !== String(image._id)
+    )
+      throw stale();
+    if (include && image && (!thumbnail || d.kind === "licences")) {
+      thumbnail = await derivative(
+        await this.cloud.get(image.key, image.bytes),
+        image.mime === "application/pdf",
+        d.kind === "profile" ? 160 : d.kind === "licences" ? 1440 : 600,
+        d.kind === "licences" ? d.boxes : [],
+      );
     }
+    const unchanged =
+      include && thumbnail && thumbnail === image?.publicThumbnail;
+    // Keep the published identity of identical approved bytes, including pre-ID assets.
+    const approvalUpdate =
+      d.kind === "profile" || (unchanged && image?.credentialApproval !== null)
+        ? {}
+        : { credentialApproval: include ? randomUUID() : null };
+    const publicSmall = await smallImage(thumbnail);
     return this.db.connection.transaction(async () => {
       const versionCheck =
         d.kind === "profile"
@@ -227,10 +564,23 @@ export class DisplayService {
             _id: d.id,
             archivedAt: null,
             version: d.version,
+            ...(d.photo ? { publicVersion: d.version } : {}),
             ...mediaVersion(d.mediaRevision),
             ...(d.kind === "pharmacists" ? { status: "ACTIVE" } : {}),
           },
-          { $set: { publicVersion: d.approved ? d.version : null } },
+          {
+            $set: {
+              publicIntro:
+                d.approved && d.kind === "pharmacists"
+                  ? d.intro?.trim() || null
+                  : null,
+              publicVersion: d.approved ? d.version : null,
+              publicHolderVersion:
+                d.kind === "licences" && d.approved && d.holder
+                  ? d.version
+                  : null,
+            },
+          },
         );
         if (!record.matchedCount) throw stale();
       }
@@ -238,8 +588,20 @@ export class DisplayService {
         image &&
         !(
           await this.db.assets.updateOne(
-            { ...query, _id: image._id },
-            { $set: { publicThumbnail: thumbnail ?? null } },
+            {
+              ...query,
+              _id: image._id,
+              ...(d.kind === "profile"
+                ? {}
+                : { credentialApproval: image.credentialApproval ?? null }),
+            },
+            {
+              $set: {
+                publicThumbnail: thumbnail ?? null,
+                publicSmall,
+                ...approvalUpdate,
+              },
+            },
           )
         ).matchedCount
       )

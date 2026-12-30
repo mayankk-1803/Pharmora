@@ -1,4 +1,7 @@
 "use client";
+import { confirmAction } from "@/app/confirmation";
+import { toast } from "react-toastify";
+import { AnimatedButton, useSuccess } from "@/app/action-motion";
 import { useCopy } from "@/i18n/copy";
 
 import { useState, useRef, useEffect } from "react";
@@ -64,6 +67,8 @@ function Editor({
   const ui = useCopy();
 
   const { request } = useOwner();
+  const tick = useSuccess();
+  const [saving, setSaving] = useState(false);
   const [saved, save] = useState(initial),
     [draft, set] = useState(initial),
     [busy, work] = useState(false),
@@ -106,17 +111,65 @@ function Editor({
         d.descriptionHi,
         d.footerNote,
         d.footerNoteHi,
+        d.aboutTitle,
+        d.aboutTitleHi,
+        d.subtitle,
+        d.subtitleHi,
+        ...(d.stories ?? []).flatMap((r) => [
+          r.title,
+          r.titleHi,
+          r.body,
+          r.bodyHi,
+        ]),
       ].join(""),
     );
   function update(patch: Partial<Design>) {
     notify("");
     fail("");
     const images = { ...draft.images };
-    if (patch.logo === "") delete images.logo;
+    for (const slot of Object.keys(images) as Slot[])
+      if (patch[slot] === "") delete images[slot];
     if (patch.heroImage === "") delete images.heroImage;
-    set({ ...draft, design: { ...d, ...patch }, images });
+    if (d.primaryPhoto && patch[d.primaryPhoto] === "")
+      patch.primaryPhoto = "heroImage";
+    const next = { ...draft, design: { ...d, ...patch }, images };
+    set(next);
+    toast.dismiss("studio-undo");
+    const before = d.stories ?? [];
+    if (
+      patch.order ||
+      patch.preset ||
+      patch.stories?.some(
+        (r, i) => r.id !== before[i]?.id || r.enabled !== before[i]?.enabled,
+      ) ||
+      (patch.stories && patch.stories.length !== before.length)
+    ) {
+      toast(
+        ({ closeToast }) => (
+          <div>
+            Draft updated{" "}
+            <button
+              className="underline font-bold"
+              onClick={() => {
+                set((current) => (current === next ? draft : current));
+                closeToast();
+              }}
+            >
+              Undo
+            </button>
+          </div>
+        ),
+        {
+          toastId: "studio-undo",
+          autoClose: 6500,
+          hideProgressBar: false,
+          closeOnClick: false,
+        },
+      );
+    }
   }
   async function perform(task: () => Promise<void>) {
+    toast.dismiss("studio-undo");
     work(true);
     fail("");
     notify("");
@@ -146,29 +199,44 @@ function Editor({
       notify(ui("Image ready. Save the draft to keep it."));
     });
   }
-  function commit(reset = false) {
+  async function commit(reset = false) {
     if (
       reset &&
-      !confirm(
+      !(await confirmAction(
         ui("Replace your saved draft and unsaved edits with ") +
           names[d.preset] +
           ui(" defaults?"),
-      )
+      ))
     )
       return;
     void perform(async () => {
-      const revision = saved.revision;
-      const next = await request<Draft>(
-        reset ? "theme/reset" : "theme/draft",
-        "PUT",
-        reset ? { revision, preset: d.preset } : { revision, design: d },
-      );
-      save(next);
-      set(next);
-      notify(reset ? ui("Preset defaults saved.") : ui("Draft saved."));
+      tick.mark(false);
+      setSaving(!reset);
+      try {
+        const revision = saved.revision;
+        const next = await request<Draft>(
+          reset ? "theme/reset" : "theme/draft",
+          "PUT",
+          reset ? { revision, preset: d.preset } : { revision, design: d },
+        );
+        save(next);
+        if (!reset) tick.mark();
+        set(next);
+        notify(reset ? ui("Preset defaults saved.") : ui("Draft saved."));
+      } finally {
+        setSaving(false);
+      }
     });
   }
+  const [direction, setDirection] = useState(1);
+  useEffect(
+    () => () => {
+      toast.dismiss("studio-undo");
+    },
+    [],
+  );
   const navigate: Navigate = (p, q) => {
+    setDirection(Math.sign(keys.indexOf(p) - keys.indexOf(page)));
     select(p);
     filter(q);
     frame.current?.scrollTo(0, 0);
@@ -192,14 +260,21 @@ function Editor({
         className="studio-canvas mx-auto shadow-sm"
       >
         {site.value ? (
-          <Renderer
-            key={page + params}
-            site={site.value}
-            page={page}
-            search={search}
-            navigate={navigate}
-            draft={draft}
-          />
+          <motion.div
+            key={page}
+            initial={{ x: direction * 14 }}
+            animate={{ x: 0 }}
+            transition={{ duration: 0.24 }}
+          >
+            <Renderer
+              key={page + params}
+              site={site.value}
+              page={page}
+              search={search}
+              navigate={navigate}
+              draft={draft}
+            />
+          </motion.div>
         ) : (
           site.pending
         )}
@@ -250,13 +325,15 @@ function Editor({
               <RotateCcw size={16} />
               {ui("Reset to default")}
             </Button>
-            <Button
+            <AnimatedButton
+              busy={saving}
+              success={tick.success && !dirty}
               disabled={busy || !dirty || !valid}
               onClick={() => commit()}
             >
               <Save size={16} />
               {ui("Save draft")}
-            </Button>
+            </AnimatedButton>
           </div>
         </Title>
         {notice && <p role="status">{ui(notice)}</p>}
@@ -266,10 +343,12 @@ function Editor({
             <button
               disabled={busy}
               className="underline"
-              onClick={() => {
+              onClick={async () => {
                 if (
                   !dirty ||
-                  confirm(ui("Discard local edits and load the latest draft?"))
+                  (await confirmAction(
+                    ui("Discard local edits and load the latest draft?"),
+                  ))
                 )
                   reload();
               }}
@@ -294,6 +373,7 @@ function Editor({
           >
             <legend className="sr-only">{ui("Customize website")}</legend>
             <Customize
+              images={draft.images}
               d={d}
               presets={presets}
               update={update}
@@ -306,23 +386,25 @@ function Editor({
               <div
                 role="group"
                 aria-label={ui("Preview size")}
-                className="flex items-center rounded-xl bg-muted p-1"
+                className="flex items-center gap-1 p-1"
               >
                 {devices.map(([label, Icon, w]) => (
                   <button
                     key={w}
+                    data-subnav=""
                     title={ui(label) + " · " + w + ui(" px")}
                     aria-label={ui(label)}
                     aria-pressed={width === w}
                     onClick={() => resize(w)}
-                    className="p-2 rounded-lg aria-pressed:bg-card aria-pressed:shadow-sm"
+                    className="p-3"
                   >
                     <Icon size={18} />
                   </button>
                 ))}
               </div>
               <button
-                className="text-sm font-semibold px-2 min-h-10 rounded-lg aria-pressed:bg-muted"
+                data-subnav=""
+                className="text-sm font-semibold px-2 min-h-10"
                 aria-pressed={fit}
                 onClick={() => setFit(!fit)}
               >

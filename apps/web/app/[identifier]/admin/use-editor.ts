@@ -61,6 +61,11 @@ export function useEditor(kind: Kind | "profile", initial: Values) {
   );
   useWatch({ control });
   function change(key: string, v: string) {
+    if (
+      (key === "whatsapp" || key === "businessPhone") &&
+      /^91[1-9]\d{9}$/.test(v.replace(/[ ()-]/g, ""))
+    )
+      v = "+" + v;
     setValue(key, v, { shouldDirty: true });
     if (key === "validity") setValue("due", "", { shouldDirty: true });
   }

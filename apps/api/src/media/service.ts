@@ -168,6 +168,7 @@ export class Media implements OnModuleInit, OnModuleDestroy {
     const { data, filename, mime, ext } = await inspect(
       file,
       !["logo", "photo"].includes(slot),
+      kind === "licences" && slot === "certificate",
     );
     const key = this.cloud.key(o.scope, ext);
     const fresh = await this.db.assets.create({

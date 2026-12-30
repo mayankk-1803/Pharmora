@@ -3,6 +3,7 @@ export type Values = Record<string, string>;
 export type Mapping = Record<string, number>;
 export interface Line {
   cells: string[];
+  sourceRow?: number;
   confidence?: number;
 }
 export interface ReviewRow extends Line {
@@ -31,6 +32,19 @@ export interface ImportJob {
   applied: number;
   createdAt: string;
   failure?: string;
+  phase?: string;
+  failureField?: string;
+  failedRows: number;
+  skippedRows: number;
+  checkedRows: number;
+  issues?: {
+    rowNumber: number;
+    field: string;
+    errorMessage: string;
+    invalidValue?: string;
+    expected: string;
+    resolutionStatus: string;
+  }[];
   progress: number;
 }
 export interface Preview extends Review {

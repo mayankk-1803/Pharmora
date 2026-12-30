@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import Link from "next/link";
+import { CurtainLink as Link } from "@/app/transitions";
 import { Bell, Settings2, CheckCheck } from "lucide-react";
 import { useCopy, useIndia } from "@/i18n/copy";
 import { useOwner, control } from "../controls";
@@ -187,12 +187,12 @@ export function Inbox({ compact = false }: { compact?: boolean }) {
               className={
                 "size-2 rounded-full " +
                 (r.resolvedAt
-                  ? "bg-slate-400"
+                  ? "bg-plum-400"
                   : r.severity === "critical"
                     ? "bg-red-500"
                     : r.severity === "warning"
                       ? "bg-amber-500"
-                      : "bg-blue-500")
+                      : "bg-plum-500")
               }
             />
             {ui(r.resolvedAt ? "Closed" : r.severity)} ·{" "}

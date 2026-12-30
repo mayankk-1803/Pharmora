@@ -39,7 +39,14 @@ import { inspect, imageLimit, type Upload } from "../media/files";
 import { presets, restore, readable, saveDto, resetDto } from "./design";
 import type { Design, Images, Draft } from "../../../../packages/types/studio";
 
-const slots = ["logo", "heroImage"] as const;
+const slots = [
+  "logo",
+  "heroImage",
+  "gallery1",
+  "gallery2",
+  "gallery3",
+  "gallery4",
+] as const;
 @Injectable()
 class Studio {
   constructor(

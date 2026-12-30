@@ -1,6 +1,7 @@
 "use client";
 import { useState, useId } from "react";
 import { useReducedMotion } from "motion/react";
+import { curtain, CurtainLink } from "@/app/transitions";
 import { useRouter } from "next/navigation";
 import {
   ResponsiveContainer,
@@ -18,7 +19,7 @@ import {
   CartesianGrid,
 } from "recharts";
 import { useIndia } from "@/i18n/copy";
-const palette = ["#4169E1", "#D97706", "#DC4260", "#8795AE", "#078977"];
+const palette = ["#713B85", "#D97706", "#DC4260", "#927CA2", "#078977"];
 type Row = {
   name: string;
   href?: string;
@@ -39,6 +40,7 @@ export default function Chart({
     router = useRouter(),
     id = useId().replace(/:/g, ""),
     os = useReducedMotion();
+  const [direction, sort] = useState(0);
   const [hidden, set] = useState<string[]>([]);
   const keys = Object.keys(fields),
     ring = mode === "donut" || mode === "radial",
@@ -54,7 +56,7 @@ export default function Chart({
         border: "1px solid var(--border)",
       }}
       itemStyle={{ color: "inherit" }}
-      cursor={{ fill: "#4169e115" }}
+      cursor={{ fill: "#713B8515" }}
     />
   );
   const axes = (
@@ -95,13 +97,20 @@ export default function Chart({
     );
   const slices: (Row & { fill: string })[] = rows.map((r, i) => ({
     ...r,
-    fill: radial && i === 1 ? "#94a3b844" : palette[i % 5],
+    fill: radial && i === 1 ? "#B19BBE44" : palette[i % 5],
   }));
   const go = (i: number, field?: string) => {
     const href = rows[i]?.href;
     const url =
       href && href + (mode === "stack" && field ? "&filter=" + field : "");
-    if (url) router.push(url);
+    if (url) {
+      const path = new URL(url, location.href).pathname;
+      if (
+        path === location.pathname ||
+        !curtain(document.body, path, () => router.push(url))
+      )
+        router.push(url);
+    }
   };
   const props = {
     dataKey: keys[0],
@@ -196,9 +205,13 @@ export default function Chart({
               </>
             );
             return r.href ? (
-              <a className="hover:underline" key={r.name} href={r.href}>
+              <CurtainLink
+                className="hover:underline"
+                key={r.name}
+                href={r.href}
+              >
                 {label}
-              </a>
+              </CurtainLink>
             ) : (
               <span key={r.name}>{label}</span>
             );
@@ -230,22 +243,43 @@ export default function Chart({
               {hindi ? "आँकड़े देखें" : "View values"}
             </summary>
             <div className="max-h-48 overflow-auto">
-              {rows.map((r) => (
-                <div key={r.name} className="flex gap-3 justify-between py-1">
-                  {r.href ? (
-                    <a href={r.href} className="underline">
-                      {r.name}
-                    </a>
-                  ) : (
-                    r.name
-                  )}
-                  <span>
-                    {keys
-                      .map((k) => fields[k] + " " + number(Number(r[k])))
-                      .join(" · ")}
-                  </span>
-                </div>
-              ))}
+              <button
+                onClick={() =>
+                  sort(direction === 1 ? -1 : direction === -1 ? 0 : 1)
+                }
+              >
+                {fields[keys[0]]}{" "}
+                <span data-sort-arrow={direction < 0 ? "desc" : "asc"}>
+                  {direction ? "↑" : "↕"}
+                </span>
+              </button>
+              {rows
+                .slice()
+                .sort(
+                  (a, b) =>
+                    direction * (Number(a[keys[0]]) - Number(b[keys[0]])),
+                )
+                .map((r) => (
+                  <div
+                    data-order=""
+                    data-flip-id={id + r.name}
+                    key={r.name}
+                    className="flex gap-3 justify-between py-1"
+                  >
+                    {r.href ? (
+                      <CurtainLink href={r.href} className="underline">
+                        {r.name}
+                      </CurtainLink>
+                    ) : (
+                      r.name
+                    )}
+                    <span>
+                      {keys
+                        .map((k) => fields[k] + " " + number(Number(r[k])))
+                        .join(" · ")}
+                    </span>
+                  </div>
+                ))}
             </div>
           </details>
         </>

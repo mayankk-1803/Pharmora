@@ -3,7 +3,7 @@ import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
 import { useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import { CurtainLink as Link, swashTab } from "@/app/transitions";
 import { useNow } from "next-intl";
 import { useCopy, useIndia } from "@/i18n/copy";
 import {
@@ -16,6 +16,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import type { Dashboard } from "@pharmora/types";
+import { Widgets } from "./widgets";
 import { Counter } from "../../motion";
 import { Avatar } from "./uploads";
 import { ViewSite } from "./welcome";
@@ -299,7 +300,7 @@ function Overview() {
           {ui("Analytics")} ↗
         </Link>
       </div>
-      <div className="kpis">
+      <Widgets key={base + profile.id} scope={base + profile.id}>
         {(a.count
           ? [
               [ui("Medicines"), a.count, inv],
@@ -327,7 +328,7 @@ function Overview() {
               </strong>
             </Link>
           ))}
-      </div>
+      </Widgets>
       {!a.count && (
         <div className="surface cluster">
           <p className="mr-auto">
@@ -555,7 +556,12 @@ function Overview() {
               <button
                 key={k}
                 aria-pressed={selected === k}
-                onClick={() => setDetail(k)}
+                onClick={(e) => {
+                  if (selected !== k)
+                    swashTab(e.currentTarget, "dashboard:" + k, () =>
+                      setDetail(k),
+                    );
+                }}
               >
                 {title}
               </button>

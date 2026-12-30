@@ -1,4 +1,5 @@
 "use client";
+import { swashTab } from "@/app/transitions";
 import { useCopy, useIndia } from "@/i18n/copy";
 
 import { useState, useRef } from "react";
@@ -257,8 +258,14 @@ export default function Compliance() {
               <Button
                 key={t}
                 variant={t === tab ? "default" : "ghost"}
+                data-subnav=""
                 aria-pressed={t === tab}
-                onClick={() => switchTo(t)}
+                onClick={(e) => {
+                  if (tab !== t)
+                    swashTab(e.currentTarget, "compliance:" + t, () =>
+                      switchTo(t),
+                    );
+                }}
               >
                 {ui(tabs[t])}
               </Button>

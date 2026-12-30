@@ -1,4 +1,4 @@
-import { Impression } from "./impression";
+import { Impression, MediaRefresh } from "./impression";
 import { getLocale } from "next-intl/server";
 import { getCopy } from "@/i18n/server";
 import "server-only";
@@ -46,7 +46,13 @@ const load = cache(
   },
 );
 async function resolve(props: Params) {
-  const { identifier: slug, page: segment } = await props.params;
+  const { identifier: slug, page: rawSegment } = await props.params;
+  const segment =
+    rawSegment === "licences"
+      ? "licence"
+      : rawSegment === "pharmacists"
+        ? "pharmacist"
+        : rawSegment;
   if (
     slug.length > 80 ||
     !/^([a-z0-9]+-)*[a-z0-9]+$/.test(slug) ||
@@ -58,8 +64,12 @@ async function resolve(props: Params) {
   const page = (segment ?? "home") as SitePage;
   const raw = await props.searchParams;
   const search: Search = {};
-  for (const key of ["page", "q", "sort", "category", "form"])
+  for (const key of ["page", "q", "sort", "category", "form", "group"])
     if (typeof raw[key] === "string") search[key] = raw[key];
+  if (page === "licence" || page === "pharmacist") {
+    const qs = query("about", { group: page, page: search.page });
+    redirect(sitePath(slug, "about") + "?" + qs + "#detail-" + page);
+  }
   const params = query(page, search);
   const qr = page === "home" && raw.source === "qr";
   const original = await load(slug, page, params, qr);
@@ -127,6 +137,7 @@ export async function PublicPage(props: Params) {
           }}
         />
       )}
+      <MediaRefresh slug={site.slug} />
       {site.viewTicket && <Impression ticket={site.viewTicket} />}
       <Renderer {...{ site, page, search }} draft={site.publication} />
     </>

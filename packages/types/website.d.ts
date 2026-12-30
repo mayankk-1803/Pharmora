@@ -3,6 +3,7 @@ import type { StockPage } from "./inventory";
 export type SitePage =
   "home" | "medicines" | "licence" | "pharmacist" | "about" | "contact";
 export interface WebMedicine {
+  photo?: string;
   name: string;
   generic: string;
   form: string;
@@ -18,6 +19,9 @@ export interface WebMedicine {
   lastUpdate: string | null;
 }
 export interface WebRecord {
+  small?: string;
+  intro?: string;
+  holder?: string;
   number: string;
   authority?: string;
   issued?: string;
@@ -63,18 +67,27 @@ export interface PharmacySite {
     text: string;
     radius: number;
   };
+  medicineCount?: number;
   medicines?: StockPage<WebMedicine>;
+  licenceImage?: string;
+  medicineImage?: string;
   records?: StockPage<WebRecord>;
+  professionals?: StockPage<WebRecord>;
   primary?: WebRecord;
+  featuredPerson?: WebRecord;
   categories?: string[];
   forms?: string[];
 }
 export type DisplayChoice = {
+  intro?: string;
   id: string;
   label: string;
   version: number;
   approved: boolean;
+  holder?: boolean;
+  photoState?: "published" | "awaiting" | "hidden";
   hasPhoto: boolean;
+  asset?: string;
   photo: boolean;
   mediaRevision: number;
 };

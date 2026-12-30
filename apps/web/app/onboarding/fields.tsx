@@ -91,9 +91,9 @@ export function Fields({
                 <label
                   key={type}
                   className={
-                    "flex cursor-pointer gap-3 items-center rounded-2xl p-4 border-2 focus-within:ring-2 ring-blue-400 " +
+                    "flex cursor-pointer gap-3 items-center rounded-2xl p-4 border-2 focus-within:ring-2 ring-plum-400 " +
                     (checked
-                      ? "border-blue-500 bg-muted"
+                      ? "border-plum-500 bg-muted"
                       : "border-transparent bg-background")
                   }
                 >
@@ -104,7 +104,7 @@ export function Fields({
                     checked={checked}
                     onChange={() => change({ pharmacyType: type })}
                   />
-                  <Icon className="text-blue-600 dark:text-blue-300" />
+                  <Icon className="text-plum-600 dark:text-plum-300" />
                   <span>
                     <strong className="text-sm">
                       {i ? ui("Hospital") : ui("Retail")}
@@ -114,7 +114,7 @@ export function Fields({
                     </span>
                   </span>
                   {checked && (
-                    <CheckCircle2 className="ml-auto text-blue-500" size={19} />
+                    <CheckCircle2 className="ml-auto text-plum-500" size={19} />
                   )}
                 </label>
               );
@@ -156,7 +156,7 @@ export function Fields({
           <Button
             type="button"
             variant="ghost"
-            className="text-blue-700 dark:text-blue-300"
+            className="text-plum-700 dark:text-plum-300"
             onClick={() => change({ businessEmail: email })}
           >
             {ui("Use my verified email")}
@@ -234,14 +234,14 @@ export function Fields({
             {ui(availability)}
           </p>
         </div>
-        <div className="rounded-2xl overflow-hidden border bg-white text-slate-900">
+        <div className="rounded-2xl overflow-hidden border bg-white text-plum-900">
           <div className="p-4 flex gap-2 items-center text-sm">
-            <Plus className="bg-blue-600 text-white rounded-md" />
+            <Plus className="bg-plum-600 text-white rounded-md" />
             <strong>{d.name}</strong>
           </div>
-          <div className="bg-linear-to-r from-[#1e3a8a] to-[#2563eb] text-white p-6">
+          <div className="bg-linear-to-r from-[#713B85] to-[#713B85] text-white p-6">
             <strong className="text-xl">{d.name}</strong>
-            <p className="mt-2 text-blue-100">{d.description}</p>
+            <p className="mt-2 text-plum-100">{d.description}</p>
             <p className="flex gap-2 items-center text-sm mt-4">
               <MapPin size={16} />
               {d.city}
@@ -251,9 +251,9 @@ export function Fields({
           </div>
           <div className="flex gap-2 items-center p-4 text-sm">
             {ui("Clinical Premium · Preview")}{" "}
-            <span className="ml-auto rounded-full size-4 bg-[#1e3a8a]" />
-            <span className="rounded-full size-4 bg-[#2563eb]" />
-            <span className="rounded-full size-4 bg-[#60a5fa]" />
+            <span className="ml-auto rounded-full size-4 bg-[#713B85]" />
+            <span className="rounded-full size-4 bg-[#713B85]" />
+            <span className="rounded-full size-4 bg-[#D8B4FE]" />
           </div>
         </div>
       </>

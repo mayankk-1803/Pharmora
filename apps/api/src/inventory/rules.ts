@@ -274,6 +274,7 @@ export const list = paging.extend({
       "damaged",
       "quarantined",
       "visible",
+      "hidden",
       "tracked",
     ])
     .optional(),

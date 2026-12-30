@@ -5,7 +5,7 @@ import { useCopy, useIndia } from "@/i18n/copy";
 import { useEffect, useState } from "react";
 import { Button, Card, Skeleton } from "@pharmora/ui";
 import { ShieldCheck } from "lucide-react";
-import Link from "next/link";
+import { CurtainLink as Link } from "@/app/transitions";
 import { Form } from "./form";
 import { api, destination, type Profile } from "./client";
 type Session = {
@@ -88,7 +88,7 @@ export function Protected() {
     );
   return (
     <div className="space-y-6">
-      <ShieldCheck className="text-blue-500" size={44} />
+      <ShieldCheck className="text-plum-500" size={44} />
       <h1 className="font-bold text-3xl">{ui("Account security")}</h1>
       <p className="break-words text-secondary">
         {profile.fullName} · {profile.email}

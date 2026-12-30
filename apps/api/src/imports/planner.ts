@@ -38,8 +38,12 @@ function product(v: Values, old?: Record<string, unknown>) {
       data[k] = ["stripSize", "boxSize"].includes(k) ? integer(v[k], k) : v[k];
   }
   data.name ??= v.brand;
+  if (v.strengthUnit && !/^\d+(?:\.\d+)?$/.test(v.strength || ""))
+    fail("strength", "Enter only the number when strength unit is mapped.");
   if (v.strength) {
-    const m = /^(\d+(?:\.\d+)?)\s*([a-zA-Zµμ%/]+)$/.exec(v.strength);
+    const m = /^(\d+(?:\.\d+)?)\s*([a-zA-Zµμ%/]+)$/.exec(
+      v.strength + (v.strengthUnit || ""),
+    );
     if (!m || v.composition?.includes("|"))
       fail(
         "strength",
@@ -71,6 +75,9 @@ export class Planner {
     for (const [field, value] of Object.entries(v))
       if (/^[=+@]|^-(?!\d)|[<>\x00]/.test(value))
         fail(field, "Plain values only.");
+    v = { ...v };
+    const month = /^(0?[1-9]|1[012])[/-](\d{4})$/.exec(v.expiry ?? "");
+    if (month) v.expiry = month[2] + "-" + month[1].padStart(2, "0");
     const scope = o.scope,
       create = mode === "CREATE",
       update = mode === "UPDATE";

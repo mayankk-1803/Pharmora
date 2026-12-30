@@ -54,6 +54,15 @@ class ManagementController {
       properties: {
         version,
         fields,
+        whatsappContact: {
+          type: "object",
+          required: ["enabled", "useBusiness", "version"],
+          properties: {
+            enabled: { type: "boolean" },
+            useBusiness: { type: "boolean" },
+            version,
+          },
+        },
         openingHours: { type: "array", items: { type: "object" } },
       },
     },

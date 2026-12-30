@@ -38,6 +38,7 @@ type Options = {
   replace?: string;
   signal?: AbortSignal;
   binary?: boolean;
+  onProgress?: (percent: number) => void;
 };
 function request(
   path: string,
@@ -46,35 +47,75 @@ function request(
   profile?: string,
   options: Options = {},
 ) {
-  return fetch(
+  const url =
     "/api/v1/" +
-      (/^(admin|onboarding|pharmacies)\//.test(path) ? path : "auth/" + path),
-    {
-      method,
-      cache: "no-store",
-      credentials: "same-origin",
-      headers: {
-        ...(body instanceof FormData
-          ? {}
-          : { "Content-Type": "application/json" }),
-        ...(options.replace ? { "X-Replace": options.replace } : {}),
-        "X-Pharmora": "1",
-        ...(options.platformCode
-          ? { "X-Platform-Code": options.platformCode }
-          : {}),
-        ...(profile ? { "X-Profile": profile } : {}),
-      },
-      body:
-        body instanceof FormData
-          ? body
-          : body
-            ? JSON.stringify(body)
-            : undefined,
-      signal: options.signal
-        ? AbortSignal.any([options.signal, AbortSignal.timeout(45000)])
-        : AbortSignal.timeout(25000),
+    (/^(admin|onboarding|pharmacies)\//.test(path) ? path : "auth/" + path);
+  const init: RequestInit = {
+    method,
+    cache: "no-store",
+    credentials: "same-origin",
+    headers: {
+      ...(body instanceof FormData
+        ? {}
+        : { "Content-Type": "application/json" }),
+      ...(options.replace ? { "X-Replace": options.replace } : {}),
+      "X-Pharmora": "1",
+      ...(options.platformCode
+        ? { "X-Platform-Code": options.platformCode }
+        : {}),
+      ...(profile ? { "X-Profile": profile } : {}),
     },
-  );
+    body:
+      body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
+    signal: options.signal
+      ? AbortSignal.any([options.signal, AbortSignal.timeout(45000)])
+      : AbortSignal.timeout(25000),
+  };
+  if (!(body instanceof FormData) || !options.onProgress)
+    return fetch(url, init);
+  // Use the same authenticated request metadata, retry and response handling.
+  const progress = options.onProgress;
+  return new Promise<Response>((resolve, reject) => {
+    const xhr = new XMLHttpRequest(),
+      signal = init.signal;
+    if (signal?.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    xhr.open(method, url);
+    new Headers(init.headers).forEach((value, key) =>
+      xhr.setRequestHeader(key, value),
+    );
+    const abort = () => xhr.abort();
+    signal?.addEventListener("abort", abort, { once: true });
+    xhr.onloadend = () => signal?.removeEventListener("abort", abort);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total)
+        progress(Math.floor((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () => {
+      if (!xhr.status) {
+        reject(Error("Upload failed."));
+        return;
+      }
+      resolve(
+        new Response(
+          [204, 205, 304].includes(xhr.status) ? null : xhr.responseText,
+          {
+            status: xhr.status,
+            headers: {
+              "Content-Type":
+                xhr.getResponseHeader("Content-Type") || "application/json",
+            },
+          },
+        ),
+      );
+    };
+    xhr.onerror = () => reject(Error("Upload failed. Check your connection."));
+    xhr.onabort = () => reject(signal?.reason ?? Error("Upload cancelled."));
+    progress(0);
+    xhr.send(body);
+  });
 }
 let pending: Promise<boolean> | undefined;
 async function state(): Promise<{ access: boolean; refresh: boolean }> {

@@ -1,22 +1,28 @@
 "use client";
+import { CopyButton } from "@/app/action-motion";
+import { ExpandingCard, InDetail } from "./expand";
+import { useContext } from "react";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Zoom } from "./gallery";
 import Image from "next/image";
+import { DirectoryVisual } from "./directory-visual";
 import { gsap } from "gsap";
 import {
   ArrowRight,
+  Box,
+  Package,
+  Milk,
   BookOpen,
   CalendarDays,
   ChevronDown,
   ChevronRight,
   Copy,
-  Check,
   FlaskConical,
   GraduationCap,
   IdCard,
   Info,
-  LayoutGrid,
-  List,
+  Maximize2,
   MapPin,
   MessageCircle,
   Phone,
@@ -63,7 +69,7 @@ type Props = {
   finder: ReactNode;
   pagination: ReactNode;
   disclaimer: string;
-  defaultView?: "grid" | "list";
+
   children: ReactNode;
 };
 function useLabels() {
@@ -71,7 +77,8 @@ function useLabels() {
   return (en: string, hi: string) => (hindi ? hi : en);
 }
 function Details({ label, children }: { label: string; children: ReactNode }) {
-  const [open, set] = useState(false);
+  const initial = useContext(InDetail);
+  const [open, set] = useState(initial);
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = body.current;
@@ -111,7 +118,7 @@ function Details({ label, children }: { label: string; children: ReactNode }) {
         {label}
         <ChevronDown size={18} />
       </button>
-      <div ref={body} hidden>
+      <div ref={body} hidden={!initial}>
         <div>{children}</div>
       </div>
     </div>
@@ -131,86 +138,367 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
     </dl>
   );
 }
-function icon(value: string) {
-  if (/inject|vial|syringe/i.test(value)) return Syringe;
-  if (/liquid|syrup|drop|solution|suspension/i.test(value)) return Droplets;
-  if (/tablet/i.test(value)) return Tablets;
-  if (/heart|cardio|blood/i.test(value)) return HeartPulse;
-  if (/herb|ayur|natural/i.test(value)) return Leaf;
-  if (/child|baby|paed/i.test(value)) return Baby;
-  if (/skin|vitamin/i.test(value)) return Sun;
-  if (/eye|ophthal/i.test(value)) return Eye;
-  if (/cream|gel|powder/i.test(value)) return FlaskConical;
-  return Pill;
+function MedicineIcon({ value, size }: { value: string; size: number }) {
+  if (/inject|vial|syringe/i.test(value)) return <Syringe size={size} />;
+  if (/liquid|syrup|drop|solution|suspension/i.test(value))
+    return <Droplets size={size} />;
+  if (/tablet/i.test(value)) return <Tablets size={size} />;
+  if (/heart|cardio|blood/i.test(value)) return <HeartPulse size={size} />;
+  if (/herb|ayur|natural/i.test(value)) return <Leaf size={size} />;
+  if (/child|baby|paed/i.test(value)) return <Baby size={size} />;
+  if (/skin|vitamin/i.test(value)) return <Sun size={size} />;
+  if (/eye|ophthal/i.test(value)) return <Eye size={size} />;
+  if (/cream|gel|powder/i.test(value)) return <FlaskConical size={size} />;
+  return <Pill size={size} />;
 }
-function Medicine({ item: m }: { item: WebMedicine }) {
-  const Icon = icon(m.form),
-    ui = useCopy(),
+const unitNames: Record<string, [string, string, string]> = {
+  TABLET: ["Tablet", "tablets", "गोलियाँ"],
+  CAPSULE: ["Capsule", "capsules", "कैप्सूल"],
+  BOTTLE: ["Bottle", "bottles", "बोतलें"],
+  TUBE: ["Tube", "tubes", "ट्यूब"],
+  VIAL: ["Vial", "vials", "वायल"],
+  AMPOULE: ["Ampoule", "ampoules", "एम्प्यूल"],
+  INHALER: ["Inhaler", "inhalers", "इनहेलर"],
+  SACHET: ["Sachet", "sachets", "सैशे"],
+  SYRINGE: ["Syringe", "syringes", "सिरिंज"],
+  PIECE: ["Unit", "units", "इकाइयाँ"],
+  STRIP: ["Strip", "strips", "स्ट्रिप"],
+  BOX: ["Box", "boxes", "डिब्बे"],
+};
+function Packaging({ item: m }: { item: WebMedicine }) {
+  const t = useLabels(),
+    { number, hindi } = useIndia();
+  const [one, many, hi] = unitNames[m.baseUnit] ?? ["Unit", "units", "इकाइयाँ"];
+  const unit = hindi
+    ? ((
+        { TABLET: "गोली", BOTTLE: "बोतल", PIECE: "इकाई" } as Record<
+          string,
+          string
+        >
+      )[m.baseUnit] ?? hi)
+    : one;
+  const quantity = (n: number) =>
+    number(n) + " " + (n === 1 ? unit.toLowerCase() : t(many, hi));
+  const strip =
+    ["TABLET", "CAPSULE"].includes(m.baseUnit) &&
+    Number.isSafeInteger(m.stripSize) &&
+    (m.stripSize ?? 0) > 0
+      ? m.stripSize
+      : null;
+  const box =
+    Number.isSafeInteger(m.boxSize) && (m.boxSize ?? 0) > 0 ? m.boxSize : null;
+  const total =
+    box && Number.isSafeInteger(box * (strip ?? 1)) ? box * (strip ?? 1) : null;
+  const raw = m.packaging?.trim() ?? "";
+  const known = unitNames[raw.toUpperCase()];
+  const simpleStrip =
+    strip && /^strip(?: of)? +([0-9]+) +(tablets?|capsules?)$/i.exec(raw);
+  const pack =
+    simpleStrip &&
+    Number(simpleStrip[1]) === strip &&
+    simpleStrip[2].toUpperCase().startsWith(m.baseUnit)
+      ? t("Strip", "स्ट्रिप")
+      : known
+        ? raw.toUpperCase() === m.baseUnit
+          ? unit
+          : t(known[0], known[2])
+        : raw;
+  const Unit =
+    m.baseUnit === "BOTTLE"
+      ? Milk
+      : ["VIAL", "AMPOULE", "SYRINGE"].includes(m.baseUnit)
+        ? Syringe
+        : Pill;
+  const plural = many[0].toUpperCase() + many.slice(1);
+  const strips = box
+    ? number(box) + " " + t(box === 1 ? "strip" : "strips", "स्ट्रिप")
+    : "";
+  const fields: [typeof Pill, string, string | null][] = [
+    [Package, t("Packaging type", "पैक का प्रकार"), pack],
+    [
+      Unit,
+      t("Individual unit", "इकाई"),
+      pack.toLowerCase() !== unit.toLowerCase() ? unit : null,
+    ],
+    [Droplets, t("Contents per unit", "प्रति इकाई मात्रा"), m.content],
+    [
+      Tablets,
+      t(plural + " per strip", "प्रति स्ट्रिप " + hi),
+      strip ? quantity(strip) : null,
+    ],
+    [
+      Box,
+      t(plural + " per box", "प्रति डिब्बा " + hi),
+      total ? quantity(total) : null,
+    ],
+    [
+      Tablets,
+      t("Strips per box", "प्रति डिब्बा स्ट्रिप"),
+      strip && box ? strips : null,
+    ],
+  ];
+  if (!fields.some(([, , v]) => v)) return null;
+  return (
+    <section className={styles.detailSection}>
+      <h4>
+        <PackageOpen size={18} />
+        {t("Packaging details", "पैकिंग विवरण")}
+      </h4>
+      <dl className={styles.packGrid}>
+        {fields.map(([Icon, label, value]) =>
+          value ? (
+            <div key={label}>
+              <dt>
+                <Icon size={15} />
+                {label}
+              </dt>
+              <dd>{value}</dd>
+            </div>
+          ) : null,
+        )}
+      </dl>
+      {(strip || total) && (
+        <div className={styles.breakdown}>
+          <span>
+            <Unit size={18} />
+            {quantity(1)}
+          </span>
+          {strip && (
+            <>
+              <ArrowRight size={15} />
+              <span>
+                <Tablets size={18} />
+                {t("Strip", "स्ट्रिप")} · {quantity(strip)}
+              </span>
+            </>
+          )}
+          {total && (
+            <>
+              <ArrowRight size={15} />
+              <span>
+                <Box size={18} />
+                {t("Box", "डिब्बा")} · {strip ? strips + " · " : ""}
+                {quantity(total)}
+              </span>
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+function Medicine({
+  contact,
+  item: m,
+  opened,
+  reveal,
+  index,
+  total,
+}: {
+  contact: ReactNode;
+  item: WebMedicine;
+  opened: boolean;
+  reveal: (i: number | null) => void;
+  index: number;
+  total: number;
+}) {
+  const ui = useCopy(),
     india = useIndia(),
     t = useLabels();
-  return (
-    <article className={styles.drug} data-entry="">
-      <div className={styles.row}>
+  const row = useRef<HTMLDivElement>(null);
+  const drag = useRef<{
+    x: number;
+    y: number;
+    offset: number;
+    horizontal: boolean;
+  } | null>(null);
+  const strength = m.composition
+    .split("\n")
+    .map((v) =>
+      v
+        .split("|")
+        .slice(1)
+        .map((x) => x.trim())
+        .join(" "),
+    )
+    .filter(Boolean)
+    .join(" + ");
+  useEffect(() => {
+    if (!opened) return;
+    const close = (e: Event) => {
+      if (!row.current?.parentElement?.contains(e.target as Node)) reveal(null);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("focusin", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("focusin", close);
+    };
+  }, [opened, reveal]);
+  function finish(commit: boolean) {
+    const p = drag.current;
+    drag.current = null;
+    row.current?.style.removeProperty("transform");
+    row.current?.removeAttribute("data-dragging");
+    if (p?.horizontal && commit) reveal(p.offset > 54 ? index : null);
+  }
+  const summary = (
+    <>
+      <button
+        type="button"
+        className={styles.reveal}
+        disabled={!opened}
+        tabIndex={opened ? 0 : -1}
+        aria-hidden={!opened}
+        onClick={() => {
+          row.current?.parentElement
+            ?.querySelector<HTMLButtonElement>(".expand-trigger")
+            ?.click();
+          reveal(null);
+        }}
+      >
+        <Maximize2 size={18} />
+        {t("View details", "विवरण देखें")}
+      </button>
+      <div
+        ref={row}
+        className={styles.track}
+        data-open={opened}
+        onPointerDown={(e) => {
+          if (!e.isPrimary || e.button !== 0 || e.clientX < 24) return;
+          drag.current = {
+            x: e.clientX,
+            y: e.clientY,
+            offset: opened ? 112 : 0,
+            horizontal: false,
+          };
+        }}
+        onPointerMove={(e) => {
+          const p = drag.current;
+          if (!p || !e.isPrimary) return;
+          const dx = p.x - e.clientX,
+            dy = Math.abs(e.clientY - p.y);
+          if (!p.horizontal) {
+            if (Math.max(Math.abs(dx), dy) < 9) return;
+            if (dy * 1.3 >= Math.abs(dx)) {
+              finish(false);
+              return;
+            }
+            p.horizontal = true;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            e.currentTarget.dataset.dragging = "";
+          }
+          p.offset = Math.max(0, Math.min(112, (opened ? 112 : 0) + dx));
+          e.currentTarget.style.transform = "translateX(-" + p.offset + "px)";
+        }}
+        onLostPointerCapture={() => finish(false)}
+        onPointerCancel={() => finish(false)}
+        onPointerUp={() => finish(true)}
+        onPointerLeave={() => {
+          if (!drag.current?.horizontal) finish(false);
+        }}
+      >
         <span className={styles.symbol}>
-          <Icon size={24} />
+          <MedicineIcon value={m.form} size={22} />
         </span>
+        <div className={styles.identity}>
+          <h3>{m.name}</h3>
+          <small>{[m.generic, strength].filter(Boolean).join(" · ")}</small>
+        </div>
+        <div className={styles.meta}>
+          {ui(m.form)} · {m.category}
+          <br />
+          <small>{m.manufacturer}</small>
+        </div>
         <span className={styles.status} data-stock={m.status}>
           {ui(m.status.replaceAll("_", " "))}
         </span>
       </div>
-      <div className={styles.identity}>
-        <small>{[m.category, m.form].filter(Boolean).join(" · ")}</small>
-        <h3>{m.name}</h3>
-        {m.generic && m.generic !== m.name && <p>{m.generic}</p>}
-      </div>
-      <div className={styles.formula}>
-        <small>{t("Composition", "संरचना")}</small>
-        <p>{m.composition.replace(/ *\| */g, " ")}</p>
-        {m.manufacturer && (
+    </>
+  );
+  return (
+    <ExpandingCard
+      explicit
+      summary={summary}
+      className={styles.medRow}
+      label={m.name}
+      code={"medicine" + index}
+      previous={index > 0}
+      next={index + 1 < total}
+    >
+      <section
+        className={styles.overview}
+        aria-label={t("Medicine overview", "दवा का परिचय")}
+      >
+        <span className={styles.symbol}>
+          <MedicineIcon value={m.form} size={24} />
+        </span>
+        <div className={styles.identity}>
+          <small>{[m.category, ui(m.form)].filter(Boolean).join(" · ")}</small>
+          <h3>{m.name}</h3>
           <p>
-            {t("Manufacturer", "निर्माता")} · {m.manufacturer}
+            {[m.generic !== m.name && m.generic, strength]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
-        )}
-      </div>
-      <Details label={t("Pack & availability details", "पैक और उपलब्धता विवरण")}>
+        </div>
+        <span className={styles.status} data-stock={m.status}>
+          {ui(m.status.replaceAll("_", " "))}
+        </span>
+      </section>
+      {m.photo && <Zoom src={m.photo} label={m.name} />}
+      {(m.composition || m.manufacturer) && (
+        <section className={styles.detailSection}>
+          <h4>
+            <FlaskConical size={18} />
+            {t("Medicine information", "दवा की जानकारी")}
+          </h4>
+          <Facts
+            rows={[
+              [
+                t("Composition", "संरचना"),
+                m.composition.replace(/ *\| */g, " "),
+              ],
+              [t("Manufacturer", "निर्माता"), m.manufacturer],
+            ]}
+          />
+        </section>
+      )}
+      <Packaging item={m} />
+      <section className={styles.detailSection}>
+        <h4>
+          <CalendarDays size={18} />
+          {t("Availability & contact", "उपलब्धता और संपर्क")}
+        </h4>
         <Facts
           rows={[
+            [t("Availability", "उपलब्धता"), ui(m.status.replaceAll("_", " "))],
             [
-              t("Pack", "पैक"),
-              [
-                m.packaging,
-                m.baseUnit,
-                m.content,
-                m.stripSize && m.stripSize + ui(" per strip"),
-                m.boxSize && m.boxSize * (m.stripSize ?? 1) + ui(" per box"),
-              ]
-                .filter(Boolean)
-                .join(" · "),
-            ],
-            [
-              t("Last stock update", "अंतिम स्टॉक अपडेट"),
-              m.lastUpdate
-                ? india.date(m.lastUpdate) + " IST"
-                : ui("Not recorded"),
+              t("Last stock update", "स्टॉक का अंतिम अपडेट"),
+              m.lastUpdate ? india.date(m.lastUpdate) + " IST" : null,
             ],
           ]}
         />
-      </Details>
-    </article>
+        <p className={styles.note}>
+          {ui(
+            "Availability can change. Confirm directly with the pharmacy before visiting.",
+          )}
+        </p>
+        {contact}
+      </section>
+    </ExpandingCard>
   );
 }
 function Catalogue({
   site: s,
   link,
   search,
-  defaultView = "grid",
-}: Pick<Props, "site" | "link" | "search" | "defaultView">) {
+}: Pick<Props, "site" | "link" | "search">) {
   const ui = useCopy(),
     t = useLabels(),
     { number } = useIndia(),
     result = s.medicines;
-  const [view, choose] = useState<"grid" | "list">();
-  const list = (view ?? defaultView) === "list";
+  const [opened, reveal] = useState<number | null>(null);
   const filters = ["q", "category", "form", "sort"].filter(
     (k) => search[k] && (k !== "sort" || search[k] !== "name"),
   );
@@ -223,13 +511,12 @@ function Catalogue({
       {!!categories.length && (
         <nav className={styles.chips} aria-label={ui("Category")}>
           {categories.map((c) => {
-            const Icon = icon(c);
             return (
               <span key={c} data-selected={search.category === c}>
                 {link(
                   "medicines",
                   <>
-                    <Icon size={16} />
+                    <MedicineIcon value={c} size={16} />
                     {c}
                   </>,
                   styles.chip,
@@ -281,30 +568,27 @@ function Catalogue({
                 {ui("of")} {number(result.total)}
               </small>
             </div>
-            <div className={styles.switcher}>
-              {[LayoutGrid, List].map((Icon, i) => (
-                <button
-                  type="button"
-                  key={i}
-                  aria-label={
-                    i ? t("List view", "सूची दृश्य") : t("Grid view", "ग्रिड दृश्य")
-                  }
-                  aria-pressed={list === !!i}
-                  onClick={() => choose(i ? "list" : "grid")}
-                >
-                  <Icon size={19} />
-                </button>
-              ))}
-            </div>
           </div>
           <p className={styles.note}>
             {ui(
               "Availability can change. Confirm directly with the pharmacy before visiting.",
             )}
           </p>
-          <div className={styles.drugs} data-list={list}>
+          <div className={styles.rows}>
             {result.items.map((m, i) => (
-              <Medicine key={m.name + m.form + i} item={m} />
+              <Medicine
+                contact={link(
+                  "contact",
+                  ui("Contact pharmacy"),
+                  styles.primary,
+                )}
+                total={result.items.length}
+                opened={opened === i}
+                reveal={reveal}
+                index={i}
+                key={m.name + m.form + i}
+                item={m}
+              />
             ))}
           </div>
         </>
@@ -348,24 +632,17 @@ function CopyNumber({ value }: { value: string }) {
   return (
     <div className={styles.serial}>
       <strong dir="auto">{value}</strong>
-      <button
-        type="button"
+      <CopyButton
+        plain
         aria-label={t("Copy licence number", "लाइसेंस नंबर कॉपी करें")}
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(value);
-            set(t("Copied", "कॉपी हुआ"));
-          } catch {
-            set(t("Select the number to copy it.", "कॉपी करने के लिए नंबर चुनें।"));
-          }
-        }}
+        value={value}
+        onCopied={() => set(t("Copied", "कॉपी हुआ"))}
+        onFailure={() =>
+          set(t("Select the number to copy it.", "कॉपी करने के लिए नंबर चुनें।"))
+        }
       >
-        {state === t("Copied", "कॉपी हुआ") ? (
-          <Check size={17} />
-        ) : (
-          <Copy size={17} />
-        )}
-      </button>
+        <Copy size={17} />
+      </CopyButton>
       <small role="status">{state}</small>
     </div>
   );
@@ -382,13 +659,6 @@ function Credential({ record: r, team }: { record: WebRecord; team: boolean }) {
         : ui("Validity");
   const issued = day(r.issued),
     end = day(r.due);
-  const initials = (r.name ?? "")
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => Array.from(w)[0])
-    .join("")
-    .toUpperCase();
   const [failed, fail] = useState(false);
   const facts: [string, ReactNode][] = [
     [ui("Authority"), r.authority],
@@ -404,10 +674,11 @@ function Credential({ record: r, team }: { record: WebRecord; team: boolean }) {
   ];
   if (team)
     return (
-      <article className={styles.person} data-entry="">
+      <article className={styles.person}>
         <div className={styles.portrait}>
           {r.photo && !failed ? (
             <Image
+              unoptimized
               src={r.photo}
               alt={r.name ?? ""}
               width={160}
@@ -415,7 +686,11 @@ function Credential({ record: r, team }: { record: WebRecord; team: boolean }) {
               onError={() => fail(true)}
             />
           ) : (
-            <span aria-hidden="true">{initials || <Stethoscope />}</span>
+            <div className={styles.sample}>
+              <span aria-hidden className="text-3xl font-bold">
+                {r.name?.trim().slice(0, 1) || "•"}
+              </span>
+            </div>
           )}
         </div>
         <div className={styles.bio}>
@@ -434,6 +709,7 @@ function Credential({ record: r, team }: { record: WebRecord; team: boolean }) {
               {ui("Registration")} · {r.number}
             </p>
           )}
+          {r.intro && <p className="whitespace-pre-line">{r.intro}</p>}
           <Details label={t("Registration details", "पंजीकरण विवरण")}>
             <Facts rows={facts} />
           </Details>
@@ -441,7 +717,7 @@ function Credential({ record: r, team }: { record: WebRecord; team: boolean }) {
       </article>
     );
   return (
-    <article className={styles.licence} data-entry="">
+    <article className={styles.licence}>
       <div className={styles.row}>
         <span className={styles.symbol}>
           <Shield />
@@ -452,7 +728,26 @@ function Credential({ record: r, team }: { record: WebRecord; team: boolean }) {
           </span>
         )}
       </div>
+      {r.photo ? (
+        <Zoom
+          small={r.small}
+          src={r.photo}
+          label={r.category || ui("Drug licences")}
+        />
+      ) : (
+        <div className={styles.sample}>
+          <span className="flex gap-2 items-center">
+            <Shield aria-hidden />
+            {t("No public licence image", "कोई सार्वजनिक लाइसेंस चित्र नहीं")}
+          </span>
+        </div>
+      )}
       <h3>{r.category || ui("Drug licences")}</h3>
+      {r.holder && (
+        <p>
+          {t("Licence holder", "लाइसेंस धारक")} · {r.holder}
+        </p>
+      )}
       {r.number && (
         <>
           <small>{ui("Licence number")}</small>
@@ -505,7 +800,6 @@ export function DirectoryPage({
   image,
   finder,
   search,
-  defaultView,
   pagination,
   disclaimer,
   children,
@@ -577,16 +871,6 @@ export function DirectoryPage({
       ease: "power2.out",
       clearProps: "opacity,transform",
     });
-    el.querySelectorAll("[data-entry]").forEach((entry, i) =>
-      gsap.from(entry, {
-        opacity: 0.55,
-        y: 14,
-        duration: 0.45,
-        delay: (i % 3) * 0.055,
-        clearProps: "opacity,transform",
-        scrollTrigger: { trigger: entry, start: "top 98%", once: true },
-      }),
-    );
     const searchBar = el.querySelector("form > div:first-child");
     const filters = el.querySelectorAll("form select, [data-selected]");
     if (filters.length)
@@ -658,16 +942,8 @@ export function DirectoryPage({
             </div>
           )}
         </div>
-        <div className={styles.art} data-art="" aria-hidden="true">
-          <Image
-            fill
-            src={image}
-            alt=""
-            loading="eager"
-            sizes="(max-width: 680px) 45vw, (max-width: 1280px) 44vw, 550px"
-          />
-          <Plus data-plus="" strokeWidth={4} />
-          <Icon strokeWidth={1.6} />
+        <div className={styles.frame} data-art="">
+          <DirectoryVisual key={page} page={page} approved={image} hero />
         </div>
       </section>
       {meds ? (
@@ -681,7 +957,7 @@ export function DirectoryPage({
             <i />
           </div>
         ) : (
-          <Catalogue {...{ site: s, link, search, defaultView }} />
+          <Catalogue {...{ site: s, link, search }} />
         )
       ) : (
         <>
@@ -765,5 +1041,102 @@ export function DirectoryPage({
       <h2>{t("Explore the pharmacy", "फ़ार्मेसी की अन्य जानकारी")}</h2>
       {children}
     </div>
+  );
+}
+
+export function Professionals({
+  site,
+  link,
+  disclaimer,
+}: Pick<Props, "site" | "link" | "disclaimer">) {
+  const t = useLabels(),
+    ui = useCopy(),
+    { number } = useIndia();
+  return (
+    <section className={styles.directory} id="credentials">
+      <h2>{t("Licences & Pharmacy Professionals", "लाइसेंस और फ़ार्मेसी पेशेवर")}</h2>
+      <div className={styles.collections}>
+        {(["licence", "pharmacist"] as const).map((group) => {
+          const team = group === "pharmacist",
+            result = team ? site.professionals : site.records,
+            items = result?.items ?? [];
+          const title = ui(pages[group]),
+            action = team
+              ? t("Meet our team", "हमारी टीम से मिलें")
+              : t("View licences", "लाइसेंस देखें");
+          const cover = items.find((r) => r.photo);
+          return (
+            <ExpandingCard
+              group
+              key={group}
+              code={group}
+              label={title}
+              className={styles.collection}
+              actionLabel={action}
+              summary={
+                <>
+                  <div className={styles.cover}>
+                    <DirectoryVisual
+                      page={group}
+                      approved={cover?.small ?? cover?.photo}
+                    />
+                  </div>
+                  <div className={styles.blurb}>
+                    <h3>
+                      {title} <span>{number(result?.total ?? 0)}</span>
+                    </h3>
+                    <p>
+                      {team
+                        ? t(
+                            "Meet the team and review qualifications and registration details.",
+                            "टीम की योग्यता और पंजीकरण विवरण देखें।",
+                          )
+                        : t(
+                            "Review licence numbers, issuing authorities and validity dates.",
+                            "लाइसेंस नंबर, जारीकर्ता और वैधता तिथियाँ देखें।",
+                          )}
+                    </p>
+                  </div>
+                  <ArrowRight className={styles.forward} aria-hidden />
+                </>
+              }
+            >
+              <h2>
+                {title} · {number(result?.total ?? 0)}
+              </h2>
+              {items.map((r, i) => (
+                <Credential record={r} team={team} key={r.number + i} />
+              ))}
+              {!items.length && (
+                <p>
+                  {ui(
+                    "No public records to display. Contact the pharmacy for information.",
+                  )}
+                </p>
+              )}
+              {result && result.total > result.limit && (
+                <nav className={styles.row} aria-label={ui("Result pages")}>
+                  {result.page > 1 &&
+                    link("about", ui("Previous"), styles.secondary, {
+                      group,
+                      page: String(result.page - 1),
+                    })}
+                  <span>
+                    {number(result.page)} /{" "}
+                    {number(Math.ceil(result.total / result.limit))}
+                  </span>
+                  {result.page * result.limit < result.total &&
+                    link("about", ui("Next"), styles.secondary, {
+                      group,
+                      page: String(result.page + 1),
+                    })}
+                </nav>
+              )}
+              <small>{disclaimer}</small>
+            </ExpandingCard>
+          );
+        })}
+      </div>
+    </section>
   );
 }

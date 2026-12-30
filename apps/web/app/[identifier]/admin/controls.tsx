@@ -1,16 +1,19 @@
 "use client";
+import { confirmAction } from "@/app/confirmation";
+import { shakeOnError } from "@/app/action-motion";
 import { RevealText } from "../../motion";
 import { useCopy, useIndia } from "@/i18n/copy";
 
 import { motion } from "motion/react";
 import {
   useCallback,
+  useRef,
   useContext,
   useEffect,
   useState,
   type ReactNode,
 } from "react";
-import Link from "next/link";
+import { CurtainLink as Link } from "@/app/transitions";
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import { Button, Card, Skeleton } from "@pharmora/ui";
 import { Workspace } from "./welcome";
@@ -41,11 +44,44 @@ export function useOwner() {
 }
 export const refreshDashboard = () =>
   window.dispatchEvent(new Event("workspace-update"));
+export function notifyMedia(code: string, slug?: string) {
+  if (typeof BroadcastChannel === "undefined") return;
+  try {
+    const channel = new BroadcastChannel("pharmora:media:" + code);
+    channel.postMessage("refresh");
+    channel.close();
+    if (slug) {
+      const website = new BroadcastChannel("pharmora:public-media:" + slug);
+      website.postMessage("refresh");
+      website.close();
+    }
+  } catch {
+    /* Restricted browsing contexts can still refresh manually. */
+  }
+}
 export function useResource<T>(path: string) {
   const ui = useCopy();
 
-  const { request } = useOwner();
+  const { request, data } = useOwner();
   const [n, bump] = useState(0);
+  useEffect(() => {
+    if (
+      !/^(website\/(preview|choices|medicines|credential-status)|inventory|publishing\/)/.test(
+        path,
+      ) ||
+      typeof BroadcastChannel === "undefined"
+    )
+      return;
+    try {
+      const channel = new BroadcastChannel(
+        "pharmora:media:" + data.pharmacy.adminCode,
+      );
+      channel.onmessage = () => bump((v) => v + 1);
+      return () => channel.close();
+    } catch {
+      return;
+    }
+  }, [data.pharmacy.adminCode, path]);
   const [res, set] = useState<{
     path: string;
     n: number;
@@ -69,7 +105,7 @@ export function useResource<T>(path: string) {
       live = false;
     };
   }, [n, path, request]);
-  const reload = () => bump((v) => v + 1);
+  const reload = useCallback(() => bump((v) => v + 1), []);
   const current = res?.path === path && res.n === n ? res : undefined;
   return {
     value: current?.value,
@@ -99,15 +135,25 @@ export function useDirty(dirty: boolean) {
       e.preventDefault();
       e.returnValue = true;
     }
+    let replay = false;
     function guard(e: MouseEvent) {
-      if (
-        e.target instanceof Element &&
-        e.target.closest("a[href]") &&
-        !confirm(ui("Discard your unsaved changes?"))
-      ) {
-        e.stopPropagation();
-        e.preventDefault();
-      }
+      const link =
+        e.target instanceof Element
+          ? e.target.closest<HTMLAnchorElement>("a[href]")
+          : null;
+      if (replay || !link) return;
+      e.stopPropagation();
+      e.preventDefault();
+      void confirmAction(ui("Discard your unsaved changes?")).then((ok) => {
+        if (ok && link.isConnected) {
+          replay = true;
+          try {
+            link.click();
+          } finally {
+            replay = false;
+          }
+        }
+      });
     }
     window.addEventListener("beforeunload", unload);
     document.addEventListener("click", guard, true);
@@ -213,9 +259,20 @@ export function Fields({
   error: unknown;
 }) {
   const ui = useCopy();
-
+  const group = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error instanceof FieldError) {
+      const field = group.current?.querySelector<HTMLElement>(
+        '[aria-invalid="true"]',
+      );
+      if (field?.getAttribute("aria-invalid") === "true") {
+        field.focus();
+        shakeOnError(field);
+      }
+    }
+  }, [error]);
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div ref={group} className="grid gap-4 sm:grid-cols-2">
       {spec.map(([key, title, type]) => {
         const required = title.endsWith("*");
         const problem =

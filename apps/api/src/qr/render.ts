@@ -92,9 +92,9 @@ export async function poster(
   const plain = s.template === "minimal",
     branded = s.template === "branded",
     split = s.layout === "split";
-  const brand = plain ? "#000000" : branded ? p.primary : "#1E3A8A";
-  const accent = plain ? "#000000" : branded ? p.accent : "#60A5FA";
-  const ink = plain ? "#000000" : "#10213D",
+  const brand = plain ? "#000000" : branded ? p.primary : "#713B85";
+  const accent = plain ? "#000000" : branded ? p.accent : "#D8B4FE";
+  const ink = plain ? "#000000" : "#24172E",
     onBrand = light(brand) > 0.179 ? "#000000" : "#FFFFFF";
   const hi = s.language === "hi",
     weight = s.heading === "bold" ? 700 : 400;

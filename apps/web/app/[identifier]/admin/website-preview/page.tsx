@@ -1,7 +1,8 @@
 "use client";
 import { useCopy } from "@/i18n/copy";
 
-import { useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { Monitor, Smartphone, RefreshCw, Settings2 } from "lucide-react";
 import { Button } from "@pharmora/ui";
 import type { PharmacySite, SitePage } from "@pharmora/types";
@@ -13,13 +14,26 @@ import { Display } from "./display";
 export default function Preview() {
   const ui = useCopy();
 
-  const [page, setPage] = useState<SitePage>("home"),
-    [search, setSearch] = useState<Search>({}),
-    [mobile, size] = useState(
-      () => typeof window !== "undefined" && window.innerWidth < 768,
+  const display = useSearchParams().get("display"),
+    medicines = display === "medicines";
+  const [page, setPage] = useState<SitePage>(
+      medicines ? "medicines" : display === "credentials" ? "about" : "home",
     ),
-    [editing, edit] = useState(false);
+    [search, setSearch] = useState<Search>({}),
+    [choice, size] = useState<boolean>(),
+    [narrow, setNarrow] = useState(true),
+    [editing, edit] = useState(medicines || display === "credentials");
   const frame = useRef<HTMLDivElement>(null);
+  const mobile = choice ?? narrow;
+  useEffect(() => {
+    const box = frame.current;
+    if (!box) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setNarrow(entry.contentRect.width < 1080),
+    );
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
   const draft = useResource<Draft>("theme");
   const params = query(page, search);
   const { value, pending, reload } = useResource<PharmacySite>(
@@ -55,6 +69,7 @@ export default function Preview() {
         </span>
         <Button
           variant={mobile ? "ghost" : "default"}
+          data-subnav=""
           aria-pressed={!mobile}
           onClick={() => size(false)}
         >
@@ -63,6 +78,7 @@ export default function Preview() {
         </Button>
         <Button
           variant={mobile ? "default" : "ghost"}
+          data-subnav=""
           aria-pressed={mobile}
           onClick={() => size(true)}
         >
@@ -82,7 +98,9 @@ export default function Preview() {
       </div>
       <div
         className="min-w-0 overflow-x-auto rounded-2xl border bg-muted p-1.5"
-        tabIndex={-1}
+        tabIndex={0}
+        role="region"
+        aria-label={ui("Website preview")}
         ref={frame}
       >
         <div

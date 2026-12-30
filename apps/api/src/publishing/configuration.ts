@@ -1,6 +1,6 @@
 import type { Store } from "../auth/store";
 import type { Scope } from "../management/scope";
-import { design, readable } from "../themes/design";
+import { design, readable, withPlatformDefaults } from "../themes/design";
 import type { Design, Images } from "../../../../packages/types/studio";
 import { windowDates } from "../management/rules";
 
@@ -31,12 +31,19 @@ export function credentialFilter(staff: boolean) {
     ],
   };
 }
-export const slots = ["logo", "heroImage"] as const;
-export function checked(input: unknown) {
+export const slots = [
+  "logo",
+  "heroImage",
+  "gallery1",
+  "gallery2",
+  "gallery3",
+  "gallery4",
+] as const;
+export function checked(input: unknown, revision?: number | null) {
   const result = design.safeParse(input);
   return result.success &&
     readable(result.data.footerBackground, result.data.footerText)
-    ? result.data
+    ? withPlatformDefaults(result.data, revision)
     : null;
 }
 // Snapshots hold references only. Recheck approval, slot, ownership and attachment on every read.

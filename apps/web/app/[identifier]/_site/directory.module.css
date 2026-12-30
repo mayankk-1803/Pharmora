@@ -1,12 +1,12 @@
 .directory {
-  --tone: var(--brand, #4169e1);
+  --tone: var(--brand);
   --surface: var(--card);
   --text: var(--foreground);
   --subtle: color-mix(in srgb, var(--text) 76%, var(--surface));
   --wash: color-mix(in srgb, var(--tone) 9%, var(--surface));
   --line: color-mix(in srgb, var(--text) 14%, var(--surface));
   --curve: clamp(16px, var(--radius), 28px);
-  --depth: 0 10px 32px rgb(15 35 69 / 7%);
+  --depth: 0 10px 32px rgb(36 23 46 / 7%);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: clamp(16px, 2.2cqw, 30px);
@@ -215,7 +215,7 @@
 }
 .directory .primary,
 .directory .hero form > div:first-child > button {
-  background: var(--brand, #4169e1);
+  background: var(--brand, #713b85);
   color: var(--hero-ink, white);
 }
 .secondary,
@@ -299,18 +299,15 @@
   font-size: 0.88rem;
   margin-top: -0.5rem;
 }
-.drugs,
 .records {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(1rem, 2cqw, 1.6rem);
   align-items: start;
 }
-.records[data-single="true"],
-.drugs[data-list="true"] {
+.records[data-single="true"] {
   grid-template-columns: minmax(0, 1fr);
 }
-.drug,
 .licence,
 .person,
 .empty {
@@ -490,7 +487,7 @@
   border-radius: 50%;
   box-shadow:
     0 0 0 6px var(--surface),
-    0 12px 34px rgb(20 43 83 / 16%);
+    0 12px 34px rgb(36 23 46 / 16%);
   object-fit: contain;
   background: var(--surface);
 }
@@ -566,16 +563,6 @@
   font-size: 0.9rem;
 }
 @container (min-width:52rem) {
-  .drugs:not([data-list="true"]) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .drugs[data-list="true"] .drug {
-    grid-template-columns: 1fr 1.4fr 2fr;
-    align-items: center;
-  }
-  .drugs[data-list="true"] .details {
-    grid-column: 1/-1;
-  }
   .records[data-single="true"] .licence {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     column-gap: 3rem;
@@ -625,8 +612,7 @@
   .copy p {
     margin-top: max(0.65rem, calc(6rem - 20cqw));
   }
-  .records,
-  .drugs {
+  .records {
     grid-template-columns: minmax(0, 1fr);
   }
   .help .actions {
@@ -679,7 +665,7 @@
   .directory
     :is(article, .chip, .primary, .secondary):is(:hover, :focus-within) {
     translate: 0 -3px;
-    box-shadow: 0 12px 28px rgb(15 35 69 / 13%);
+    box-shadow: 0 12px 28px rgb(36 23 46 / 13%);
   }
   .directory article:hover .portrait img {
     transform: scale(1.035);
@@ -715,5 +701,423 @@
 @keyframes shine {
   to {
     background-position: 200% 0;
+  }
+}
+
+.directory .hero {
+  background: none;
+  padding: clamp(1rem, 4cqw, 3rem) 0;
+  gap: 2rem;
+  grid-template-columns: 1.15fr 0.85fr;
+  align-items: center;
+}
+.directory .hero:before {
+  display: none;
+}
+.frame {
+  display: grid;
+  place-items: center;
+  color: var(--brand);
+  min-width: 0;
+}
+.frame img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  height: auto;
+  max-height: 24rem;
+  object-fit: contain;
+  border-radius: var(--radius);
+  mask: none;
+  opacity: 1;
+}
+@container (max-width:680px) {
+  .directory .hero {
+    grid-template-columns: 1fr;
+  }
+  .frame img {
+    max-height: 14rem;
+  }
+  .frame svg {
+    height: 56px;
+  }
+}
+
+.directory .hero {
+  border: none;
+}
+.directory .hero .copy {
+  padding-inline: 0;
+}
+
+.sample {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 1rem 0;
+  color: var(--subtle);
+}
+.directory .sample img {
+  width: 100%;
+  height: 9rem;
+  object-fit: contain;
+  aspect-ratio: 4/3;
+  border-radius: 0.75rem;
+  box-shadow: none;
+}
+.sample small {
+  font-size: 0.8rem;
+  line-height: 1.5;
+  font-weight: 600;
+  text-align: center;
+}
+
+.collections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: clamp(1rem, 3cqw, 2rem);
+}
+.collection {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--curve);
+  background: var(--surface);
+  box-shadow: var(--depth);
+  padding: 0.65rem;
+  gap: 1rem;
+}
+.cover {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(
+    125deg,
+    var(--wash),
+    color-mix(in srgb, var(--accent) 18%, var(--surface))
+  );
+  height: clamp(10rem, 22cqw, 15rem);
+  border-radius: calc(var(--curve) - 6px);
+}
+.cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 0.8rem;
+}
+.cover small {
+  position: absolute;
+  inset: auto auto 0.65rem 0.65rem;
+  padding: 0.25rem 0.6rem;
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+.blurb {
+  padding: 0 0.75rem;
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+}
+.blurb h3 {
+  flex-wrap: wrap;
+  overflow-wrap: normal;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.blurb h3 span {
+  font-size: 0.95rem;
+  background: var(--wash);
+  border-radius: var(--curve);
+  padding: 0.35rem 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+.blurb p,
+.meta {
+  color: var(--subtle);
+  font-size: 0.92rem;
+}
+.forward {
+  position: absolute;
+  bottom: 1.6rem;
+  right: 1.5rem;
+  color: var(--text);
+}
+.collection:has(dialog[open]) {
+  transform: none !important;
+  translate: none !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .collection,
+  .cover img,
+  .forward {
+    transition: transform 0.36s ease;
+  }
+  .collection:is(:hover, :focus-within):not(:has(dialog[open])) {
+    transform: translateY(-4px);
+  }
+  .collection:is(:hover, :focus-within) > .cover img {
+    transform: scale(1.05);
+  }
+  .collection:is(:hover, :focus-within) > .forward {
+    transform: translateX(5px);
+  }
+}
+.rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border: 1px solid var(--line);
+  border-radius: var(--curve);
+  background: var(--surface);
+  overflow: hidden;
+}
+.rows .medRow {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  cursor: default;
+  box-shadow: none;
+  min-width: 0;
+}
+.medRow + .medRow {
+  border-top: 1px solid var(--line);
+}
+.track {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1.4fr) minmax(0, 1fr) minmax(
+      7rem,
+      0.65fr
+    );
+  align-items: center;
+  gap: 1rem;
+  position: relative;
+  background: var(--surface);
+  padding: 1rem 10rem 1rem 1rem;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+.track :is(.identity, .meta),
+.overview .identity {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.track .identity h3 {
+  margin: 0 0 0.2rem;
+  font-size: 1rem;
+}
+.track .status {
+  justify-self: start;
+}
+.track[data-open="true"] {
+  transform: translateX(-112px);
+}
+.medRow > .reveal {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 112px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.45rem;
+  font-weight: 650;
+  font-size: 0.85rem;
+  background: var(--primary);
+  color: var(--button-ink, white);
+}
+.medRow > .reveal:focus-visible {
+  outline-offset: -5px;
+}
+.medRow > button:global(.expand-trigger) {
+  position: absolute;
+  right: 0.75rem;
+  top: 50%;
+  translate: 0 -50%;
+  margin: 0;
+  padding: 0.4rem 0.7rem;
+  max-width: 8.5rem;
+  background: var(--wash);
+}
+.medRow:has(.track[data-open="true"], .track[data-dragging])
+  > button:global(.expand-trigger) {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .track:not([data-dragging]) {
+    transition:
+      transform 0.32s cubic-bezier(0.2, 0.85, 0.3, 1.12),
+      background 0.22s;
+  }
+}
+@media (hover: hover) {
+  .medRow:hover > .track {
+    background: var(--wash);
+  }
+}
+@container (max-width:56rem) {
+  .track {
+    grid-template-columns: 38px minmax(0, 1fr);
+    padding: 0.9rem;
+    gap: 0.45rem 0.7rem;
+  }
+  .track .symbol {
+    width: 38px;
+    border-radius: 12px;
+  }
+  .track .meta {
+    grid-column: 2;
+    font-size: 0.82rem;
+  }
+  .track .status {
+    grid-column: 1/-1;
+    align-self: center;
+    font-size: 0.72rem;
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    max-width: calc(100% - 8rem);
+    margin-block: 0.4rem;
+    padding: 0.35rem 0.6rem;
+  }
+  .medRow > button:global(.expand-trigger) {
+    top: auto;
+    bottom: 0.65rem;
+    right: 0.55rem;
+    translate: none;
+    font-size: 0.76rem;
+    max-width: 8rem;
+    padding: 0.45rem;
+  }
+}
+@container (max-width:23rem) {
+  .track .status {
+    max-width: 100%;
+  }
+  .track {
+    padding-bottom: 4.25rem;
+  }
+  .medRow > button:global(.expand-trigger) {
+    left: 0.75rem;
+    right: auto;
+  }
+}
+
+.portrait img {
+  height: auto;
+  object-fit: contain;
+  object-position: center 35%;
+}
+.overview,
+.breakdown,
+.detailSection h4,
+.packGrid dt {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.overview,
+.breakdown {
+  flex-wrap: wrap;
+}
+.overview .identity {
+  flex: 1 1 13rem;
+  min-width: 0;
+}
+.detailSection {
+  display: grid;
+  gap: 0.65rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border);
+}
+.detailSection h4 {
+  font-weight: 700;
+}
+.detailSection h4 svg,
+.packGrid svg,
+.breakdown svg {
+  color: var(--primary);
+  flex: none;
+}
+.detailSection > a {
+  justify-self: start;
+}
+.packGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.packGrid > div,
+.breakdown {
+  padding: 0.75rem;
+  background: var(--wash);
+  border-radius: calc(var(--radius) * 0.7);
+}
+.packGrid dt,
+.breakdown {
+  font-size: 0.84rem;
+}
+.packGrid dd {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  margin: 0.2rem 0 0 1.5rem;
+}
+.breakdown {
+  justify-content: space-around;
+}
+.breakdown span {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  text-align: center;
+  flex: 1 1 4rem;
+}
+
+@container (max-width:350px) {
+  .packGrid {
+    grid-template-columns: 1fr;
+  }
+}
+@container (max-width:520px) {
+  .packGrid > div {
+    padding: 0.6rem;
+  }
+  .packGrid dd {
+    margin-left: 0;
+  }
+}
+
+.directory .medRow > button:global(.expand-trigger) {
+  min-height: 44px;
+}
+@container (max-width:32rem) {
+  .directory form > div:first-child {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .directory form input {
+    font-size: 1rem;
+    min-width: 0;
+  }
+  .directory form select {
+    max-width: 100%;
+    font-size: 1rem;
+  }
+  .directory :is(.actions, .row, .chips) > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .directory :is(.chip, .remove, .primary, .secondary, .serial button) {
+    min-height: 44px;
+  }
+  .overview {
+    flex-wrap: wrap;
+  }
+  .overview .identity {
+    flex-basis: 65%;
   }
 }

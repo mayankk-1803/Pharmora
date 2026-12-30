@@ -4,13 +4,14 @@ import {
   credentialFilter,
   resolveImages,
 } from "../publishing/configuration";
+import { whatsappEnabled, whatsappNumber } from "../management/profile";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { Store } from "../auth/store";
 import { valid } from "../onboarding/identifiers";
 import { addressKeys, weeklyHours } from "../management/profile";
 import { parse, pharmacy, type Owner, type Scope } from "../management/scope";
 import { paging } from "../inventory/rules";
-import { directory, directoryQuery } from "./directory";
+import { directory, directoryQuery, medicineCount } from "./directory";
 import type {
   PharmacySite,
   SitePage,
@@ -18,12 +19,12 @@ import type {
 } from "../../../../packages/types/website";
 import type { Kind } from "../../../../packages/types/management";
 import { z } from "zod";
-const published = () => ({
+export const published = () => ({
   status: "PUBLISHED" as const,
   currentVersionId: { $type: "objectId" as const },
   publishedAt: { $type: "date" as const, $lte: new Date() },
 });
-const thumbnail = (value?: string | null) =>
+export const thumbnail = (value?: string | null) =>
   value && /^data:image\/webp;base64,[a-zA-Z0-9+/]+=*$/.test(value)
     ? value
     : undefined;
@@ -120,6 +121,8 @@ export class WebsiteService {
     primary: string | undefined,
     input: unknown,
     onlyPrimary = false,
+    compact = false,
+    approvals?: string[],
   ) {
     const { page, limit } = parse(paging, input);
     const staff = kind === "pharmacists";
@@ -129,12 +132,45 @@ export class WebsiteService {
       ...(onlyPrimary ? { _id: primary } : {}),
     };
     const model = this.db[kind];
+    // Older public derivatives predate approval IDs. Newly approved images
+    // always receive a fresh ID and require inclusion in the chosen version.
+    const snapshot =
+      approvals === undefined
+        ? {}
+        : {
+            $or: [
+              { credentialApproval: { $exists: false } },
+              { credentialApproval: { $in: approvals } },
+            ],
+          };
+    // Prefer a photographed record without changing the public directory's sort.
+    let preferred: string | undefined;
+    if (compact && !onlyPrimary) {
+      const owners = await this.db.assets.distinct("owner", {
+        ...snapshot,
+        ...scope,
+        kind,
+        phase: "ATTACHED",
+        slot: staff ? "photo" : "certificate",
+        publicThumbnail: { $type: "string" },
+      });
+      if (owners.length) {
+        const row = await model
+          .findOne({ ...filter, _id: { $in: owners } })
+          .select("_id")
+          .sort({ name: 1, _id: 1 })
+          .lean();
+        if (row) preferred = String(row._id);
+      }
+    }
     const [rows, total] = await Promise.all([
       model
         .find(filter)
         .select(
           "number authority issued validity due state " +
-            (staff ? "name qualification designation" : "category status"),
+            (staff
+              ? "name qualification designation publicIntro"
+              : "category status name version publicHolderVersion"),
         )
         .sort({ name: 1, _id: 1 })
         .skip((page - 1) * limit)
@@ -142,24 +178,51 @@ export class WebsiteService {
         .lean(),
       model.countDocuments(filter),
     ]);
-    const images =
-      staff && rows.length
-        ? await this.db.assets
-            .find({
-              ...scope,
-              kind,
-              slot: "photo",
-              phase: "ATTACHED",
-              owner: { $in: rows.map((r) => r._id) },
-              publicThumbnail: { $type: "string" },
-            })
-            .select("owner +publicThumbnail")
-            .lean()
-        : [];
+    if (preferred && !rows.some((r) => String(r._id) === preferred)) {
+      const extra = await model
+        .findOne({ ...filter, _id: preferred })
+        .select(
+          "number authority issued validity due state " +
+            (staff
+              ? "name qualification designation publicIntro"
+              : "category status name version publicHolderVersion"),
+        )
+        .lean();
+      if (extra) {
+        rows.unshift(extra);
+        rows.length = Math.min(rows.length, limit);
+      }
+    }
+    const images = rows.length
+      ? await this.db.assets
+          .find({
+            ...scope,
+            kind,
+            slot: staff ? "photo" : "certificate",
+            phase: "ATTACHED",
+            ...snapshot,
+            owner: { $in: rows.map((r) => r._id) },
+            publicThumbnail: { $type: "string" },
+          })
+          .select("owner +publicSmall +publicThumbnail")
+          .lean()
+      : [];
     const photos = new Map<string, string | null | undefined>(
-      images.map((i) => [String(i.owner), i.publicThumbnail] as const),
+      images.map(
+        (i) =>
+          [
+            String(i.owner),
+            compact
+              ? (thumbnail(i.publicSmall) ?? thumbnail(i.publicThumbnail))
+              : (thumbnail(i.publicThumbnail) ?? thumbnail(i.publicSmall)),
+          ] as const,
+      ),
+    );
+    const small = new Map(
+      images.map((i) => [String(i.owner), thumbnail(i.publicSmall)] as const),
     );
     const items: WebRecord[] = rows.map((r) => ({
+      small: compact ? undefined : small.get(String(r._id)),
       number: r.number,
       authority: r.authority ?? undefined,
       state: r.state ?? undefined,
@@ -169,12 +232,18 @@ export class WebsiteService {
       ...(staff
         ? {
             name: r.name,
+            intro: r.publicIntro ?? undefined,
             qualification: r.qualification ?? undefined,
             designation: r.designation ?? undefined,
             primary: primary === String(r._id),
             photo: thumbnail(photos.get(String(r._id))),
           }
-        : { category: r.category ?? undefined, status: r.status }),
+        : {
+            holder: r.publicHolderVersion === r.version ? r.name : undefined,
+            photo: thumbnail(photos.get(String(r._id))),
+            category: r.category ?? undefined,
+            status: r.status,
+          }),
     }));
     return { page, limit, total, items };
   }
@@ -183,6 +252,7 @@ export class WebsiteService {
     page: SitePage,
     input: unknown,
     qr = false,
+    mediaVersion?: string,
   ): Promise<PharmacySite> {
     if (typeof target === "string" && !valid(target))
       throw new NotFoundException();
@@ -205,7 +275,7 @@ export class WebsiteService {
           : pharmacy(target),
       )
       .select(
-        "tenantId slug name pharmacyType businessEmail businessPhone address openingHours primaryPharmacist profileVersion description descriptionHi year hospital department unitLocation whatsapp",
+        "tenantId slug name pharmacyType businessEmail businessPhone address openingHours primaryPharmacist profileVersion description descriptionHi year hospital department unitLocation whatsapp whatsappUseBusiness",
       )
       .lean();
     if (!p || !valid(p.slug)) throw new NotFoundException();
@@ -271,21 +341,40 @@ export class WebsiteService {
       facilities: site.facilities ?? [],
       logo: thumbnail(logo?.publicThumbnail),
       theme: {
-        primary: hex(theme?.primaryColor, "#1E3A8A"),
-        action: hex(theme?.secondaryColor, "#2563EB"),
-        accent: hex(theme?.accentColor, "#60A5FA"),
-        background: hex(theme?.backgroundColor, "#F8FAFC"),
-        text: hex(theme?.textColor, "#0F172A"),
+        primary: hex(theme?.primaryColor, "#713B85"),
+        action: hex(theme?.secondaryColor, "#713B85"),
+        accent: hex(theme?.accentColor, "#D8B4FE"),
+        background: hex(theme?.backgroundColor, "#F8F5FC"),
+        text: hex(theme?.textColor, "#24172E"),
         radius: Math.max(0, Math.min(32, theme?.borderRadius ?? 16)),
       },
     };
+    let approvals: string[] | undefined;
+    if (typeof target !== "string" && mediaVersion) {
+      const version = await this.db.versions
+        .findOne({
+          ...scope,
+          websiteId: site._id,
+          _id: parse(z.string().regex(/^[0-9a-f]{24}$/), mediaVersion),
+        })
+        .select("credentialApprovals")
+        .lean();
+      if (!version) throw new NotFoundException();
+      approvals = version.credentialApprovals ?? [];
+    }
     if (typeof target === "string") {
       const version = await this.db.versions
         .findOne({ ...scope, websiteId: site._id, _id: site.currentVersionId })
-        .select("publishedConfiguration versionNumber")
+        .select(
+          "publishedConfiguration versionNumber draftRevision credentialApprovals",
+        )
         .lean();
-      const d = checked(version?.publishedConfiguration);
+      const d = checked(
+        version?.publishedConfiguration,
+        version?.draftRevision,
+      );
       if (!version || !d) throw new NotFoundException();
+      approvals = version.credentialApprovals ?? [];
       const images = await resolveImages(
         this.db,
         scope,
@@ -294,7 +383,16 @@ export class WebsiteService {
         true,
       );
       data.publication = {
-        design: { ...d, logo: "", heroImage: "" },
+        design: {
+          ...d,
+          logo: "",
+          heroImage: "",
+          gallery1: "",
+          gallery2: "",
+          gallery3: "",
+          gallery4: "",
+          stories: d.stories?.filter((x) => x.enabled),
+        },
         images,
         revision: version.versionNumber,
       };
@@ -317,38 +415,154 @@ export class WebsiteService {
         data.unitLocation = p.unitLocation ?? undefined;
       }
     }
-    if (
-      site.whatsappVersion === v &&
-      p.whatsapp &&
-      /^(?:\+91)?[1-9]\d{9}$/.test(p.whatsapp)
-    )
-      data.whatsapp = "91" + p.whatsapp.slice(-10);
+    if (whatsappEnabled(p, site.whatsappVersion))
+      data.whatsapp = whatsappNumber(p) || undefined;
     const primary = p.primaryPharmacist?.toString();
-    if (page === "home") {
+    if (page === "about") {
+      const { group, page: position } = parse(
+        z.strictObject({
+          group: z.enum(["licence", "pharmacist"]).optional(),
+          page: paging.shape.page,
+        }),
+        input,
+      );
+      [data.records, data.professionals, data.medicineCount] =
+        await Promise.all([
+          this.records(
+            scope,
+            "licences",
+            primary,
+            { page: group === "licence" ? position : 1, limit: 4 },
+            false,
+            false,
+            approvals,
+          ),
+          this.records(
+            scope,
+            "pharmacists",
+            primary,
+            { page: group === "pharmacist" ? position : 1, limit: 8 },
+            false,
+            false,
+            approvals,
+          ),
+          medicineCount(this.db, scope),
+        ]);
+    } else if (page === "home") {
       parse(z.strictObject({}), input);
       const [featured, licences, person] = await Promise.all([
         directory(this.db, scope, parse(directoryQuery, {}), true),
-        this.records(scope, "licences", primary, { limit: 2 }),
+        this.records(
+          scope,
+          "licences",
+          primary,
+          { limit: 2 },
+          false,
+          true,
+          approvals,
+        ),
         primary
-          ? this.records(scope, "pharmacists", primary, { limit: 1 }, true)
+          ? this.records(
+              scope,
+              "pharmacists",
+              primary,
+              { limit: 1 },
+              true,
+              true,
+              approvals,
+            )
           : undefined,
       ]);
       data.medicines = featured.medicines;
+      data.medicineImage = thumbnail(featured.medicineImage);
       data.records = licences;
       data.primary = person?.items[0];
+      if (!data.primary?.photo) {
+        const team = await this.records(
+          scope,
+          "pharmacists",
+          primary,
+          {
+            limit: 8,
+          },
+          false,
+          true,
+          approvals,
+        );
+        data.featuredPerson =
+          team.items.find((r) => r.photo) ?? data.primary ?? team.items[0];
+      }
     } else if (page === "medicines")
       Object.assign(
         data,
         await directory(this.db, scope, parse(directoryQuery, input)),
       );
-    else if (page === "licence" || page === "pharmacist")
+    else if (page === "licence" || page === "pharmacist") {
       data.records = await this.records(
         scope,
         page === "licence" ? "licences" : "pharmacists",
         primary,
         input,
+        false,
+        false,
+        approvals,
       );
-    else parse(z.strictObject({}), input);
+      if (page === "pharmacist" && primary) {
+        data.primary = (
+          await this.records(
+            scope,
+            "pharmacists",
+            primary,
+            { limit: 1 },
+            true,
+            true,
+            approvals,
+          )
+        ).items[0];
+      }
+      if (!data.primary?.photo) {
+        const hero = await this.records(
+          scope,
+          page === "licence" ? "licences" : "pharmacists",
+          primary,
+          { limit: 1 },
+          false,
+          true,
+          approvals,
+        );
+        if (page === "pharmacist") data.featuredPerson = hero.items[0];
+        else data.licenceImage = hero.items[0]?.photo;
+      }
+    } else parse(z.strictObject({}), input);
+    // Studio drafts can include private staged photos. Only the live publication
+    // may supply the pharmacy photo fallback for the medicine directory.
+    if (
+      typeof target !== "string" &&
+      (page === "home" || page === "medicines") &&
+      !data.medicineImage &&
+      !data.medicines?.items.some((item) => item.photo) &&
+      site.status === "PUBLISHED" &&
+      site.currentVersionId
+    ) {
+      const live = await this.db.versions
+        .findOne({ ...scope, websiteId: site._id, _id: site.currentVersionId })
+        .select("publishedConfiguration")
+        .lean();
+      const design = checked(live?.publishedConfiguration);
+      if (design) {
+        const images = await resolveImages(
+          this.db,
+          scope,
+          String(site.themeId),
+          design,
+          true,
+        );
+        data.medicineImage =
+          images[design.primaryPhoto ?? "heroImage"] ||
+          images.heroImage ||
+          images.gallery1;
+      }
+    }
     if (
       typeof target === "string" &&
       (!(await this.db.websites.exists({

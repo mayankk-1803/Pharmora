@@ -1,4 +1,5 @@
 "use client";
+import { confirmAction } from "@/app/confirmation";
 import { useCopy } from "@/i18n/copy";
 
 import { useState, useRef } from "react";
@@ -9,7 +10,8 @@ import type {
   ImportJob,
   Values,
 } from "../../../../../../packages/types/imports";
-import { control, useResource } from "../controls";
+import { modes, useGuide } from "./guidance";
+import { control, useResource, useOwner, message } from "../controls";
 
 type Props = {
   job: ImportJob;
@@ -34,6 +36,8 @@ export function Review(props: Props) {
 function Rows({ job, send, busy, data }: Props & { data: Preview }) {
   const ui = useCopy();
 
+  const { request } = useOwner();
+  const { description } = useGuide(job.importMode);
   const editor = useRef<HTMLHeadingElement>(null);
   const [mapping, map] = useState(data.mapping),
     [editing, edit] = useState(-1),
@@ -49,6 +53,14 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
     <div className="grid min-w-0 gap-4">
       {!approved && (
         <Card className="p-5 min-w-0">
+          {data.headers.some((_, i) => !Object.values(mapping).includes(i)) && (
+            <p className="text-sm wrap-anywhere">
+              {ui("Unmapped columns")} ·{" "}
+              {data.headers
+                .filter((_, i) => !Object.values(mapping).includes(i))
+                .join(", ")}
+            </p>
+          )}
           <details open={changed || !Object.keys(data.mapping).length}>
             <summary className="font-semibold cursor-pointer">
               {ui("Column mapping ·")} {Object.keys(mapping).length}{" "}
@@ -90,9 +102,11 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
             <div className="flex gap-2 flex-wrap mt-4">
               <Button
                 disabled={!changed || busy}
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    confirm(ui("Rebuild all rows from the original columns?"))
+                    await confirmAction(
+                      ui("Rebuild all rows from the original columns?"),
+                    )
                   )
                     void send("mapping", { mapping });
                 }}
@@ -122,9 +136,9 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
           tabIndex={0}
           role="region"
           aria-label={ui("Inventory rows")}
-          className="overflow-auto max-h-[58dvh]"
+          className="min-w-0 max-w-full overflow-auto overscroll-contain max-h-[58dvh]"
         >
-          <table className="w-full text-sm text-left">
+          <table className="w-full min-w-[46rem] text-sm text-left">
             <thead className="sticky top-0 bg-muted">
               <tr>
                 {["Row", "Medicine & source", "Proposed change", "Review"].map(
@@ -140,7 +154,7 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
               {data.rows.map((row, i) => (
                 <tr key={i} className="border-t align-top">
                   <td className="p-3 tabular-nums">
-                    {i + 1}
+                    {row.sourceRow ?? i + 1}
                     {row.confidence != null && (
                       <div className="mt-2 text-xs text-amber-800 dark:text-amber-300 whitespace-nowrap">
                         {ui("OCR")} {row.confidence}%
@@ -291,14 +305,49 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
             <Button
               disabled={busy}
               onClick={() => {
-                if (
-                  confirm(
-                    ui("Apply ") +
-                      job.validRows +
-                      ui(" approved rows to this pharmacy now?"),
-                  )
-                )
-                  void send("apply");
+                let sent = false,
+                  reason = "";
+                void confirmAction(
+                  [
+                    ui(modes[job.importMode]),
+                    job.validRows + " " + ui("rows"),
+                    description,
+                    ui("Imported medicines remain private by default."),
+                    ui("Successful rows stay committed if another row fails."),
+                  ].join("\n"),
+                  {
+                    title: ui("Apply approved medicines"),
+                    label: ui("Apply Import"),
+                    error: () => reason,
+                    run: async () => {
+                      if (!sent) {
+                        if (!(await send("apply"))) {
+                          reason = ui(
+                            "Could not apply. Refresh the import and check approval.",
+                          );
+                          return false;
+                        }
+                        sent = true;
+                      }
+                      try {
+                        for (let i = 0; i < 10; i++) {
+                          await new Promise((resolve) =>
+                            setTimeout(resolve, 900),
+                          );
+                          const latest = await request<ImportJob>(
+                            "imports/" + job.id,
+                          );
+                          if (latest.status === "COMPLETED") return true;
+                          if (latest.status !== "APPLYING") return "pending";
+                        }
+                      } catch (e) {
+                        reason = message(e);
+                        return false;
+                      }
+                      return "pending";
+                    },
+                  },
+                );
               }}
             >
               {ui("Apply")} {job.validRows} {ui("rows")}

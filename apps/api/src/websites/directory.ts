@@ -12,27 +12,8 @@ export const directoryQuery = paging.extend({
   form: medicine.shape.form.optional(),
   sort: z.enum(["name", "recent", "brand-desc"]).default("name"),
 });
-export async function directory(
-  db: Store,
-  scope: Scope,
-  q: z.infer<typeof directoryQuery>,
-  featured = false,
-) {
+function visibleMedicines(scope: Scope) {
   const ids = scopeIds(scope);
-  const page = featured ? 1 : q.page,
-    limit = featured ? 3 : q.limit;
-  const search = normalize(q.q).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const filter = {
-    ...(q.form ? { "medicine.form": q.form } : {}),
-    ...(q.category ? { "medicine.category": q.category } : {}),
-    ...(search
-      ? {
-          $or: ["name", "generic", "composition"].map((field) => ({
-            ["medicine." + field]: { $regex: search, $options: "i" },
-          })),
-        }
-      : {}),
-  };
   const stages: PipelineStage[] = [
     { $match: { ...ids, visible: true, archivedAt: null } },
     {
@@ -66,6 +47,7 @@ export async function directory(
     { $unwind: "$medicine" },
     {
       $project: {
+        medicineId: 1,
         medicine: 1,
         visible: 1,
         threshold: 1,
@@ -74,17 +56,50 @@ export async function directory(
         damaged: 1,
         quarantined: 1,
         warningDays: 1,
+        tracked: 1,
       },
     },
   ];
-  if (featured)
-    stages.push(...balances(scope), { $match: { available: { $gt: 0 } } });
+  return stages;
+}
+export async function medicineCount(db: Store, scope: Scope) {
+  const [row] = await db.inventory.aggregate<{ total: number }>([
+    ...visibleMedicines(scope),
+    { $count: "total" },
+  ]);
+  return row?.total ?? 0;
+}
+export async function directory(
+  db: Store,
+  scope: Scope,
+  q: z.infer<typeof directoryQuery>,
+  featured = false,
+) {
+  const ids = scopeIds(scope);
+  const page = featured ? 1 : q.page,
+    limit = featured ? 3 : q.limit;
+  const search = normalize(q.q).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const filter = {
+    ...(q.form ? { "medicine.form": q.form } : {}),
+    ...(q.category ? { "medicine.category": q.category } : {}),
+    ...(search
+      ? {
+          $or: ["name", "generic", "composition", "manufacturer"].map(
+            (field) => ({
+              ["medicine." + field]: { $regex: search, $options: "i" },
+            }),
+          ),
+        }
+      : {}),
+  };
+  const stages = visibleMedicines(scope);
   const order: Record<string, 1 | -1> =
     q.sort === "recent"
       ? { lastStockUpdatedAt: -1, _id: 1 }
       : { "medicine.normalizedName": q.sort === "brand-desc" ? -1 : 1, _id: 1 };
   const [result] = await db.inventory.aggregate<{
-    items: InventoryItem[];
+    items: (InventoryItem & { medicineId: string })[];
+    cover?: { src: string }[];
     count: { n: number }[];
     categories?: { _id: string }[];
     forms?: { _id: string }[];
@@ -94,6 +109,9 @@ export async function directory(
       $facet: {
         items: [
           { $match: filter },
+          ...(featured
+            ? [...balances(scope), { $match: { available: { $gt: 0 } } }]
+            : []),
           { $sort: order },
           { $skip: (page - 1) * limit },
           { $limit: limit },
@@ -101,6 +119,7 @@ export async function directory(
           {
             $project: {
               _id: 0,
+              medicineId: 1,
               medicine: 1,
               status: 1,
               lastStockUpdatedAt: 1,
@@ -109,6 +128,42 @@ export async function directory(
           },
         ],
         count: [{ $match: filter }, { $count: "n" }],
+        ...(featured
+          ? {
+              cover: [
+                {
+                  $lookup: {
+                    from: "media_assets",
+                    localField: "medicineId",
+                    foreignField: "owner",
+                    pipeline: [
+                      {
+                        $match: {
+                          ...ids,
+                          kind: "medicines",
+                          slot: "photo",
+                          phase: "ATTACHED",
+                          publicThumbnail: { $type: "string" },
+                        },
+                      },
+                      {
+                        $project: {
+                          _id: 0,
+                          src: {
+                            $ifNull: ["$publicSmall", "$publicThumbnail"],
+                          },
+                        },
+                      },
+                    ],
+                    as: "image",
+                  },
+                },
+                { $unwind: "$image" },
+                { $limit: 1 },
+                { $project: { _id: 0, src: "$image.src" } },
+              ],
+            }
+          : {}),
         ...(featured
           ? {}
           : {
@@ -126,9 +181,35 @@ export async function directory(
       },
     },
   ]);
+  const photos = await db.assets
+    .find({
+      ...scope,
+      kind: "medicines",
+      slot: "photo",
+      phase: "ATTACHED",
+      owner: { $in: result.items.map((i) => i.medicineId) },
+      publicThumbnail: { $type: "string" },
+    })
+    .select("owner +publicThumbnail +publicSmall")
+    .lean();
+  const images = new Map(
+    photos.map(
+      (r) =>
+        [
+          String(r.owner),
+          featured
+            ? (r.publicSmall ?? r.publicThumbnail ?? undefined)
+            : (r.publicThumbnail ?? undefined),
+        ] as const,
+    ),
+  );
   return {
+    medicineImage: result.cover?.[0]?.src,
     medicines: {
-      items: result.items.map(publicAvailability).filter((x) => x !== null),
+      items: result.items.flatMap((i) => {
+        const m = publicAvailability(i);
+        return m ? [{ ...m, photo: images.get(String(i.medicineId)) }] : [];
+      }),
       page,
       limit,
       total: result.count[0]?.n ?? 0,

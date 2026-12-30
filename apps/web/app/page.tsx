@@ -21,6 +21,7 @@ import "./landing/style.css";
 const pageTitle = "Pharmora — Digital Pharmacy Information & Management",
   pageDescription =
     "Pharmora helps pharmacies establish a digital presence and manage essential pharmacy information.";
+import { CurtainLink } from "./transitions";
 export async function generateMetadata() {
   const ui = await getCopy();
   const title = ui(pageTitle),
@@ -63,7 +64,7 @@ export default function Home() {
                 <div className="eyebrow">
                   {ui("The Digital Era of Pharmacy")}
                 </div>
-                <h1 className="typed-title">
+                <h1 className="spread-title typed-title">
                   <span className="sr-only">
                     {[
                       ui("Your pharmacy."),
@@ -81,8 +82,8 @@ export default function Home() {
                       className={"type-line " + (i === 2 ? "highlight" : "")}
                       aria-hidden="true"
                     >
-                      <span data-original="">{line}</span>
-                      <span data-typing="" />
+                      <span data-original>{line}</span>
+                      <span data-typing />
                     </span>
                   ))}
                 </h1>
@@ -119,7 +120,7 @@ export default function Home() {
                   priority
                   fill
                   sizes="(max-width: 850px) 100vw, 59vw"
-                  src="/pharmorahero.png"
+                  src="/pharmahero.png"
                   alt={
                     hindi
                       ? "फार्मेसी में ग्राहक से बात करते फार्मासिस्ट"
@@ -153,7 +154,7 @@ export default function Home() {
               </div>
             </div>
           </section>
-          <section className="wrap blockspace">
+          <section data-benefits="" className="wrap blockspace">
             <div className="eyebrow">{ui("Who it’s for")}</div>
             <h2>{ui("Two settings. One platform.")}</h2>
             <div className="grid md:grid-cols-2 mt-9 gap-6">
@@ -180,11 +181,11 @@ export default function Home() {
               <Questions items={questions(hindi)} />
             </div>
           </section>
-          <section className="closing bg-[var(--royal)] text-white text-center">
+          <section className="closing bg-[var(--deep-plum)] text-white text-center">
             <span aria-hidden="true" className="orbit" />
             <div className="wrap blockspace">
               <h2>{ui("Take your pharmacy into the digital era.")}</h2>
-              <div className="mb-7 text-blue-100">
+              <div className="mb-7 text-plum-100">
                 {ui(
                   "Create your account and start setting up your pharmacy’s digital presence.",
                 )}
@@ -193,41 +194,43 @@ export default function Home() {
             </div>
           </section>
         </main>
-        <footer className="wrap py-12">
-          <div className="flex flex-wrap justify-between gap-7">
-            <div>
-              <Brand />
-              <p className="max-w-xs mt-3">
-                {ui(
-                  "Business information and digital profiles for retail and hospital pharmacies.",
-                )}
-              </p>
+        <footer style={{ overflow: "clip" }}>
+          <div className="wrap py-12" data-curtain>
+            <div className="flex flex-wrap justify-between gap-7">
+              <div>
+                <Brand />
+                <p className="max-w-xs mt-3">
+                  {ui(
+                    "Business information and digital profiles for retail and hospital pharmacies.",
+                  )}
+                </p>
+              </div>
+              <nav
+                aria-label={ui("Footer")}
+                className="flex flex-wrap gap-x-6 text-sm items-start"
+              >
+                {[
+                  ["#features", "Features"],
+                  ["#preview", "Preview"],
+                  ["#imports", hindi ? "स्मार्ट आयात" : "Smart Import"],
+                  ["#publish", "QR Studio"],
+                  ["#privacy-info", ui("Privacy")],
+                  ["#how", "How it works"],
+                  ["#faq", "FAQs"],
+                  ["/login", "Sign in"],
+                  ["/register", "Register"],
+                  ["/privacy", "Privacy"],
+                  ["/terms", "Terms"],
+                ].map(([href, text]) => (
+                  <CurtainLink href={href} key={href}>
+                    {ui(text)}
+                  </CurtainLink>
+                ))}
+              </nav>
             </div>
-            <nav
-              aria-label={ui("Footer")}
-              className="flex flex-wrap gap-x-6 text-sm items-start"
-            >
-              {[
-                ["#features", "Features"],
-                ["#preview", "Preview"],
-                ["#imports", hindi ? "स्मार्ट आयात" : "Smart Import"],
-                ["#publish", "QR Studio"],
-                ["#privacy-info", ui("Privacy")],
-                ["#how", "How it works"],
-                ["#faq", "FAQs"],
-                ["/login", "Sign in"],
-                ["/register", "Register"],
-                ["/privacy", "Privacy"],
-                ["/terms", "Terms"],
-              ].map(([href, text]) => (
-                <a href={href} key={href}>
-                  {ui(text)}
-                </a>
-              ))}
-            </nav>
-          </div>
-          <div className="text-secondary text-sm mt-9 border-t pt-6">
-            © {new Date().getFullYear()} Pharmora
+            <div className="text-secondary text-sm mt-9 border-t pt-6">
+              © {new Date().getFullYear()} Pharmora
+            </div>
           </div>
         </footer>
       </div>

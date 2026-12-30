@@ -1,3 +1,4 @@
+import { sample, modeHeaders } from "./template";
 import { Permit, Member } from "../management/scope";
 import {
   Body,
@@ -90,15 +91,25 @@ class ImportController {
     return this.service.history(o, q);
   }
   @Get("template/:format")
-  @ApiOperation({ summary: "Download a blank stock sheet" })
-  async template(@Param("format") format: string) {
+  @ApiOperation({ summary: "Download a blank sheet or mode-specific sample" })
+  async template(
+    @Param("format") format: string,
+    @Query("blank") blank?: string,
+    @Query("mode") mode?: string,
+  ) {
+    const columns =
+      mode === undefined ? fields : modeHeaders(parse(modes, mode));
     if (parse(z.enum(["xlsx", "csv"]), format) === "csv")
-      return download(Buffer.from(fields.join(",") + "\r\n"), "inventory.csv");
+      return download(Buffer.from(columns.join(",") + "\r\n"), "inventory.csv");
+    if (mode !== undefined && blank !== "1") {
+      const selected = parse(modes, mode);
+      return download(await sample(selected), "sample-" + selected + ".xlsx");
+    }
     const book = new ExcelJS.Workbook(),
       sheet = book.addWorksheet("Inventory", {
         views: [{ state: "frozen", ySplit: 1 }],
       });
-    sheet.columns = fields.map((header) => ({
+    sheet.columns = columns.map((header) => ({
       header,
       width: 20,
       style: { numFmt: "@" },
@@ -107,7 +118,7 @@ class ImportController {
     sheet.getRow(1).fill = {
       type: "pattern",
       pattern: "solid",
-      fgColor: { argb: "FF1E3A8A" },
+      fgColor: { argb: "FF713B85" },
     };
     return download(
       Buffer.from(await book.xlsx.writeBuffer()),
@@ -117,7 +128,7 @@ class ImportController {
   @Get(":id")
   @ApiOperation({ summary: "Import status, counts and progress" })
   get(@Member() o: Owner, @Param("id") id: string) {
-    return this.service.get(o, id);
+    return this.service.details(o, id);
   }
   @Get(":id/preview")
   @ApiOperation({ summary: "Private review with proposed changes" })

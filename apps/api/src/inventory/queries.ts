@@ -219,13 +219,16 @@ export async function browse(
       ];
   if (filter && !catalogue)
     stages.push({
-      $match: filter.includes("_")
-        ? { status: filter }
-        : {
-            [filter]: ["tracked", "visible"].includes(filter)
-              ? true
-              : { $gt: 0 },
-          },
+      $match:
+        filter === "hidden"
+          ? { visible: { $ne: true } }
+          : filter.includes("_")
+            ? { status: filter }
+            : {
+                [filter]: ["tracked", "visible"].includes(filter)
+                  ? true
+                  : { $gt: 0 },
+              },
     });
   const order =
     sort === "recent"

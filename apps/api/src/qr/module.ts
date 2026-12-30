@@ -79,10 +79,13 @@ class Studio {
               websiteId: site._id,
               _id: site.currentVersionId,
             })
-            .select("publishedConfiguration")
+            .select("publishedConfiguration draftRevision")
             .lean()
         : null;
-    const design = checked(version?.publishedConfiguration);
+    const design = checked(
+      version?.publishedConfiguration,
+      version?.draftRevision,
+    );
     let logo: string | undefined;
     if (design) {
       if (design.logo)
@@ -122,8 +125,8 @@ class Studio {
       logo,
       phone: p.businessPhone,
       email: p.businessEmail,
-      primary: design?.primary ?? "#1E3A8A",
-      accent: design?.accent ?? "#60A5FA",
+      primary: design?.primary ?? "#713B85",
+      accent: design?.accent ?? "#D8B4FE",
     };
     const stamp = hash([
       o.scope,

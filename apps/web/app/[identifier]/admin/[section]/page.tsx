@@ -1,5 +1,5 @@
 import { getCopy } from "@/i18n/server";
-import Link from "next/link";
+import { CurtainLink as Link } from "@/app/transitions";
 import { notFound } from "next/navigation";
 import { Card, Button } from "@pharmora/ui";
 import { sections } from "../sections";

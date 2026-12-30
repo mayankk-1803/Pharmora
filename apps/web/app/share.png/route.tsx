@@ -10,13 +10,13 @@ export function GET() {
         padding: 96,
         width: "100%",
         height: "100%",
-        background: "#1e3a8a",
+        background: "#713B85",
         color: "white",
         fontSize: 108,
       }}
     >
       <div style={{ display: "flex" }}>+ Pharmora</div>
-      <div style={{ fontSize: 56, color: "#bfdbfe" }}>
+      <div style={{ fontSize: 56, color: "#D8B4FE" }}>
         The Digital Era of Pharmacy.
       </div>
     </div>,

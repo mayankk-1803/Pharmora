@@ -15,6 +15,34 @@ import { Planner } from "./planner";
 import { active, expired, key, stage, queue, type Task } from "./service";
 import type { Mode, Review } from "../../../../packages/types/imports";
 
+type ValidationCounts = {
+  validRows: number;
+  invalidRows: number;
+  skippedRows: number;
+};
+function evidence(row: Review["rows"][number], field?: string) {
+  const value = row.values[field ?? ""] ?? "";
+  return {
+    sourceRow: row.sourceRow,
+    invalidValue:
+      field &&
+      [
+        "quantity",
+        "expiry",
+        "received",
+        "stripSize",
+        "boxSize",
+        "mrp",
+        "purchase",
+        "ptr",
+        "ptc",
+        "strength",
+      ].includes(field) &&
+      /^-?[\d.,/ -]{1,12}$/.test(value)
+        ? value
+        : "",
+  };
+}
 const where = (t: Task) => ({ ...key(t, t.id), revision: t.revision });
 @Processor(queue, { concurrency: 1 })
 export class ImportWorker extends WorkerHost {
@@ -61,12 +89,14 @@ export class ImportWorker extends WorkerHost {
       scope: { tenantId: t.tenantId, pharmacyId: t.pharmacyId },
       userId: String(applying ? row.approvedBy : row.uploadedBy),
     };
+    let phase = "Authorization";
     try {
       await this.authorize(o);
+      phase = "Staging";
       if (!applying)
         await this.db.imports.updateOne(
           { ...where(t), status: "UPLOADED" },
-          { $set: { status: "PROCESSING", progress: 5 } },
+          { $set: { status: "PROCESSING", progress: 5, phase } },
         );
       const data = await this.db.staging.findOne({
         ...stage(t, t.id),
@@ -76,6 +106,7 @@ export class ImportWorker extends WorkerHost {
       const mode = modes.parse(row.importMode);
       if (applying) {
         if (!data.review) throw expired();
+        phase = "Application";
         await this.apply(
           o,
           t,
@@ -84,23 +115,51 @@ export class ImportWorker extends WorkerHost {
           row.processedRows,
         );
       } else {
-        const progress = async (progress: number) => {
+        const progress = async (
+          progress: number,
+          checkedRows = 0,
+          totalRows?: number,
+          counts?: ValidationCounts,
+        ) => {
           if (
             !(
               await this.db.imports.updateOne(
                 { ...where(t), status: "PROCESSING" },
-                { $set: { progress } },
+                {
+                  $set: {
+                    progress,
+                    phase,
+                    checkedRows,
+                    ...counts,
+                    ...(totalRows !== undefined ? { totalRows } : {}),
+                  },
+                },
               )
             ).matchedCount
           )
             throw stale();
         };
-        const review: Review = data.review
-          ? JSON.parse(data.review)
-          : detect(
-              await extract(Buffer.from(data.source!), row.fileType, progress),
-              !["xlsx", "csv"].includes(row.fileType),
-            );
+        let review: Review;
+        if (data.review) review = JSON.parse(data.review);
+        else {
+          if (!data.source) throw expired();
+          phase = "Extraction";
+          await progress(10);
+          const lines = await extract(
+            Buffer.from(data.source),
+            row.fileType,
+            progress,
+          );
+          phase = "Mapping";
+          await progress(55);
+          review = detect(lines, !["xlsx", "csv"].includes(row.fileType));
+        }
+        phase = "Validation";
+        await progress(55, 0, review.rows.length, {
+          validRows: 0,
+          invalidRows: 0,
+          skippedRows: 0,
+        });
         await this.validate(o, t, mode, review, progress);
       }
     } catch (e) {
@@ -114,7 +173,9 @@ export class ImportWorker extends WorkerHost {
         t,
         e instanceof InputError
           ? e.detail
-          : "Could not complete processing. Review history before retrying.",
+          : "Processing stopped after retries. Check stock history and contact support with the import reference.",
+        phase,
+        e instanceof InputError ? e.field : undefined,
       );
     }
   }
@@ -123,7 +184,12 @@ export class ImportWorker extends WorkerHost {
     t: Task,
     mode: Mode,
     review: Review,
-    progress: (p: number) => Promise<void>,
+    progress: (
+      p: number,
+      checked: number,
+      total?: number,
+      counts?: ValidationCounts,
+    ) => Promise<void>,
   ) {
     const seen = new Map<string, number>();
     for (const [index, row] of review.rows.entries()) {
@@ -131,35 +197,48 @@ export class ImportWorker extends WorkerHost {
       delete row.error;
       delete row.snapshot;
       delete row.proposal;
-      if (row.skip) continue;
-      try {
-        const plan = await this.planner.plan(o, mode, row.values);
-        row.snapshot = plan.snapshot;
-        row.proposal = plan.proposal;
-        for (const k of plan.keys) {
-          const first = seen.get(k);
-          if (first !== undefined) {
-            for (const r of [review.rows[first], row]) {
-              r.error = "Duplicate target in file. Keep one row.";
-              r.field = "duplicate";
-            }
-          } else seen.set(k, index);
+      if (!row.skip) {
+        try {
+          const plan = await this.planner.plan(o, mode, row.values);
+          row.snapshot = plan.snapshot;
+          row.proposal = plan.proposal;
+          for (const k of plan.keys) {
+            const first = seen.get(k);
+            if (first !== undefined) {
+              for (const r of [review.rows[first], row]) {
+                r.error = "Duplicate target in file. Keep one row.";
+                r.field = "duplicate";
+              }
+            } else seen.set(k, index);
+          }
+        } catch (e) {
+          if (!(e instanceof InputError)) throw e;
+          row.error = e.detail;
+          row.field = e.field;
         }
-      } catch (e) {
-        if (!(e instanceof InputError)) throw e;
-        row.error = e.detail;
-        row.field = e.field;
       }
-      if (index % 5 === 0)
+      if ((index + 1) % 5 === 0) {
+        const checked = review.rows.slice(0, index + 1);
+        const invalidRows = checked.filter((r) => r.error).length;
+        const skippedRows = checked.filter((r) => r.skip).length;
         await progress(
           55 + Math.floor(((index + 1) * 40) / review.rows.length),
+          index + 1,
+          review.rows.length,
+          {
+            invalidRows,
+            skippedRows,
+            validRows: checked.length - invalidRows - skippedRows,
+          },
         );
+      }
     }
     const errors = review.rows.flatMap((r, i) =>
       r.error
         ? [
             {
               rowNumber: i + 1,
+              ...evidence(r, r.field),
               errorMessage: r.error,
               field: r.field,
               resolutionStatus: "OPEN",
@@ -175,6 +254,9 @@ export class ImportWorker extends WorkerHost {
         {
           $set: {
             status: "REVIEW_REQUIRED",
+            phase: "Review",
+            checkedRows: review.rows.length,
+            skippedRows: review.rows.length - errors.length - validRows,
             totalRows: review.rows.length,
             invalidRows: errors.length,
             validRows,
@@ -221,7 +303,12 @@ export class ImportWorker extends WorkerHost {
       };
       const advance = async (success: boolean) => {
         const changed = await this.db.imports.updateOne(checkpoint, {
-          $inc: { processedRows: 1, applied: success ? 1 : 0 },
+          $inc: {
+            processedRows: 1,
+            applied: success ? 1 : 0,
+            failedRows: !success && !row.skip ? 1 : 0,
+            skippedRows: row.skip ? 1 : 0,
+          },
           $set: { progress: Math.floor(((i + 1) * 100) / review.rows.length) },
         });
         if (!changed.matchedCount) throw stale();
@@ -250,6 +337,7 @@ export class ImportWorker extends WorkerHost {
             {
               $set: {
                 field: e.field,
+                ...evidence(row, e.field),
                 errorMessage: e.detail,
                 resolutionStatus: "FAILED",
               },
@@ -261,7 +349,13 @@ export class ImportWorker extends WorkerHost {
     }
     await this.finish(o, t);
   }
-  private async finish(o: Owner, t: Task, failure?: string) {
+  private async finish(
+    o: Owner,
+    t: Task,
+    failure?: string,
+    phase = "Application",
+    failureField?: string,
+  ) {
     await inventoryTransaction(this.db, async () => {
       const filter = { ...where(t), status: { $in: active } };
       const job = await this.db.imports.findOne(filter).lean();
@@ -274,7 +368,9 @@ export class ImportWorker extends WorkerHost {
       await this.db.imports.updateOne(filter, {
         $set: {
           status,
-          progress: 100,
+          phase,
+          failureField,
+          progress: failure ? job.progress : 100,
           failure:
             failure ??
             (status === "FAILED"

@@ -1,11 +1,12 @@
 "use client";
+import { themeWipe, useSwipe } from "@/app/transitions";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 import { useCopy, useIndia } from "@/i18n/copy";
 
 import { LandingMotion, useEntrance } from "../motion";
-import Link from "next/link";
+import { CurtainLink as Link } from "@/app/transitions";
 import {
   createContext,
   useContext,
@@ -67,9 +68,9 @@ export function Action({
   return (
     <Button
       asChild
-      className={"action " + (inverse ? "bg-white text-blue-900" : "")}
+      className={"action " + (inverse ? "bg-white text-plum-900" : "")}
     >
-      <a href={url || "/register"}>
+      <Link prefetch={false} href={url || "/register"}>
         {!url
           ? ui(label)
           : url === "/onboarding"
@@ -80,14 +81,14 @@ export function Action({
                 ? ui("Open platform dashboard")
                 : ui("Go to dashboard")}
         <ArrowRight size={17} />
-      </a>
+      </Link>
     </Button>
   );
 }
 export function Brand() {
   return (
     <Link
-      className="inline-flex gap-2.5 items-center text-[1.4rem] font-bold tracking-tight"
+      className="pharmora-brand inline-flex gap-2.5 items-center text-[1.4rem] font-bold tracking-tight"
       href="/"
     >
       <Plus
@@ -111,12 +112,33 @@ export function Navigation() {
     [open, toggle] = useState(false),
     button = useRef<HTMLButtonElement>(null),
     { resolvedTheme, setTheme } = useTheme();
+  const swipe = useSwipe({ up: () => toggle(false) });
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      if (!button.current?.closest("header")?.contains(event.target as Node))
+        toggle(false);
+    };
+    const desktop = matchMedia("(min-width:64rem)");
+    const close = () => toggle(false);
+    document.addEventListener("pointerdown", outside);
+    desktop.addEventListener("change", close);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      desktop.removeEventListener("change", close);
+    };
+  }, [open]);
   const menu = (
     <>
       {links.map(([id, title]) => (
-        <a key={id} onClick={() => toggle(false)} href={"#" + id}>
+        <Link
+          prefetch={false}
+          key={id}
+          onClick={() => toggle(false)}
+          href={"#" + id}
+        >
           {ui(title)}
-        </a>
+        </Link>
       ))}
     </>
   );
@@ -151,8 +173,11 @@ export function Navigation() {
           <Button
             variant="ghost"
             aria-label={ui("Toggle theme")}
-            onClick={() =>
-              setTheme(resolvedTheme === "dark" ? "light" : "dark")
+            data-wipe=""
+            onClick={(e) =>
+              themeWipe(e.currentTarget, () =>
+                setTheme(resolvedTheme === "dark" ? "light" : "dark"),
+              )
             }
           >
             <Moon className="dark:hidden" size={20} />
@@ -176,7 +201,11 @@ export function Navigation() {
       <AnimatePresence>
         {open && (
           <motion.nav
+            {...swipe}
             aria-label={ui("Mobile")}
+            onClick={(e) => {
+              if ((e.target as Element).closest("a")) toggle(false);
+            }}
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}

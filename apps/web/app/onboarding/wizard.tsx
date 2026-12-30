@@ -1,4 +1,5 @@
 "use client";
+import { captureTab, CurtainLink } from "../transitions";
 import { RevealText } from "../motion";
 import { useCopy } from "@/i18n/copy";
 
@@ -40,6 +41,7 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
         draft.formData.openingHours?.find((item) => item.day === h.day) ?? h,
     ),
   }));
+  const [direction, slide] = useState(1);
   const [step, go] = useState(draft.currentStep),
     [issues, show] = useState<Record<string, string>>({}),
     [busy, lock] = useState(false),
@@ -145,6 +147,7 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
       for (let n = action === "finish" ? 1 : step; n <= step; n++) {
         const invalid = errors(n, d);
         if (Object.keys(invalid).length) {
+          slide(n < step ? -1 : 1);
           go(n);
           show(invalid);
           heading.current?.focus();
@@ -156,6 +159,7 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
         return;
       }
     }
+    const navigateStep = captureTab();
     lock(true);
     fail("");
     try {
@@ -178,11 +182,14 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
         finish("/" + result.adminCode + "/admin");
         return;
       }
-      confirm(false);
-      go(next);
-      show({});
-      heading.current?.focus();
-      window.scrollTo(0, 0);
+      navigateStep("onboarding:" + next, () => {
+        confirm(false);
+        slide(next < step ? -1 : 1);
+        go(next);
+        show({});
+        heading.current?.focus();
+        window.scrollTo(0, 0);
+      });
     } catch (e) {
       fail(message(e));
     } finally {
@@ -192,14 +199,14 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
   if (done)
     return (
       <Card className="text-center p-12">
-        <CheckCircle2 size={54} className="mx-auto text-blue-500" />
+        <CheckCircle2 size={54} className="mx-auto text-plum-500" />
         <h1 className="font-bold text-2xl my-4">
           <RevealText>{ui("Pharmacy created")}</RevealText>
         </h1>
         <p>{ui("Your website remains a draft.")}</p>
-        <a href={done} className="block mt-4 underline">
+        <CurtainLink href={done} className="block mt-4 underline">
           {ui("Open pharmacy administration")}
-        </a>
+        </CurtainLink>
       </Card>
     );
   return (
@@ -226,7 +233,7 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
             className={
               "flex items-center gap-2 text-sm font-semibold " +
               (step === i + 1
-                ? "text-blue-700 dark:text-blue-300"
+                ? "text-plum-700 dark:text-plum-300"
                 : "text-secondary") +
               (i < 5 ? " flex-1" : "")
             }
@@ -237,7 +244,7 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
               className={
                 "size-8 grid place-items-center rounded-full border " +
                 (step >= i + 1
-                  ? "bg-primary border-blue-600 text-white"
+                  ? "bg-primary border-plum-600 text-white"
                   : "bg-card")
               }
             >
@@ -279,8 +286,8 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
           <fieldset disabled={busy} className="min-w-0">
             <motion.div
               key={step}
-              initial={reduce ? false : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={reduce ? false : { opacity: 0, x: direction * 18 }}
+              animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.18 }}
               className="space-y-6"
             >

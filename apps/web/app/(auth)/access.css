@@ -17,7 +17,7 @@ body:has(.access) .language-bar:not(:has(> :not([data-language-choice]))) {
   flex-direction: column;
   padding: 64px 17% 64px 64px;
   color: white;
-  background: var(--royal);
+  background: var(--deep-plum);
   overflow: hidden;
 }
 @media (min-width: 960px) {
@@ -45,10 +45,10 @@ body:has(.access) .language-bar:not(:has(> :not([data-language-choice]))) {
   z-index: -1;
   background: linear-gradient(
     165deg,
-    rgba(12, 31, 81, 0.83),
-    rgba(65, 105, 225, 0.12) 35%,
-    rgba(14, 34, 88, 0.38) 51%,
-    rgba(12, 29, 73, 0.96) 84%
+    rgba(36, 23, 46, 0.83),
+    rgba(113, 59, 133, 0.12) 35%,
+    rgba(36, 23, 46, 0.38) 51%,
+    rgba(36, 23, 46, 0.96) 84%
   );
 }
 .access-edge {
@@ -92,7 +92,7 @@ body:has(.access) .language-bar:not(:has(> :not([data-language-choice]))) {
 .access-copy p {
   font-size: clamp(1rem, 1.22vw, 1.3rem);
   max-width: 42ch;
-  color: #edf3ff;
+  color: #f8f5fc;
   margin: 18px 0 0;
   line-height: 1.6;
 }
@@ -153,7 +153,7 @@ body:has(.access) .language-bar:not(:has(> :not([data-language-choice]))) {
   pointer-events: none;
 }
 .auth-input:focus-within > svg {
-  color: var(--accent);
+  color: var(--link);
 }
 .access .auth-input input {
   min-height: 50px;
@@ -186,7 +186,7 @@ body:has(.access) .language-bar:not(:has(> :not([data-language-choice]))) {
 }
 .access-form [data-auth-form] > button:enabled:hover {
   translate: 0 -1px;
-  box-shadow: 0 5px 14px #4169e132;
+  box-shadow: 0 5px 14px #713b8532;
   filter: brightness(0.96);
 }
 .access-form [data-auth-form] > button:enabled:active {
@@ -260,7 +260,7 @@ body:has(.access) .language-bar:not(:has(> :not([data-language-choice]))) {
     object-position: 50% 36%;
   }
   .access-story:before {
-    background: linear-gradient(95deg, #0c2153e8, #102759a8 64%, #18336638);
+    background: linear-gradient(95deg, #24172ee8, #24172ea8 64%, #24172e38);
   }
   .access-edge {
     display: none;
@@ -292,5 +292,25 @@ body:has(.access) .language-bar:not(:has(> :not([data-language-choice]))) {
   .access-form {
     padding-top: 1.15rem;
     margin-block: 0 auto;
+  }
+}
+
+@media (max-width: 42rem) {
+  .access .access-form {
+    width: 100%;
+    min-width: 0;
+    overflow-wrap: break-word;
+    padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+  }
+  .access .access-form :is(fieldset, label, input, select) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .access .access-bar {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .access .access-story {
+    padding-top: max(1rem, env(safe-area-inset-top));
   }
 }

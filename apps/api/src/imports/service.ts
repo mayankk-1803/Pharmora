@@ -109,7 +109,11 @@ export class Imports implements OnModuleInit, OnModuleDestroy {
               revision: row.revision,
             },
             {
-              $set: { status: "FAILED", failure: "Staging expired." },
+              $set: {
+                status: "FAILED",
+                phase: "Staging",
+                failure: expired().detail,
+              },
               $unset: { claim: 1 },
             },
           );
@@ -149,6 +153,7 @@ export class Imports implements OnModuleInit, OnModuleDestroy {
           importMode,
           uploadedBy: o.userId,
           status: "UPLOADED",
+          phase: "Queue",
           claim,
         });
         const id = String(job._id);
@@ -225,11 +230,25 @@ export class Imports implements OnModuleInit, OnModuleDestroy {
           status: "REVIEW_REQUIRED",
           revision: dto.revision,
         },
-        { $set: { status: "PROCESSING", progress: 5 }, $inc: { revision: 1 } },
+        {
+          $set: {
+            status: "PROCESSING",
+            phase: "Queue",
+            checkedRows: 0,
+            invalidRows: 0,
+            validRows: 0,
+            skippedRows: 0,
+            progress: 5,
+          },
+          $inc: { revision: 1 },
+        },
       );
       if (!changed.matchedCount) throw stale();
       await this.db.staging.updateOne(stage(o.scope, id), {
         $set: { review: text },
+      });
+      await this.db.importErrors.updateMany(stage(o.scope, id), {
+        $set: { resolutionStatus: "RESOLVED" },
       });
       await audit(this.db, o, "IMPORT_REVISED", "import", id);
       return dto.revision + 1;
@@ -298,6 +317,9 @@ export class Imports implements OnModuleInit, OnModuleDestroy {
           $inc: { revision: 1 },
           $set: {
             status,
+            ...(operation === "apply"
+              ? { phase: "Application", skippedRows: 0 }
+              : { phase: operation === "approve" ? "Approval" : "Cancelled" }),
             progress: operation === "apply" ? 0 : job.progress,
             ...(operation === "approve" ? { approvedBy: o.userId } : {}),
           },
@@ -312,23 +334,103 @@ export class Imports implements OnModuleInit, OnModuleDestroy {
       void this.enqueue(o.scope, id, result).catch(() => undefined);
     return { id };
   }
-  async report(o: Owner, id: string) {
-    await this.get(o, id);
+  async details(o: Owner, id: string) {
+    const job = await this.get(o, id);
+    return {
+      ...job,
+      issues:
+        job.invalidRows ||
+        job.failedRows ||
+        ["FAILED", "PARTIALLY_COMPLETED"].includes(job.status)
+          ? await this.issues(o, id)
+          : [],
+    };
+  }
+  private async issues(o: Owner, id: string) {
     const rows = await this.db.importErrors
       .find(stage(o.scope, id))
       .sort({ rowNumber: 1 })
       .lean();
+    const formats: Record<string, string> = {
+      expiry: "YYYY-MM / YYYY-MM-DD",
+      received: "YYYY-MM-DD",
+      quantity: "0, 1, 2…",
+      stripSize: "1–100000",
+      boxSize: "1–100000",
+      composition: "Paracetamol | 500 | mg",
+      strength: "500 mg",
+      baseUnit: "TABLET / CAPSULE / BOTTLE / …",
+      unit: "Base unit / STRIP / BOX",
+      sku: "Exact SKU",
+      number: "Batch number",
+      form: "Tablet / Capsule / Syrup / …",
+      mrp: "INR 0.00",
+      ptr: "INR 0.00",
+      ptc: "INR 0.00",
+      purchase: "INR 0.00",
+    };
+    return rows
+      .filter((r) => r.resolutionStatus !== "RESOLVED")
+      .map((r) => ({
+        rowNumber: r.sourceRow ?? r.rowNumber,
+        field: r.field,
+        errorMessage: r.errorMessage,
+        invalidValue: r.invalidValue,
+        expected: formats[r.field ?? ""] ?? "See field guide",
+        resolutionStatus: r.resolutionStatus,
+      }));
+  }
+  async report(o: Owner, id: string) {
+    const job = await this.get(o, id);
+    const rows = await this.issues(o, id);
     const escape = (v: unknown) =>
       '"' +
-      String(v)
+      String(v ?? "")
         .replace(/^[\s]*[=+@-]/, "'$&")
         .replaceAll('"', '""') +
       '"';
     return Buffer.from(
       [
-        "Row,Field,Error,Resolution",
-        ...rows.map((r) =>
-          [r.rowNumber, r.field, r.errorMessage, r.resolutionStatus]
+        "Import,Stage,Row,Field,Value,Expected,Error or correction,Resolution,Processed,Successful,Failed,Skipped",
+        ...[
+          ...(job.failure || !rows.length
+            ? [
+                [
+                  job.phase ?? job.status,
+                  "",
+                  job.failureField,
+                  "",
+                  "",
+                  job.failure ||
+                    (["FAILED", "PARTIALLY_COMPLETED"].includes(job.status)
+                      ? "No saved reason. Check stock history and contact support with this reference."
+                      : "No current errors."),
+                  job.status,
+                ],
+              ]
+            : []),
+          ...rows.map((r) => [
+            r.resolutionStatus === "FAILED" ? "Application" : "Validation",
+            r.rowNumber,
+            r.field,
+            r.invalidValue,
+            r.expected,
+            r.errorMessage,
+            r.resolutionStatus,
+          ]),
+        ].map((parts) =>
+          [
+            id,
+            ...parts,
+            ...(job.phase === "Application" || job.processedRows
+              ? [job.processedRows, job.applied, job.failedRows ?? 0]
+              : [
+                  job.checkedRows ?? job.totalRows,
+                  job.validRows,
+                  job.invalidRows,
+                ]),
+            job.skippedRows ?? 0,
+          ]
             .map(escape)
             .join(","),
         ),

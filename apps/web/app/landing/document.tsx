@@ -1,6 +1,6 @@
 import { useCopy } from "@/i18n/copy";
 import { Brand } from "./interactions";
-import Link from "next/link";
+import { CurtainLink as Link } from "@/app/transitions";
 export default function DocumentPage({
   title,
   items,

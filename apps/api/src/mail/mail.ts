@@ -59,12 +59,12 @@ export class Mail {
         subject: "Pharmora | " + title,
         text: ["Pharmora", title, note, link].join("\n"),
         html:
-          '<main style="font:16px Arial;color:#1e3a8a"><strong>✚ Pharmora</strong><h1>' +
+          '<main style="font:16px/1.6 Arial;color:#24172E;background:#F8F5FC;padding:24px"><strong style="color:#713B85">✚ Pharmora</strong><h1>' +
           title +
           "</h1><p>" +
           note +
           "</p>" +
-          '<a href="' +
+          '<a style="display:inline-block;background:#713B85;color:#FFFFFF;padding:12px 20px;border-radius:12px;text-decoration:none" href="' +
           link +
           '">' +
           title +

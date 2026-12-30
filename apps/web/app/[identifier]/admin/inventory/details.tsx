@@ -393,7 +393,7 @@ export function Details({ id, open }: { id: string; open: Open }) {
           <p>
             {ui("Low at")} {india.number(item.threshold)} ·{" "}
             {item.location || ui("Location unset")} ·{" "}
-            {item.visible ? ui("Show future availability") : ui("Hidden")} ·{" "}
+            {item.visible ? ui("Public") : ui("Hidden")} ·{" "}
             {item.tracked ? ui("By batch") : ui("Untracked")}
           </p>
           <p>

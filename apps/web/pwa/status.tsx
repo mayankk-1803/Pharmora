@@ -1,4 +1,5 @@
 "use client";
+import { confirmAction } from "@/app/confirmation";
 import { useEffect, useState } from "react";
 import { Download, WifiOff, Plus } from "lucide-react";
 import { useCopy } from "@/i18n/copy";
@@ -165,8 +166,10 @@ export function AppStatus() {
       {waiting && (
         <button
           className="min-h-11 underline"
-          onClick={() => {
-            if (confirm(ui("Save your work first. Reload to update?"))) {
+          onClick={async () => {
+            if (
+              await confirmAction(ui("Save your work first. Reload to update?"))
+            ) {
               navigator.serviceWorker.addEventListener(
                 "controllerchange",
                 () => location.reload(),

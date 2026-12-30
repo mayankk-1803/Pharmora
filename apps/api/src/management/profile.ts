@@ -96,7 +96,41 @@ const weekly = z
     }),
   )
   .length(7);
+// Missing means unconfigured. Null is an explicit opt-out, and stale
+// approvals must never expose a previously saved private number.
+export function whatsappEnabled(
+  p: {
+    profileVersion?: number | null;
+    whatsapp?: string | null;
+    whatsappUseBusiness?: boolean | null;
+  },
+  approval?: number | null,
+) {
+  return (
+    approval === (p.profileVersion ?? 0) ||
+    (approval === undefined && !p.whatsapp && p.whatsappUseBusiness !== false)
+  );
+}
+export function whatsappNumber(p: {
+  whatsappUseBusiness?: boolean | null;
+  businessPhone?: string | null;
+  whatsapp?: string | null;
+}) {
+  const n =
+    ((p.whatsappUseBusiness ?? !p.whatsapp)
+      ? p.businessPhone
+      : p.whatsapp
+    )?.replace(/[ ()-]/g, "") ?? "";
+  return /^(?:\+?91)?[1-9]\d{9}$/.test(n) ? "91" + n.slice(-10) : "";
+}
 const patch = z.strictObject({
+  whatsappContact: z
+    .strictObject({
+      enabled: z.boolean(),
+      useBusiness: z.boolean(),
+      version: z.number().int().nonnegative(),
+    })
+    .optional(),
   version: z.number().int().nonnegative(),
   fields: profileFields.partial().optional(),
   openingHours: weekly.optional(),
@@ -205,10 +239,14 @@ export class Profiles {
       .findOne(pharmacy(o))
       .select(
         publicBusinessFields +
-          " pharmacyType registeredName year alternatePhone whatsapp website hospital department unitLocation hospitalPhone status createdAt profileVersion",
+          " pharmacyType registeredName year alternatePhone whatsapp whatsappUseBusiness website hospital department unitLocation hospitalPhone status createdAt profileVersion",
       )
       .lean();
     if (!p) throw new NotFoundException();
+    const web = await this.db.websites
+      .findOne(o.scope)
+      .select("whatsappVersion contentVersion")
+      .lean();
     const flat = { ...p, ...p.address };
     const fields: Record<string, string> = {};
     for (const k of Object.keys(profileFields.shape)) {
@@ -219,6 +257,14 @@ export class Profiles {
     const openingHours = weeklyHours(p.openingHours);
     return {
       fields,
+      whatsappContact: web
+        ? {
+            version: web.contentVersion ?? 0,
+            enabled:
+              whatsappEnabled(p, web.whatsappVersion) && !!whatsappNumber(p),
+            useBusiness: p.whatsappUseBusiness ?? !p.whatsapp,
+          }
+        : undefined,
       openingHours,
       timezone: p.timezone ?? "Asia/Kolkata",
       version: p.profileVersion ?? 0,
@@ -233,9 +279,14 @@ export class Profiles {
     };
   }
   async update(o: Owner, value: unknown) {
-    const { version, fields = {}, openingHours } = parse(patch, value);
+    const {
+      version,
+      fields = {},
+      openingHours,
+      whatsappContact,
+    } = parse(patch, value);
     const keys = Object.keys(fields);
-    if (!keys.length && !openingHours)
+    if (!keys.length && !openingHours && !whatsappContact)
       throw new InputError("fields", "Select a field to update.");
     const set: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(fields))
@@ -244,13 +295,37 @@ export class Profiles {
     await this.db.connection.transaction(async () => {
       const existing = await this.db.pharmacies
         .findOne(pharmacy(o))
-        .select("pharmacyType");
+        .select("pharmacyType businessPhone whatsapp whatsappUseBusiness");
       if (!existing) throw new NotFoundException();
       if (
         existing.pharmacyType !== "HOSPITAL" &&
         keys.some((k) => hospital.includes(k))
       )
         throw new InputError("hospital", "Hospital details are unavailable.");
+      const web = await this.db.websites
+        .findOne(o.scope)
+        .select("whatsappVersion contentVersion aboutVersion")
+        .lean();
+      if (
+        whatsappContact &&
+        (!web || (web.contentVersion ?? 0) !== whatsappContact.version)
+      )
+        throw stale();
+      if (whatsappContact) {
+        set.whatsappUseBusiness = whatsappContact.useBusiness;
+        keys.push("whatsappUseBusiness");
+      }
+      const number = whatsappNumber({
+        businessPhone: fields.businessPhone ?? existing.businessPhone,
+        whatsapp: fields.whatsapp ?? existing.whatsapp,
+        whatsappUseBusiness:
+          whatsappContact?.useBusiness ?? existing.whatsappUseBusiness,
+      });
+      if (whatsappContact?.enabled && !number)
+        throw new InputError(
+          "whatsapp",
+          "Enter a valid Indian WhatsApp number.",
+        );
       const match =
         version === 0
           ? {
@@ -270,6 +345,46 @@ export class Profiles {
         ).matchedCount
       )
         throw stale();
+      if (web && (whatsappContact || web.whatsappVersion === version)) {
+        // An unrelated profile edit can carry consent forward only for the same destination.
+        const allowed = whatsappContact
+          ? whatsappContact.enabled
+          : !!number && number === whatsappNumber(existing);
+        const onlyChat =
+          !openingHours &&
+          keys.every((k) => k === "whatsapp" || k === "whatsappUseBusiness");
+        const saved = await this.db.websites.updateOne(
+          {
+            ...o.scope,
+            _id: web._id,
+            $expr: {
+              $eq: [
+                { $ifNull: ["$contentVersion", 0] },
+                web.contentVersion ?? 0,
+              ],
+            },
+          },
+          {
+            $set: {
+              whatsappVersion: allowed ? version + 1 : null,
+              ...(onlyChat && web.aboutVersion === version
+                ? { aboutVersion: version + 1 }
+                : {}),
+            },
+            $inc: { contentVersion: 1 },
+          },
+        );
+        if (!saved.matchedCount) throw stale();
+        if (whatsappContact)
+          await audit(
+            this.db,
+            o,
+            "WEBSITE_DISPLAY_UPDATED",
+            "profile",
+            o.scope.pharmacyId,
+            [allowed ? "whatsapp-approved" : "whatsapp-hidden"],
+          );
+      }
       const groups = new Map<string, string[]>();
       for (const k of keys) {
         const group = addressKeys.includes(k)
@@ -278,6 +393,7 @@ export class Profiles {
                 "businessEmail",
                 "businessPhone",
                 "whatsapp",
+                "whatsappUseBusiness",
                 "website",
                 "alternatePhone",
               ].includes(k)

@@ -1,7 +1,10 @@
 "use client";
+import { confirmAction } from "@/app/confirmation";
+import { AnimatedButton, useSuccess } from "@/app/action-motion";
+import { CopyButton, SuccessTick } from "@/app/action-motion";
 import { useCopy, useIndia } from "@/i18n/copy";
 
-import Link from "next/link";
+import { CurtainLink as Link } from "@/app/transitions";
 import { useState, useRef } from "react";
 import { Button, Card } from "@pharmora/ui";
 import {
@@ -16,6 +19,7 @@ import { motion, MotionConfig } from "motion/react";
 import {
   useResource,
   useOwner,
+  notifyMedia,
   Title,
   control,
   message,
@@ -56,7 +60,11 @@ export default function Publishing() {
           </Button>
         </Title>
         {notice && (
-          <p role="status" className="rounded-xl p-3 bg-muted">
+          <p
+            role="status"
+            className="flex gap-2 items-center rounded-xl p-3 bg-muted"
+          >
+            <SuccessTick />
             {ui(notice)}
           </p>
         )}
@@ -84,9 +92,9 @@ function Dashboard({
   done: (text: string) => void;
 }) {
   const ui = useCopy();
-  const { date } = useIndia();
+  const { date, hindi } = useIndia();
 
-  const { request, base } = useOwner(),
+  const { request, base, data } = useOwner(),
     modal = useRef<HTMLDialogElement>(null),
     panel = useRef<HTMLDivElement>(null);
   const [source, choose] = useState(""),
@@ -114,6 +122,7 @@ function Dashboard({
     fail("");
     modal.current?.showModal();
   };
+  const tick = useSuccess();
   async function submit() {
     if (!prompt || busy) return;
     work(true);
@@ -124,7 +133,11 @@ function Dashboard({
         prompt.path === "slug" ? "PATCH" : "POST",
         { ...prompt.body, confirm: true, revision: s.revision },
       );
+      tick.mark();
+      await new Promise((resolve) => setTimeout(resolve, 650));
+      tick.mark(false);
       modal.current?.close();
+      notifyMedia(data.pharmacy.adminCode, data.pharmacy.slug);
       done(
         prompt.path === "slug"
           ? ui(
@@ -167,40 +180,40 @@ function Dashboard({
       <motion.section
         initial={{ opacity: 0.9, y: 4 }}
         animate={{ opacity: 1, y: 0 }}
-        className="rounded-3xl p-5 sm:p-7 text-white bg-gradient-to-br from-blue-950 via-blue-900 to-blue-700 grid gap-5"
+        className="rounded-3xl p-5 sm:p-7 text-white bg-gradient-to-br from-plum-950 via-plum-900 to-plum-700 grid gap-5"
       >
         <div className="flex flex-wrap gap-3 items-center">
           <Globe size={21} />
           <span className="text-xs px-3 py-1.5 border border-white/30 rounded-full tracking-wider font-semibold">
             {ui(s.status)}
           </span>
-          <span className="text-sm text-blue-100 ml-auto">
+          <span className="text-sm text-plum-100 ml-auto">
             {s.version
               ? ui("Last published ") + date(s.publishedAt!)
               : ui("Never published")}
           </span>
         </div>
         <div>
-          <p className="text-sm text-blue-100 mb-1">
+          <p className="text-sm text-plum-100 mb-1">
             {ui("Public website address")}
           </p>
           <strong className="text-xl sm:text-2xl wrap-anywhere">{url}</strong>
         </div>
         <div className="flex gap-3 items-center flex-wrap">
-          <button
-            className="flex gap-2 items-center rounded-xl bg-white px-4 py-3 text-blue-950 font-semibold text-sm"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(url);
-                say(ui("Address copied."));
-              } catch {
-                say(ui("Select the address above to copy it."));
-              }
+          <CopyButton
+            plain
+            className="flex gap-2 items-center rounded-xl bg-white px-4 py-3 text-plum-950 font-semibold text-sm"
+            value={url}
+            onCopied={() => {
+              say(ui("Address copied."));
+            }}
+            onFailure={() => {
+              say(ui("Select the address above to copy it."));
             }}
           >
             <Copy size={16} />
             {ui("Copy URL")}
-          </button>
+          </CopyButton>
           {live && (
             <>
               <a
@@ -220,7 +233,7 @@ function Dashboard({
                     "unpublish",
                     ui("Unpublish website?"),
                     ui(
-                      "All six pages and previous addresses will become inaccessible. Saved designs and publication history will be retained.",
+                      "All four pages and previous addresses will become inaccessible. Saved designs and publication history will be retained.",
                     ),
                   )
                 }
@@ -243,9 +256,23 @@ function Dashboard({
               s.draftRevision +
               " · " +
               (s.changed
-                ? ui("Unpublished design changes")
+                ? ui("Unpublished website changes")
                 : ui("Matches last publication"))}
         </p>
+        {!!s.pendingCredentialImages && (
+          <p
+            role="status"
+            className="rounded-xl border p-3 text-sm font-semibold"
+          >
+            {hindi
+              ? "प्रकाशन की प्रतीक्षा में स्वीकृत चित्र"
+              : "Approved credential images awaiting publication"}{" "}
+            · {s.pendingCredentialImages}.{" "}
+            {hindi
+              ? "इन चित्रों को दिखाने के लिए नया संस्करण प्रकाशित करें। दोबारा अपलोड या अनुमोदन की ज़रूरत नहीं है।"
+              : "Publish a new version to show these images. No new upload or approval is needed."}
+          </p>
+        )}
       </motion.section>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-start">
         <div ref={panel} tabIndex={-1} className="min-w-0 grid gap-4">
@@ -411,7 +438,7 @@ function Dashboard({
         </div>
       </div>
       <dialog
-        className="m-auto w-[min(92vw,28rem)] p-6 border rounded-2xl bg-card text-foreground backdrop:bg-slate-950/60"
+        className="m-auto w-[min(92vw,28rem)] p-6 border rounded-2xl bg-card text-foreground backdrop:bg-plum-950/60"
         ref={modal}
         aria-labelledby="confirm-title"
         onCancel={(e) => {
@@ -435,13 +462,24 @@ function Dashboard({
           >
             {ui("Cancel")}
           </Button>
-          <Button
-            aria-busy={busy}
+          <AnimatedButton
+            busy={busy && !tick.success}
+            success={tick.success}
             disabled={busy}
-            onClick={() => void submit()}
+            onClick={async () => {
+              if (
+                prompt?.path === "unpublish" &&
+                !(await confirmAction(prompt.title, {
+                  hold: true,
+                  label: ui("Unpublish website"),
+                }))
+              )
+                return;
+              void submit();
+            }}
           >
-            {busy ? ui("Saving…") : ui("Confirm")}
-          </Button>
+            {ui("Confirm")}
+          </AnimatedButton>
         </div>
       </dialog>
     </>

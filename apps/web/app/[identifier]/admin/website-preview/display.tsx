@@ -1,7 +1,12 @@
 "use client";
-import { useCopy } from "@/i18n/copy";
+import { Medicines } from "./medicines";
+import Image from "next/image";
+import { BadgeCheck, EyeOff } from "lucide-react";
+import { confirmAction } from "@/app/confirmation";
+import { ImageReview } from "../image-review";
+import { useIndia, useCopy } from "@/i18n/copy";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button, Card } from "@pharmora/ui";
 import type {
   DisplayChoice,
@@ -15,6 +20,7 @@ import {
   useOwner,
   message,
   refreshDashboard,
+  notifyMedia,
 } from "../controls";
 type Saved = () => void;
 function Switch({
@@ -46,7 +52,7 @@ function Business({
   busy,
 }: {
   initial: DisplaySettings;
-  save: (body: object) => void;
+  save: (body: object) => Promise<boolean>;
   busy: boolean;
 }) {
   const ui = useCopy();
@@ -71,18 +77,21 @@ function Business({
       className="grid gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        save({
-          kind: "profile",
-          version,
-          profileVersion,
-          mediaRevision,
-          about,
-          logo,
-          whatsapp,
-          services: lines(services),
-          servicesHi: servicesHi.split("\n"),
-          facilitiesHi: facilitiesHi.split("\n"),
-          facilities: lines(facilities),
+        void confirmAction(ui("Save business display"), {
+          run: () =>
+            save({
+              kind: "profile",
+              version,
+              profileVersion,
+              mediaRevision,
+              about,
+              logo,
+              whatsapp,
+              services: lines(services),
+              servicesHi: servicesHi.split("\n"),
+              facilitiesHi: facilitiesHi.split("\n"),
+              facilities: lines(facilities),
+            }),
         });
       }}
     >
@@ -167,17 +176,82 @@ function Business({
     </form>
   );
 }
+function CredentialThumbnail({
+  asset,
+  kind,
+  label,
+}: {
+  asset: string;
+  kind: Kind;
+  label: string;
+}) {
+  const { request } = useOwner();
+  const [src, set] = useState("");
+  useEffect(() => {
+    let live = true;
+    const timer = window.setTimeout(() => {
+      void request<{ src: string }>("website/image-preview", "PATCH", {
+        kind,
+        asset,
+        boxes: [],
+        thumbnail: true,
+      })
+        .then((r) => {
+          if (live) set(r.src);
+        })
+        .catch(() => undefined);
+    }, 150);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [asset, kind, request]);
+  return src ? (
+    <Image
+      src={src}
+      width={88}
+      height={88}
+      unoptimized
+      alt={label}
+      className="size-22 rounded-xl object-contain border"
+    />
+  ) : null;
+}
+function ImagePublication({ status }: { status: DisplayChoice["photoState"] }) {
+  const { base } = useOwner();
+  const { hindi } = useIndia();
+  if (!status) return null;
+  return status === "awaiting" ? (
+    <a className="text-sm underline font-semibold" href={base + "/publishing"}>
+      {hindi
+        ? "स्वीकृत चित्र अभी वेबसाइट पर नहीं है। अपडेट प्रकाशित करें।"
+        : "Approved image is not live yet. Publish website updates."}
+    </a>
+  ) : (
+    <small>
+      {status === "published"
+        ? hindi
+          ? "वेबसाइट पर प्रकाशित"
+          : "Published on website"
+        : hindi
+          ? "वेबसाइट पर छिपा है"
+          : "Hidden on website"}
+    </small>
+  );
+}
 function Choices({
   kind,
   save,
   busy,
 }: {
   kind: Kind;
-  save: (body: object) => void;
+  save: (body: object) => Promise<boolean>;
   busy: boolean;
 }) {
   const ui = useCopy();
 
+  const [bios, setBio] = useState<Record<string, string>>({});
+  const [holders, selectHolder] = useState<Record<string, boolean>>({});
   const [page, go] = useState(1);
   const { value, pending } = useResource<StockPage<DisplayChoice>>(
     "website/choices?kind=" + kind + "&page=" + page + "&limit=8",
@@ -193,7 +267,11 @@ function Choices({
         <>
           {!value.items.length && <p>{ui("No eligible records.")}</p>}
           {value.items.map((r) => {
-            const update = (approved: boolean, photo: boolean) =>
+            const update = (
+              approved: boolean,
+              photo: boolean,
+              boxes?: object[],
+            ) =>
               save({
                 kind,
                 id: r.id,
@@ -201,34 +279,119 @@ function Choices({
                 mediaRevision: r.mediaRevision,
                 approved,
                 photo,
+                consent: photo,
+                boxes,
+                asset: r.asset,
+                intro: r.approved ? r.intro : bios[r.id],
+                holder: r.approved ? r.holder : holders[r.id],
               });
             return (
               <div key={r.id} className="border-t py-3 grid gap-2">
+                {r.asset && r.photo && (
+                  <ImagePublication status={r.photoState} />
+                )}
+                {r.asset && (
+                  <CredentialThumbnail
+                    key={r.asset + String(r.photo)}
+                    asset={r.asset}
+                    kind={kind}
+                    label={r.label}
+                  />
+                )}
+                <small>
+                  {ui(kind === "licences" ? "Licence image" : "Profile photo")}{" "}
+                  · {r.photo ? ui("Approved") : ui("Private")}
+                  {kind === "licences" && (
+                    <>
+                      {" "}
+                      · {ui("Holder name")} ·{" "}
+                      {r.holder ? ui("Public") : ui("Private")}
+                    </>
+                  )}
+                </small>
                 <p>
                   {r.label} · {r.approved ? ui("Approved") : ui("Private")}
                 </p>
+                {kind === "pharmacists" && !r.approved && (
+                  <label>
+                    {ui("Optional public introduction")}
+                    <textarea
+                      className="block w-full border rounded-xl bg-card p-3"
+                      maxLength={500}
+                      value={bios[r.id] ?? ""}
+                      onChange={(e) =>
+                        setBio({ ...bios, [r.id]: e.target.value })
+                      }
+                    />
+                  </label>
+                )}
+                {r.intro && <p>{r.intro}</p>}
+                {kind === "licences" && !r.approved && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!holders[r.id]}
+                      onChange={(e) =>
+                        selectHolder({ ...holders, [r.id]: e.target.checked })
+                      }
+                    />{" "}
+                    {ui("Include licence holder name publicly")}
+                  </label>
+                )}
+                {r.holder && (
+                  <small>
+                    {ui("Holder name public · Hide record to withdraw")}
+                  </small>
+                )}
                 <div className="flex gap-2 flex-wrap">
                   <Button
                     disabled={busy}
-                    variant="ghost"
-                    onClick={() => update(!r.approved, false)}
+                    className="border"
+                    variant={r.approved ? "ghost" : "default"}
+                    onClick={() =>
+                      confirmAction(r.label, {
+                        hold: r.approved,
+                        label: ui(
+                          r.approved ? "Hide record" : "Approve public details",
+                        ),
+                        run: () => update(!r.approved, false),
+                      })
+                    }
                   >
-                    {r.approved
-                      ? ui("Hide record")
-                      : ui("Approve public details")}
+                    {r.approved ? (
+                      <EyeOff size={16} />
+                    ) : (
+                      <BadgeCheck size={16} />
+                    )}
+                    {ui(r.approved ? "Hide record" : "Approve public details")}
                   </Button>
-                  {r.approved && r.hasPhoto && (
+                  {r.approved && r.photo && (
                     <Button
+                      className="border"
                       disabled={busy}
                       variant="ghost"
-                      onClick={() => update(true, !r.photo)}
+                      onClick={() =>
+                        confirmAction(r.label, {
+                          hold: true,
+                          label: ui("Hide photo"),
+                          run: () => update(true, false),
+                        })
+                      }
                     >
-                      {r.photo
-                        ? ui("Hide photo")
-                        : ui("Approve public photo thumbnail")}
+                      <EyeOff size={16} />
+                      {ui("Hide photo")}
                     </Button>
                   )}
                 </div>
+                {r.approved && r.asset && !r.photo && (
+                  <ImageReview
+                    key={r.asset}
+                    asset={r.asset}
+                    kind={kind}
+                    busy={busy}
+                    approve={(boxes) => update(true, true, boxes)}
+                  />
+                )}
               </div>
             );
           })}
@@ -258,7 +421,7 @@ function Choices({
 export function Display({ updated }: { updated: Saved }) {
   const ui = useCopy();
 
-  const { request } = useOwner();
+  const { request, data } = useOwner();
   const { value, pending, reload } =
     useResource<DisplaySettings>("website/display");
   const [revision, refresh] = useState(0);
@@ -269,32 +432,50 @@ export function Display({ updated }: { updated: Saved }) {
     tell("");
     try {
       await request("website/display", "PATCH", body);
+      notifyMedia(data.pharmacy.adminCode, data.pharmacy.slug);
       tell("Display preferences saved.");
       if ("kind" in body && body.kind === "profile") reload();
       else refresh((n) => n + 1);
       updated();
       refreshDashboard();
+      return true;
     } catch (e) {
       tell(message(e));
+      return false;
     } finally {
       lock(false);
     }
   }
   return (
-    <Card className="p-5 grid gap-6">
+    <Card className="p-5 grid gap-6 min-w-0">
       <h2 className="text-xl font-bold">{ui("Public display preferences")}</h2>
       <p>
         {ui(
           "Approve only details you have permission to display. Record approvals include licence or registration numbers, issuing authority and dates. Pharmacist profiles also include names, qualifications and designation. Edits require renewed approval. Original files stay private.",
         )}
       </p>
+      <Medicines updated={updated} />
       <p role="status">{ui(note)}</p>
+      {note === "Display preferences saved." && (
+        <p>
+          {ui(
+            "Your display preferences have changed. Publish your website to make these changes live.",
+          )}{" "}
+          <a
+            className="underline"
+            href={"/" + data.pharmacy.adminCode + "/admin/publishing"}
+          >
+            {ui("Publish website")}
+          </a>
+        </p>
+      )}
       {value ? (
         <>
           <Business initial={value} save={save} busy={busy} />
           <p className="text-secondary">
             {ui("Record choices save immediately.")}
           </p>
+          <div id="display-credentials" className="scroll-mt-24" />
           <Choices
             key={"l" + revision}
             kind="licences"

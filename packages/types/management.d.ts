@@ -28,6 +28,7 @@ export type Summary = {
   };
 };
 export interface Business {
+  whatsappContact?: { enabled: boolean; useBusiness: boolean; version: number };
   fields: Record<string, string>;
   openingHours: Hours[];
   timezone: string;

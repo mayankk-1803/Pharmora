@@ -16,6 +16,7 @@ export type Summary = {
   revision: number;
   draftRevision: number;
   version: number;
+  pendingCredentialImages?: number;
   changed: boolean;
   publishedAt: string | null;
   aliases: { slug: string; retiredAt: string }[];
@@ -80,7 +81,10 @@ function Panel({
     [search, filter] = useState<Search>({});
   const params = query(page, search);
   const data = useResource<PharmacySite>(
-    "website/preview?section=" + page + (params ? "&" + params : ""),
+    "website/preview?section=" +
+      page +
+      (source ? "&mediaVersion=" + encodeURIComponent(source) : "") +
+      (params ? "&" + params : ""),
   );
   const live = summary.status === "PUBLISHED",
     history = !!source;
@@ -214,7 +218,16 @@ function Panel({
       </p>
       {history &&
         draft &&
-        (["logo", "heroImage"] as const).map(
+        (
+          [
+            "logo",
+            "heroImage",
+            "gallery1",
+            "gallery2",
+            "gallery3",
+            "gallery4",
+          ] as const
+        ).map(
           (slot) =>
             draft.images[slot] && (
               <button
@@ -233,7 +246,11 @@ function Panel({
                 }
               >
                 {ui("Withdraw")}{" "}
-                {slot === "logo" ? ui("logo") : ui("hero image")}{" "}
+                {slot === "logo"
+                  ? ui("logo")
+                  : slot === "heroImage"
+                    ? ui("hero image")
+                    : slot}{" "}
                 {ui("approval")}
               </button>
             ),
@@ -248,7 +265,7 @@ function Panel({
               ui("Make this design, text and selected images public at /") +
                 summary.slug +
                 ui(
-                  ". Current approved pharmacy information will appear across all six pages.",
+                  ". Current approved pharmacy information will appear across all four pages.",
                 ),
               { review: a.review },
             )

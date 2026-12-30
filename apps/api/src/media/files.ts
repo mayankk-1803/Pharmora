@@ -61,7 +61,11 @@ async function pdf(data: Buffer) {
   for (const [, obj] of doc.context.enumerateIndirectObjects())
     inspectObject(obj, 0);
 }
-export async function inspect(file: Upload, document: boolean) {
+export async function inspect(
+  file: Upload,
+  document: boolean,
+  allowWebp = false,
+) {
   if (!file?.buffer?.length) throw invalid();
   const { buffer: data, originalname, mimetype: mime } = file;
   if (data.length > (document ? documentLimit : imageLimit))
@@ -71,7 +75,7 @@ export async function inspect(file: Upload, document: boolean) {
     !originalname.includes(".") ||
     !Object.hasOwn(formats, ext) ||
     formats[ext] !== mime ||
-    (document ? ext === "webp" : ext === "pdf")
+    (document ? !allowWebp && ext === "webp" : ext === "pdf")
   )
     throw invalid();
   const filename =

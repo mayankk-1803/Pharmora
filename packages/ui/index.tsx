@@ -16,7 +16,7 @@ const button = cva(
     variants: {
       variant: {
         default:
-          "px-5 py-3 bg-primary text-white hover:brightness-110 shadow-sm",
+          "px-5 py-3 bg-primary text-white hover:bg-primary-hover shadow-sm",
         ghost: "p-3 hover:bg-muted",
       },
     },
@@ -69,6 +69,7 @@ export function Skeleton({ className, ...p }: ComponentProps<"div">) {
   return (
     <div
       aria-hidden
+      data-route-loading=""
       className={cn("animate-pulse bg-muted rounded-xl", className)}
       {...p}
     />

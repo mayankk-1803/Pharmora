@@ -1,11 +1,23 @@
 "use client";
+import {
+  usePreviewCurtain,
+  curtain,
+  themeWipe,
+  useSwipe,
+} from "@/app/transitions";
 import { useCopy } from "@/i18n/copy";
 
 import { useIndia } from "@/i18n/copy";
 import { Language } from "@/i18n/language";
+import { directoryFlip } from "../../effects";
 import { gsap } from "gsap";
-import { RevealText, useEntrance, useScene } from "../../motion";
+import { CardGroup, useCardFlip } from "./expand";
+import { useEntrance, useScene } from "../../motion";
 import { Suggestions } from "./suggestions";
+import { CurtainLink as Link } from "@/app/transitions";
+import { Zoom } from "./gallery";
+import { DirectoryVisual, directories } from "./directory-visual";
+import { ContactActions } from "./contact-actions";
 import Image from "next/image";
 import type { Draft, Block } from "../../../../../packages/types/studio";
 import { Fragment, useRef, type CSSProperties, type ReactNode } from "react";
@@ -21,7 +33,7 @@ import {
   MapPin,
   MessageCircle,
 } from "lucide-react";
-import { DirectoryPage } from "./directory";
+import { DirectoryPage, Professionals } from "./directory";
 import { useTheme } from "@pharmora/ui";
 import type { PharmacySite, SitePage } from "@pharmora/types";
 import { sitePath, pages, keys, query, type Search } from "./routes";
@@ -31,8 +43,9 @@ import {
   HoursPanel,
   Contact,
   About,
-  Featured,
+  OverviewStats,
   Amenities,
+  Featured,
   Credential,
   action,
   quiet,
@@ -40,16 +53,29 @@ import {
 import { Storefront, useHeaderFit } from "./storefront";
 import styles from "./website.module.css";
 export type Navigate = (page: SitePage, search: Search) => void;
-const directories = [
-  ["medicines", "/medicine.png", 983, 864],
-  ["licence", "/druglicense.png", 1152, 864],
-  ["pharmacist", "/pharmacist.png", 864, 977],
-] as const;
+function photo(s: PharmacySite, page: SitePage, images?: Draft["images"]) {
+  if (page === "medicines")
+    return (
+      s.medicines?.items.find((m) => m.photo)?.photo ||
+      s.medicineImage ||
+      images?.heroImage ||
+      images?.gallery1
+    );
+  if (page === "licence" && s.licenceImage) return s.licenceImage;
+  if (page === "pharmacist" && (s.featuredPerson || s.primary))
+    return (s.featuredPerson || s.primary)?.photo;
+  if (s.records?.items.some((r) => !!r.name) === (page === "pharmacist"))
+    return s.records?.items.find((r) => r.photo)?.photo;
+}
 
 function DirectoryCards({
+  site,
+  images,
   link,
   omit,
 }: {
+  site: PharmacySite;
+  images?: Draft["images"];
   omit?: SitePage;
   link: (page: SitePage, label: ReactNode, css: string) => ReactNode;
 }) {
@@ -59,6 +85,7 @@ function DirectoryCards({
   useEntrance(() => {
     const el = nav.current;
     if (!el) return;
+    if (!omit) return directoryFlip(el);
     gsap.from(el.children, {
       y: 18,
       opacity: 0.45,
@@ -77,30 +104,47 @@ function DirectoryCards({
       aria-label={hindi ? "फ़ार्मेसी निर्देशिका" : "Pharmacy directory"}
     >
       {directories
-        .filter(([k]) => k !== omit)
-        .map(([page, src, width, height]) => (
-          <div key={page}>
-            {link(
-              page,
-              <>
-                <span className={styles.directoryPhoto}>
-                  <Image
-                    src={src}
-                    alt=""
-                    width={width}
-                    height={height}
-                    sizes="(max-width: 1280px) 32vw, 392px"
-                  />
-                </span>
-                <span className={styles.directoryTitle}>
-                  {ui(pages[page])}
-                  <ArrowRight size={20} aria-hidden="true" />
-                </span>
-              </>,
-              styles.directoryCard,
-            )}
-          </div>
-        ))}
+        .filter((k) => k !== omit)
+        .map((page) => {
+          const src = photo(site, page, images);
+          const person = site.featuredPerson ?? site.primary,
+            doc =
+              site.records?.items.find((r) => r.photo) ??
+              site.records?.items[0];
+          const summary =
+            page === "medicines" && site.medicines
+              ? new Intl.NumberFormat(hindi ? "hi-IN" : "en-IN").format(
+                  site.medicines.total,
+                ) +
+                (hindi ? " दवाएँ · उपलब्धता देखें" : " listed · Check availability")
+              : page === "pharmacist"
+                ? [person?.name, person?.qualification, person?.designation]
+                    .filter(Boolean)
+                    .join(" · ")
+                : [doc?.category, doc?.authority].filter(Boolean).join(" · ");
+          return (
+            <div key={page}>
+              {link(
+                page,
+                <>
+                  <span className={styles.directoryPhoto}>
+                    <DirectoryVisual key={page} page={page} approved={src} />
+                  </span>
+                  <span className={styles.directoryCopy}>
+                    <span className={styles.directoryTitle}>
+                      {ui(pages[page])}
+                      <ArrowRight size={20} aria-hidden="true" />
+                    </span>
+                    {!omit && summary && (
+                      <span className="text-sm leading-relaxed">{summary}</span>
+                    )}
+                  </span>
+                </>,
+                styles.directoryCard,
+              )}
+            </div>
+          );
+        })}
     </nav>
   );
 }
@@ -152,6 +196,16 @@ export function Renderer({
       }
     : original;
   const source = draft?.design;
+  const heroImage =
+    draft?.images[source?.primaryPhoto ?? "heroImage"] ||
+    draft?.images.heroImage;
+  const published = s.publication;
+  const publicImages = published && {
+    ...published.images,
+    heroImage:
+      published.images[published.design.primaryPhoto ?? "heroImage"] ||
+      published.images.heroImage,
+  };
   const d =
     hindi && source
       ? {
@@ -163,34 +217,50 @@ export function Renderer({
       : source;
   const root = useRef<HTMLDivElement>(null);
   useScene(root);
+  usePreviewCurtain(page, !!navigate);
+  useCardFlip(root, page);
   useHeaderFit(root);
   const menu = useRef<HTMLDialogElement>(null);
   const { setTheme, resolvedTheme } = useTheme();
+  const swipe = useSwipe({ right: () => menu.current?.close() });
   const home = page === "home";
-  const directory = directories.find(([key]) => key === page);
+  const aboutImage =
+    heroImage || publicImages?.heroImage || draft?.images.gallery1;
+  const directory = directories.find((key) => key === page);
   function link(
     to: SitePage,
     label: ReactNode,
     css = quiet,
     params: Search = {},
   ) {
+    if (to === "licence" || to === "pharmacist") {
+      params = { ...params, group: to };
+      to = "about";
+    }
     const qs = query(to, params);
-    const href = sitePath(s.slug, to) + (qs ? "?" + qs : "");
+    const href =
+      sitePath(s.slug, to) +
+      (qs ? "?" + qs : "") +
+      (to === "about" && params.group ? "#detail-" + params.group : "");
     return navigate ? (
       <button
         type="button"
         className={css}
-        onClick={() => {
-          menu.current?.close();
-          navigate(to, params);
+        onClick={(event) => {
+          const go = () => {
+            menu.current?.close();
+            navigate(to, params);
+          };
+          if (to === page || !curtain(event.currentTarget, "preview:" + to, go))
+            go();
         }}
       >
         {typeof label === "string" ? ui(label) : label}
       </button>
     ) : (
-      <a className={css} href={href}>
+      <Link prefetch={false} className={css} href={href}>
         {typeof label === "string" ? ui(label) : label}
-      </a>
+      </Link>
     );
   }
   const navigation = keys.map((k) => (
@@ -329,6 +399,9 @@ export function Renderer({
       {!home && <HoursPanel hours={s.hours} />}
     </div>
   );
+  const homePerson = s.primary?.photo
+    ? s.primary
+    : (s.featuredPerson ?? s.primary);
   const blocks = {
     medicines: d?.showMedicines !== false && !!s.medicines?.items.length && (
       <Section
@@ -339,14 +412,14 @@ export function Renderer({
       </Section>
     ),
     amenities: d?.showAmenities !== false && <Amenities site={s} />,
-    credentials: (s.primary || !!s.records?.items.length) && (
+    credentials: (homePerson || !!s.records?.items.length) && (
       <div data-credentials="" className="grid gap-6 @3xl:grid-cols-2">
-        {s.primary && (
+        {homePerson && (
           <Section
             title={hindi ? "हमारे फ़ार्मासिस्ट" : "Meet our pharmacist"}
             link={link("pharmacist", ui("View team"))}
           >
-            <Credential record={s.primary} />
+            <Credential record={homePerson} />
             <small className="text-secondary">{ui(disclaimer)}</small>
           </Section>
         )}
@@ -356,7 +429,7 @@ export function Renderer({
             link={link("licence", ui("View licences"))}
           >
             {s.records.items.map((r, i) => (
-              <Credential record={r} key={i} />
+              <Credential record={r} index={i} key={i} />
             ))}
             <small className="text-secondary">{ui(disclaimer)}</small>
           </Section>
@@ -383,7 +456,7 @@ export function Renderer({
         data-public={!navigate || undefined}
         data-studio={d ? "yes" : undefined}
         data-layout={d?.layout}
-        data-directory={d?.directory}
+        data-directory="list"
         data-footer={d?.footer}
         data-header={d?.header}
         data-align={d?.alignment}
@@ -412,8 +485,11 @@ export function Renderer({
               className="p-3 rounded-xl hover:bg-muted"
               data-theme-toggle=""
               aria-label={ui("Switch colour theme")}
-              onClick={() =>
-                setTheme(resolvedTheme === "dark" ? "light" : "dark")
+              data-wipe=""
+              onClick={(e) =>
+                themeWipe(e.currentTarget, () =>
+                  setTheme(resolvedTheme === "dark" ? "light" : "dark"),
+                )
               }
             >
               <Moon size={18} className="dark:hidden" />
@@ -429,8 +505,14 @@ export function Renderer({
             </button>
             <dialog
               ref={menu}
+              data-drawer="right"
+              onClick={(event) => {
+                if (event.target === event.currentTarget)
+                  event.currentTarget.close();
+              }}
+              {...swipe}
               aria-label={ui("Website menu")}
-              className="ml-auto h-dvh max-h-none w-80 max-w-[90vw] bg-card text-foreground p-5 backdrop:bg-slate-950/50"
+              className="ml-auto h-dvh max-h-none w-80 max-w-[90vw] bg-card text-foreground p-5 backdrop:bg-plum-950/50"
             >
               <button
                 className="block ml-auto p-3"
@@ -444,210 +526,402 @@ export function Renderer({
             </dialog>
           </div>
         </header>
-        <motion.div
-          initial={{ y: 12, opacity: 0.7 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.18 }}
-          className="max-w-7xl mx-auto grid gap-8 @2xl:gap-12 py-6 px-4 @2xl:px-8 @2xl:py-10"
+        <CardGroup
+          key={page + query(page, search)}
+          initial={
+            navigate && page === "about" && search.group
+              ? "detail-" + search.group
+              : ""
+          }
+          name={s.name}
+          phone={s.phone}
+          preview={!!navigate}
         >
-          {directory ? (
-            <DirectoryPage
-              key={page}
-              page={directory[0]}
-              image={directory[1]}
-              site={s}
-              link={link}
-              search={search}
-              finder={page === "medicines" ? finder(true) : null}
-              pagination={pagination}
-              disclaimer={ui(disclaimer)}
-              defaultView={d?.directory}
-            >
-              <DirectoryCards link={link} omit={page} />
-            </DirectoryPage>
-          ) : (
-            <section
-              data-hero=""
-              className={
-                styles.hero +
-                " p-6 @2xl:p-10 @5xl:p-14 rounded-[var(--radius)] text-white grid gap-7 items-center " +
-                (home ? "@4xl:grid-cols-[1.15fr_1fr]" : "")
-              }
-            >
-              <div className="grid min-w-0 justify-items-start gap-4">
-                {home && (
-                  <div data-brandline="">
-                    {(draft?.images.logo || s.logo) && (
-                      <Portrait src={draft?.images.logo || s.logo} />
+          <motion.div
+            initial={{ y: 12, opacity: 0.7 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ duration: 0.18 }}
+            className="max-w-7xl mx-auto grid gap-8 @2xl:gap-12 py-6 px-4 @2xl:px-8 @2xl:py-10"
+          >
+            {page === "about" ? (
+              <>
+                <section className={styles.aboutHero}>
+                  <div>
+                    <small>
+                      {ui(type)} {s.year && ui(" · Established ") + s.year}
+                    </small>
+                    <h1 data-live-title="">
+                      {hindi ? s.name + " के बारे में" : "About " + s.name}
+                    </h1>
+                    <p>
+                      {s.description ||
+                        (hindi && d?.subtitleHi) ||
+                        d?.subtitle ||
+                        (hindi
+                          ? "हमारी फ़ार्मेसी के बारे में जानें, हमारे लाइसेंस देखें और हमारी टीम से मिलें।"
+                          : "Get to know our pharmacy, explore our credentials and meet our pharmacy team.")}
+                    </p>
+                    {s.address && (
+                      <p className="text-sm flex items-start gap-2">
+                        <MapPin size={17} className="shrink-0" />
+                        {s.address}
+                      </p>
                     )}
-                    <span>
-                      {ui(type)}
-                      {s.year && ui(" · Established ") + s.year}
-                    </span>
+                    {s.hours.length === 7 && (
+                      <HoursPanel summary hours={s.hours} />
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {link("contact", ui("Contact pharmacy"), action)}
+                      {link(
+                        "medicines",
+                        hindi ? "दवाएँ देखें" : "Explore medicines",
+                        quiet,
+                      )}
+                    </div>
                   </div>
-                )}
-                {!home && (
-                  <span className="rounded-full py-1.5 px-3 bg-white/15 text-sm font-semibold">
-                    {ui(type)}
-                  </span>
-                )}
-                <h1 className="font-bold text-3xl @2xl:text-5xl leading-tight tracking-tight">
-                  {navigate && home ? (
-                    <span data-live-title="">{d?.heading || s.name}</span>
-                  ) : (
-                    <RevealText>
-                      {home ? d?.heading || s.name : ui(pages[page])}
-                    </RevealText>
+                  <div data-photo="">
+                    {aboutImage ? (
+                      <Image
+                        unoptimized
+                        width={600}
+                        height={450}
+                        src={aboutImage}
+                        alt={s.name}
+                      />
+                    ) : (
+                      <Storefront />
+                    )}
+                  </div>
+                </section>
+                <OverviewStats site={s} />
+              </>
+            ) : directory ? (
+              <DirectoryPage
+                key={page}
+                page={directory}
+                image={photo(s, page, publicImages) || ""}
+                site={s}
+                link={link}
+                search={search}
+                finder={page === "medicines" ? finder(true) : null}
+                pagination={pagination}
+                disclaimer={ui(disclaimer)}
+              >
+                <DirectoryCards
+                  site={s}
+                  images={publicImages}
+                  link={link}
+                  omit={page}
+                />
+              </DirectoryPage>
+            ) : (
+              <section
+                data-hero=""
+                className={
+                  styles.hero +
+                  " p-6 @2xl:p-10 @5xl:p-14 rounded-[var(--radius)] text-white grid gap-7 items-center " +
+                  "@4xl:grid-cols-[1.15fr_1fr]"
+                }
+              >
+                <div className="grid min-w-0 justify-items-start gap-4">
+                  {home && (
+                    <div data-brandline="">
+                      {(draft?.images.logo || s.logo) && (
+                        <Portrait src={draft?.images.logo || s.logo} />
+                      )}
+                      <span>
+                        {ui(type)}
+                        {s.year && ui(" · Established ") + s.year}
+                      </span>
+                    </div>
                   )}
-                </h1>
-                {((!home && page !== "about" && page !== "contact") ||
-                  (home && d?.heading && d.heading !== s.name)) && (
-                  <p data-pharmacy-name="">{s.name}</p>
-                )}
-                {home && (d?.description || s.description) && (
-                  <p className="text-blue-50 leading-relaxed whitespace-pre-line">
-                    {d?.description || s.description}
-                  </p>
-                )}
-                {page !== "about" && page !== "contact" && s.address && (
-                  <p className="flex items-start gap-2 text-sm text-blue-50">
-                    <MapPin size={17} className="shrink-0" />
-                    {s.address}
-                  </p>
+                  {!home && (
+                    <span className="rounded-full py-1.5 px-3 bg-white/15 text-sm font-semibold">
+                      {ui(type)}
+                    </span>
+                  )}
+                  <h1 className="font-bold text-3xl @2xl:text-5xl leading-tight tracking-tight">
+                    <span className="block" data-live-title="">
+                      {home
+                        ? d?.heading || s.name
+                        : page === "contact"
+                          ? hindi
+                            ? "हमसे संपर्क करें"
+                            : "Contact Us"
+                          : ui(pages[page])}
+                    </span>
+                  </h1>
+                  {((!home && page !== "contact") ||
+                    (home && d?.heading && d.heading !== s.name)) && (
+                    <p data-pharmacy-name="">{s.name}</p>
+                  )}
+                  {!home && (
+                    <>
+                      <p>{s.name}</p>
+                      {page === "contact" ? (
+                        <ContactActions phone={s.phone} whatsapp={s.whatsapp} />
+                      ) : (
+                        link("home", ui("Home"))
+                      )}
+                    </>
+                  )}
+                  {home && (d?.description || s.description) && (
+                    <p className="text-plum-50 leading-relaxed whitespace-pre-line">
+                      {d?.description || s.description}
+                    </p>
+                  )}
+                  {page !== "contact" && s.address && (
+                    <p className="flex items-start gap-2 text-sm text-plum-50">
+                      <MapPin size={17} className="shrink-0" />
+                      {s.address}
+                    </p>
+                  )}
+                  {home && (
+                    <>
+                      <HoursPanel summary hours={s.hours} />
+                      <div
+                        data-actions=""
+                        className="flex gap-3 items-center flex-wrap"
+                      >
+                        {s.phone && (
+                          <a href={"tel:" + s.phone.replace(/[^+0-9]/g, "")}>
+                            <Phone size={17} />
+                            {hindi ? "फ़ोन करें" : "Call pharmacy"}
+                          </a>
+                        )}
+                        {s.address && (
+                          <a
+                            rel="noreferrer"
+                            target="_blank"
+                            href={
+                              "https://www.google.com/maps/dir/?api=1&destination=" +
+                              encodeURIComponent(s.address)
+                            }
+                          >
+                            <MapPin size={17} />
+                            {ui("Get directions")}
+                          </a>
+                        )}
+                        {s.whatsapp && (
+                          <a
+                            href={"https://wa.me/" + s.whatsapp}
+                            rel="noreferrer"
+                            target="_blank"
+                          >
+                            <MessageCircle size={17} />
+                            WhatsApp
+                          </a>
+                        )}
+                        {!s.phone &&
+                          !s.address &&
+                          link(
+                            "contact",
+                            <>
+                              {ui("Contact & hours")} <ArrowRight size={16} />
+                            </>,
+                            "",
+                          )}
+                      </div>
+                    </>
+                  )}
+                </div>
+                {!home && (
+                  <div data-photo="">
+                    {heroImage ? (
+                      <Image
+                        unoptimized
+                        src={heroImage}
+                        alt={s.name}
+                        width={640}
+                        height={480}
+                        className="rounded-2xl object-contain max-h-72"
+                      />
+                    ) : (
+                      <Storefront />
+                    )}
+                  </div>
                 )}
                 {home && (
                   <>
-                    <HoursPanel summary hours={s.hours} />
-                    <div
-                      data-actions=""
-                      className="flex gap-3 items-center flex-wrap"
+                    <div data-visual="">
+                      <div data-photo="" aria-hidden="true">
+                        {heroImage ? (
+                          <Image
+                            priority={!navigate}
+                            unoptimized
+                            width={840}
+                            height={600}
+                            alt=""
+                            src={heroImage}
+                          />
+                        ) : (
+                          <Storefront />
+                        )}
+                      </div>
+                      <div data-week="">
+                        <HoursPanel hours={s.hours} expanded />
+                      </div>
+                    </div>
+                    <div data-finder="">
+                      <h2>{ui("Find a medicine")}</h2>
+                      {finder()}
+                      {d?.showMedicines !== false &&
+                        !!s.medicines?.items.length && (
+                          <nav data-shortcuts="" aria-label={ui("Category")}>
+                            {Array.from(
+                              new Set(
+                                s.medicines.items
+                                  .map((m) => m.category)
+                                  .filter(Boolean),
+                              ),
+                            ).map((category) => (
+                              <Fragment key={category}>
+                                {link(
+                                  "medicines",
+                                  <span>{category}</span>,
+                                  "",
+                                  {
+                                    category,
+                                  },
+                                )}
+                              </Fragment>
+                            ))}
+                            {link("medicines", ui("Browse directory"), "")}
+                          </nav>
+                        )}
+                    </div>
+                  </>
+                )}
+              </section>
+            )}
+            {home && (
+              <>
+                <DirectoryCards site={s} images={publicImages} link={link} />
+                {(s.hospital ||
+                  s.department ||
+                  s.unitLocation ||
+                  (s.description &&
+                    d?.description &&
+                    s.description !== d.description)) && (
+                  <div data-intro="">
+                    <h2>
+                      {ui("About")} {s.name}
+                    </h2>
+                    <p>
+                      {[
+                        s.hospital,
+                        s.department,
+                        s.unitLocation,
+                        d?.description && s.description !== d.description
+                          ? s.description
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join("\n")}
+                    </p>
+                    {link("about", ui("About"))}
+                  </div>
+                )}
+                {(d?.order ?? defaultOrder).map((k) => (
+                  <Fragment key={k}>{blocks[k]}</Fragment>
+                ))}
+              </>
+            )}
+            {page === "about" && (
+              <>
+                <Professionals
+                  site={s}
+                  link={link}
+                  disclaimer={ui(disclaimer)}
+                />
+                <About
+                  site={s}
+                  title={(hindi && d?.aboutTitleHi) || d?.aboutTitle}
+                />
+                {d?.stories?.map((row) => {
+                  const body = (hindi && row.bodyHi.trim()) || row.body.trim(),
+                    title = (hindi && row.titleHi.trim()) || row.title;
+                  const src = row.image && draft?.images[row.image];
+                  return row.enabled && body ? (
+                    <section
+                      key={row.id}
+                      data-story=""
+                      className={
+                        "grid gap-8 items-center py-6 border-t " +
+                        (src ? "@2xl:grid-cols-2" : "")
+                      }
                     >
-                      {s.phone && (
-                        <a href={"tel:" + s.phone.replace(/[^+0-9]/g, "")}>
-                          <Phone size={17} />
-                          {hindi ? "फ़ोन करें" : "Call pharmacy"}
-                        </a>
+                      {src && (
+                        <div className={row.right ? "@2xl:order-last" : ""}>
+                          <Zoom src={src} label={title || s.name} />
+                        </div>
                       )}
-                      {s.address && (
+                      <div className="max-w-prose">
+                        {title && (
+                          <h2 className="text-3xl font-bold tracking-tight mb-4">
+                            {title}
+                          </h2>
+                        )}
+                        <p className="whitespace-pre-line leading-8">
+                          {body
+                            .split("**")
+                            .map((part, i) =>
+                              i % 2 ? <strong key={i}>{part}</strong> : part,
+                            )}
+                        </p>
+                      </div>
+                    </section>
+                  ) : null;
+                })}
+                <div className="grid grid-cols-2 @3xl:grid-cols-4 gap-4 empty:hidden">
+                  {(
+                    ["gallery1", "gallery2", "gallery3", "gallery4"] as const
+                  ).map((k) => {
+                    const src = draft?.images[k];
+                    return src ? (
+                      <Zoom key={k} src={src} label={s.name + " · " + k} />
+                    ) : null;
+                  })}
+                </div>
+                <Amenities site={s} />
+                {(s.hours.length === 7 || s.address) && (
+                  <section
+                    data-story=""
+                    className="grid gap-4 @2xl:grid-cols-2"
+                  >
+                    {s.hours.length === 7 && (
+                      <HoursPanel hours={s.hours} expanded />
+                    )}
+                    {s.address && (
+                      <div className={styles.location}>
+                        <h2>
+                          <MapPin size={20} />
+                          {hindi ? "स्थान" : "Location"}
+                        </h2>
+                        <address className="not-italic">{s.address}</address>
                         <a
-                          rel="noreferrer"
+                          className={quiet}
                           target="_blank"
+                          rel="noreferrer"
                           href={
                             "https://www.google.com/maps/dir/?api=1&destination=" +
                             encodeURIComponent(s.address)
                           }
                         >
-                          <MapPin size={17} />
                           {ui("Get directions")}
                         </a>
-                      )}
-                      {s.whatsapp && (
-                        <a
-                          href={"https://wa.me/" + s.whatsapp}
-                          rel="noreferrer"
-                          target="_blank"
-                        >
-                          <MessageCircle size={17} />
-                          WhatsApp
-                        </a>
-                      )}
-                      {!s.phone &&
-                        !s.address &&
-                        link(
-                          "contact",
-                          <>
-                            {ui("Contact & hours")} <ArrowRight size={16} />
-                          </>,
-                          "",
-                        )}
-                    </div>
-                  </>
+                      </div>
+                    )}
+                  </section>
                 )}
-              </div>
-              {home && (
-                <>
-                  <div data-visual="">
-                    <div data-photo="" aria-hidden="true">
-                      {draft?.images.heroImage ? (
-                        <Image
-                          priority={!navigate}
-                          unoptimized
-                          width={840}
-                          height={600}
-                          alt=""
-                          src={draft.images.heroImage}
-                        />
-                      ) : (
-                        <Storefront />
-                      )}
-                    </div>
-                    <div data-week="">
-                      <HoursPanel hours={s.hours} expanded />
-                    </div>
-                  </div>
-                  <div data-finder="">
-                    <h2>{ui("Find a medicine")}</h2>
-                    {finder()}
-                    {d?.showMedicines !== false &&
-                      !!s.medicines?.items.length && (
-                        <nav data-shortcuts="" aria-label={ui("Category")}>
-                          {Array.from(
-                            new Set(
-                              s.medicines.items
-                                .map((m) => m.category)
-                                .filter(Boolean),
-                            ),
-                          ).map((category) => (
-                            <Fragment key={category}>
-                              {link("medicines", <span>{category}</span>, "", {
-                                category,
-                              })}
-                            </Fragment>
-                          ))}
-                          {link("medicines", ui("Browse directory"), "")}
-                        </nav>
-                      )}
-                  </div>
-                </>
-              )}
-            </section>
-          )}
-          {home && (
-            <>
-              <DirectoryCards link={link} />
-              {(s.hospital ||
-                s.department ||
-                s.unitLocation ||
-                (s.description &&
-                  d?.description &&
-                  s.description !== d.description)) && (
-                <div data-intro="">
-                  <h2>
-                    {ui("About")} {s.name}
-                  </h2>
-                  <p>
-                    {[
-                      s.hospital,
-                      s.department,
-                      s.unitLocation,
-                      d?.description && s.description !== d.description
-                        ? s.description
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join("\n")}
-                  </p>
-                  {link("about", ui("About"))}
+                <div className={styles.aboutCta}>
+                  {link("contact", ui("Contact pharmacy"), action)}
                 </div>
-              )}
-              {(d?.order ?? defaultOrder).map((k) => (
-                <Fragment key={k}>{blocks[k]}</Fragment>
-              ))}
-            </>
-          )}
-          {page === "about" && <About site={s} />}
-          {page === "contact" && visit}
-        </motion.div>
+              </>
+            )}
+            {page === "contact" && visit}
+          </motion.div>
+        </CardGroup>
         <footer className={styles.pharmacyFooter}>
           <div data-quick="">
             <nav aria-label={ui("Footer")}>

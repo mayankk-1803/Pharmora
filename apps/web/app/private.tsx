@@ -1,8 +1,9 @@
 "use client";
+import { themeWipe } from "@/app/transitions";
 import { useCopy } from "@/i18n/copy";
 
 import { useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
+import { CurtainLink as Link } from "@/app/transitions";
 import { Plus, Moon, Sun, ShieldCheck } from "lucide-react";
 import { Button, useTheme, Skeleton } from "@pharmora/ui";
 import { api, destination, type Profile } from "./(auth)/client";
@@ -30,8 +31,11 @@ export function Shell({ children }: { children: ReactNode }) {
           <Button
             variant="ghost"
             aria-label={ui("Toggle theme")}
-            onClick={() =>
-              setTheme(resolvedTheme === "dark" ? "light" : "dark")
+            data-wipe=""
+            onClick={(e) =>
+              themeWipe(e.currentTarget, () =>
+                setTheme(resolvedTheme === "dark" ? "light" : "dark"),
+              )
             }
           >
             <Moon size={18} className="dark:hidden" />

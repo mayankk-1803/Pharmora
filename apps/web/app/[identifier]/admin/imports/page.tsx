@@ -1,6 +1,12 @@
 "use client";
+import { confirmAction } from "@/app/confirmation";
 import { useCopy, useIndia } from "@/i18n/copy";
 
+import {
+  AnimatedButton,
+  useSuccess,
+  shakeOnError,
+} from "../../../action-motion";
 import { useEffect, useState } from "react";
 import { motion, MotionConfig } from "motion/react";
 import {
@@ -25,13 +31,7 @@ import { useImportFeedback } from "../../../feedback";
 const Review = dynamic(() => import("./review").then((m) => m.Review), {
   loading: () => <progress aria-label="Loading / लोड हो रहा है" />,
 });
-const modes: Record<Mode, string> = {
-  CREATE: "Create medicines & opening stock",
-  UPDATE: "Update catalogue details",
-  ADD: "Add to existing stock",
-  BATCH: "Create batches",
-  RECONCILE: "Reconcile physical counts",
-};
+import { modes, ModeGuide } from "./guidance";
 const ongoing = ["UPLOADED", "PROCESSING", "APPLYING"];
 const label = (s: string) => s.replaceAll("_", " ").toLowerCase();
 function DownloadFile({
@@ -47,7 +47,11 @@ function DownloadFile({
 
   const { request } = useOwner();
   const [error, fail] = useState("");
-  async function get() {
+  const [busy, work] = useState(false);
+  const { success, mark } = useSuccess();
+  async function get(target: HTMLButtonElement) {
+    work(true);
+    mark(false);
     fail("");
     try {
       const file = await request<Blob>("imports/" + path, "GET", undefined, {
@@ -58,19 +62,26 @@ function DownloadFile({
       a.href = url;
       a.download = name;
       a.click();
+      mark();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch (e) {
       fail(message(e));
+      shakeOnError(target);
+    } finally {
+      work(false);
     }
   }
   return (
     <span>
-      <button
-        onClick={() => void get()}
+      <AnimatedButton
+        plain
+        busy={busy}
+        success={success}
+        onClick={(e) => void get(e.currentTarget)}
         className="font-semibold text-sm hover:underline py-2"
       >
         <Download size={15} className="inline" /> {ui(title)}
-      </button>
+      </AnimatedButton>
       {error && <span role="alert">{ui(error)}</span>}
     </span>
   );
@@ -133,7 +144,7 @@ export default function SmartImport() {
   const history = useResource<ImportJob[]>(
     "imports?page=" + page + "&limit=10",
   );
-  async function upload() {
+  async function upload(target: HTMLButtonElement) {
     if (!file) return;
     fail("");
     work(true);
@@ -150,6 +161,7 @@ export default function SmartImport() {
       set(undefined);
       open(result.id);
     } catch (e) {
+      shakeOnError(target);
       fail(message(e));
     } finally {
       work(false);
@@ -178,7 +190,16 @@ export default function SmartImport() {
           )}
         </Title>
         {id ? (
-          <Detail key={id} id={id} />
+          <Detail
+            key={id}
+            id={id}
+            retry={(mode) => {
+              choose(mode);
+              set(undefined);
+              open("");
+              history.reload();
+            }}
+          />
         ) : (
           <>
             <Card className="grid gap-5 p-5 sm:p-7 min-w-0">
@@ -186,11 +207,16 @@ export default function SmartImport() {
                 <h2 className="font-bold text-lg mr-auto">
                   {ui("Start an import")}
                 </h2>
+                <DownloadFile
+                  path={"template/xlsx?mode=" + mode}
+                  name={"sample-" + mode + ".xlsx"}
+                  title="Download Sample Excel Template"
+                />
                 {["xlsx", "csv"].map((fmt) => (
                   <DownloadFile
                     key={fmt}
-                    path={"template/" + fmt}
-                    name={"inventory." + fmt}
+                    path={"template/" + fmt + "?mode=" + mode + "&blank=1"}
+                    name={"inventory-" + mode + "." + fmt}
                     title={fmt.toUpperCase() + ui(" template")}
                   />
                 ))}
@@ -210,6 +236,12 @@ export default function SmartImport() {
                     ))}
                   </select>
                 </label>
+                <ModeGuide mode={mode} />
+                <p className="text-sm text-secondary">
+                  {ui(
+                    "Replace all sample rows. * marks required fields for the example. Other fields are optional or depend on batch tracking. Use one visible sheet, plain values and no merged cells.",
+                  )}
+                </p>
                 <label
                   className={
                     "relative grid justify-items-center text-center gap-2 rounded-2xl p-7 border-2 border-dashed cursor-pointer focus-within:ring-2 " +
@@ -262,10 +294,19 @@ export default function SmartImport() {
                   />
                 </label>
                 <Guide />
-                {error && <p role="alert">{ui(error)}</p>}
-                <Button disabled={!file || busy} onClick={() => void upload()}>
-                  {busy ? ui("Uploading…") : ui("Upload & extract")}
-                </Button>
+                {error && (
+                  <p role="alert">
+                    {ui("Upload")} · {ui(error)}
+                  </p>
+                )}
+                <AnimatedButton
+                  busy={busy}
+                  success={false}
+                  disabled={!file}
+                  onClick={(e) => void upload(e.currentTarget)}
+                >
+                  {ui("Upload & extract")}
+                </AnimatedButton>
               </fieldset>
             </Card>
             <Card className="p-5 min-w-0">
@@ -332,10 +373,10 @@ export default function SmartImport() {
     </MotionConfig>
   );
 }
-function Detail({ id }: { id: string }) {
+function Detail({ id, retry }: { id: string; retry: (mode: Mode) => void }) {
   const ui = useCopy();
 
-  const { request } = useOwner(),
+  const { request, base, data: owner } = useOwner(),
     [job, set] = useState<ImportJob>(),
     [busy, work] = useState(false),
     [error, fail] = useState(""),
@@ -388,6 +429,11 @@ function Detail({ id }: { id: string }) {
       work(false);
     }
   }
+  const posting =
+    job &&
+    (job.phase === "Application" ||
+      job.processedRows > 0 ||
+      job.status === "APPLYING");
   const review = job && ["REVIEW_REQUIRED", "APPROVED"].includes(job.status);
   return (
     <div className="grid gap-4 min-w-0">
@@ -418,7 +464,11 @@ function Detail({ id }: { id: string }) {
                 {ui(label(job.status))}
               </span>
             </div>
-            {ongoing.includes(job.status) ? (
+            <p className="text-sm wrap-anywhere">
+              {ui("Import reference")} <code>{job.id}</code> ·{" "}
+              {ui(job.phase || label(job.status))}
+            </p>
+            {ongoing.includes(job.status) && (
               <>
                 <div
                   className="rounded-full bg-muted h-2 overflow-hidden"
@@ -438,25 +488,75 @@ function Detail({ id }: { id: string }) {
                       ui(" of ") +
                       job.totalRows +
                       ui(" processed")
-                    : ui("Extracting and validating records")}
+                    : ui(job.phase || label(job.status))}
                 </p>
               </>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {[
-                  ["Total", job.totalRows],
-                  ["Validated", job.validRows],
-                  ["Invalid", job.invalidRows],
-                  ["Applied", job.applied],
-                ].map(([title, n]) => (
-                  <div className="bg-muted rounded-xl p-3" key={title}>
-                    <span className="text-xs text-secondary">{ui(title)}</span>
-                    <strong className="block text-xl">{n}</strong>
-                  </div>
-                ))}
-              </div>
             )}
-            {job.failure && <p role="alert">{ui(job.failure)}</p>}
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              {[
+                ["Total", job.totalRows],
+                [
+                  "Processed",
+                  posting
+                    ? job.processedRows
+                    : (job.checkedRows ?? job.totalRows),
+                ],
+                [
+                  posting ? "Applied" : "Validated",
+                  posting ? job.applied : job.validRows,
+                ],
+                [
+                  posting ? "Failed" : "Invalid",
+                  posting ? (job.failedRows ?? 0) : job.invalidRows,
+                ],
+                ["Skipped", job.skippedRows ?? 0],
+              ].map(([title, n]) => (
+                <div className="bg-muted rounded-xl p-3" key={title}>
+                  <span className="text-xs text-secondary">{ui(title)}</span>
+                  <strong className="block text-xl">{n}</strong>
+                </div>
+              ))}
+            </div>
+            {job.failure && (
+              <p role="alert">
+                {job.failureField && <strong>{ui(job.failureField)} · </strong>}
+                {ui(job.failure)}
+              </p>
+            )}
+            {!!job.issues?.length && (
+              <details className="bg-muted rounded-xl p-3 text-sm">
+                <summary className="cursor-pointer font-semibold">
+                  {ui("Error details")} ({job.issues.length})
+                </summary>
+                {job.issues.map((r) => (
+                  <p key={r.rowNumber} className="mt-3 wrap-anywhere">
+                    <strong>
+                      {ui("Row")} {r.rowNumber} · {ui(r.field)}
+                    </strong>{" "}
+                    {r.invalidValue} — {ui(r.errorMessage)} · {ui("Expected")}{" "}
+                    {ui(r.expected)}
+                  </p>
+                ))}
+              </details>
+            )}
+            {job.status === "COMPLETED" && (
+              <p role="status">{ui("Inventory updated successfully.")}</p>
+            )}
+            {job.status === "FAILED" && !job.applied && (
+              <Button variant="ghost" onClick={() => retry(job.importMode)}>
+                {ui("Retry with a corrected file")}
+              </Button>
+            )}
+            {!!job.applied &&
+              ["COMPLETED", "PARTIALLY_COMPLETED"].includes(job.status) &&
+              owner.role === "PHARMACY_OWNER" && (
+                <a
+                  className="font-semibold text-primary underline"
+                  href={base + "/website-preview?display=medicines#medicines"}
+                >
+                  {ui("Manage public visibility")}
+                </a>
+              )}
             {job.status === "PARTIALLY_COMPLETED" && (
               <p role="alert">
                 {job.validRows - job.applied}{" "}
@@ -483,14 +583,16 @@ function Detail({ id }: { id: string }) {
                   className="ml-auto"
                   variant="ghost"
                   disabled={busy}
-                  onClick={() => {
-                    if (
-                      confirm(
-                        ui("Cancel this import and discard its staged data?"),
-                      )
+                  onClick={() =>
+                    confirmAction(
+                      ui("Cancel this import and discard its staged data?"),
+                      {
+                        hold: true,
+                        label: ui("Cancel import"),
+                        run: () => send("cancel"),
+                      },
                     )
-                      void send("cancel");
-                  }}
+                  }
                 >
                   {ui("Cancel import")}
                 </Button>

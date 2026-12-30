@@ -1,4 +1,5 @@
 "use client";
+import { themeWipe, useSwipe } from "@/app/transitions";
 import "./workspace.css";
 import { Inbox } from "./notifications/inbox";
 import { useCopy } from "@/i18n/copy";
@@ -12,7 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname } from "next/navigation";
-import Link from "next/link";
+import { CurtainLink as Link } from "@/app/transitions";
 import {
   Plus,
   Menu,
@@ -83,6 +84,15 @@ function Frame({
   const [compact, toggle] = useState(data.preferences?.collapsed ?? false),
     [error, fail] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const desktop = matchMedia("(min-width:64rem)");
+    const close = () => {
+      if (desktop.matches) dialog.current?.close();
+    };
+    desktop.addEventListener("change", close);
+    return () => desktop.removeEventListener("change", close);
+  }, []);
+  const swipe = useSwipe({ left: () => dialog.current?.close() });
   const { resolvedTheme, setTheme } = useTheme();
   const base = "/" + data.pharmacy.adminCode + "/admin",
     path = usePathname(),
@@ -94,20 +104,21 @@ function Frame({
   useEffect(() => {
     toggle(data.preferences?.collapsed ?? false);
   }, [data.preferences?.collapsed]);
+  const themePreference = data.preferences?.theme,
+    localePreference = data.preferences?.locale;
   useEffect(() => {
-    const pref = data.preferences;
-    if (!pref) return;
-    setTheme(pref.theme);
-    if (document.documentElement.lang !== pref.locale) {
+    if (!themePreference || !localePreference) return;
+    setTheme(themePreference);
+    if (document.documentElement.lang !== localePreference) {
       document.cookie =
         "pharmora-language=" +
-        pref.locale +
+        localePreference +
         "; Path=/; Max-Age=31536000; SameSite=Lax" +
         (location.protocol === "https:" ? "; Secure" : "");
-      if (document.cookie.includes("pharmora-language=" + pref.locale))
+      if (document.cookie.includes("pharmora-language=" + localePreference))
         location.reload();
     }
-  }, [data.preferences?.theme, data.preferences?.locale, setTheme]);
+  }, [themePreference, localePreference, setTheme]);
   useEffect(() => {
     let onEntry;
     try {
@@ -195,7 +206,7 @@ function Frame({
             </div>
           </div>
         )}
-        <nav aria-label={ui("Workspace")} className="flex-1">
+        <nav data-sidebar="" aria-label={ui("Workspace")} className="flex-1">
           {sections
             .filter((s) => allowed(s.path))
             .map((s) => {
@@ -204,7 +215,6 @@ function Frame({
                 <Link
                   aria-label={ui(label)}
                   aria-current={active === s ? "page" : undefined}
-                  onClick={() => dialog.current?.close()}
                   className="flex items-center gap-2.5 rounded-xl px-3 min-h-10 text-secondary font-medium hover:bg-muted aria-[current]:bg-primary aria-[current]:text-white"
                   href={base + (s.path ? "/" + s.path : "")}
                 >
@@ -272,11 +282,13 @@ function Frame({
           </motion.aside>
           <dialog
             ref={dialog}
+            data-drawer="left"
+            {...swipe}
             aria-label={ui("Pharmacy navigation")}
             onClick={(e) => {
               if (e.target === e.currentTarget) dialog.current?.close();
             }}
-            className="m-0 h-dvh max-h-none w-72 bg-card text-foreground backdrop:bg-slate-950/40"
+            className="m-0 h-dvh max-h-none w-72 bg-card text-foreground backdrop:bg-plum-950/40"
           >
             {nav(true)}
           </dialog>
@@ -315,8 +327,11 @@ function Frame({
               <Button
                 variant="ghost"
                 aria-label={ui("Toggle theme")}
-                onClick={() =>
-                  setTheme(resolvedTheme === "dark" ? "light" : "dark")
+                data-wipe=""
+                onClick={(e) =>
+                  themeWipe(e.currentTarget, () =>
+                    setTheme(resolvedTheme === "dark" ? "light" : "dark"),
+                  )
                 }
               >
                 <Moon size={18} className="dark:hidden" />
@@ -339,7 +354,7 @@ function Frame({
                   aria-label={ui("Account menu")}
                   className="flex cursor-pointer items-center gap-2"
                 >
-                  <span className="grid place-items-center size-11 rounded-full bg-blue-900 text-white font-bold">
+                  <span className="grid place-items-center size-11 rounded-full bg-plum-900 text-white font-bold">
                     {profile.fullName
                       .split(/\s+/)
                       .slice(0, 2)

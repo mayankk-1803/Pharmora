@@ -1,4 +1,6 @@
 "use client";
+import { confirmAction } from "@/app/confirmation";
+import { AnimatedButton, useSuccess } from "@/app/action-motion";
 import { useCopy, useIndia } from "@/i18n/copy";
 
 import { useEditor } from "../use-editor";
@@ -25,6 +27,7 @@ export default function Profile() {
   return value ? <Editor initial={value} /> : pending;
 }
 function Editor({ initial }: { initial: Business }) {
+  const tick = useSuccess();
   const ui = useCopy();
   const india = useIndia();
 
@@ -40,12 +43,25 @@ function Editor({ initial }: { initial: Business }) {
   const [error, fail] = useState<unknown>(),
     [busy, working] = useState(false),
     [notice, info] = useState("");
+  const [chat, setChat] = useState(initial.whatsappContact);
+  const t = (en: string, hi: string) => (india.hindi ? hi : en);
   const fields = changed(saved.fields, values),
     hoursChanged = JSON.stringify(hours) !== JSON.stringify(saved.openingHours);
-  const dirty = Boolean(Object.keys(fields).length || hoursChanged);
+  const chatChanged =
+    chat &&
+    (chat.enabled !== saved.whatsappContact?.enabled ||
+      chat.useBusiness !== saved.whatsappContact?.useBusiness ||
+      (chat.enabled &&
+        (chat.useBusiness
+          ? fields.businessPhone !== undefined
+          : fields.whatsapp !== undefined)));
+  const dirty = Boolean(
+    Object.keys(fields).length || hoursChanged || chatChanged,
+  );
   useDirty(dirty);
   function reset(v: Business) {
     set(v);
+    setChat(v.whatsappContact);
     edit(v.fields);
     schedule(v.openingHours);
     fail(null);
@@ -53,15 +69,35 @@ function Editor({ initial }: { initial: Business }) {
   }
   async function submit() {
     if (!dirty || busy) return;
+    if (
+      chat?.enabled &&
+      !(chat.useBusiness ? values.businessPhone : values.whatsapp)?.trim()
+    ) {
+      fail(
+        new Error(
+          t(
+            "Enter a WhatsApp number or choose the business phone.",
+            "WhatsApp नंबर दर्ज करें या व्यावसायिक नंबर चुनें।",
+          ),
+        ),
+      );
+      document
+        .getElementById(chat.useBusiness ? "businessPhone" : "whatsapp")
+        ?.focus();
+      return;
+    }
     working(true);
+    tick.mark(false);
     fail(null);
     try {
       const result = await request<Business>("profile", "PATCH", {
         version: saved.version,
+        ...(chatChanged ? { whatsappContact: chat } : {}),
         fields,
         ...(hoursChanged ? { openingHours: hours } : {}),
       });
       reset(result);
+      tick.mark();
       info(ui("Profile saved."));
       refreshDashboard();
     } catch (e) {
@@ -86,17 +122,23 @@ function Editor({ initial }: { initial: Business }) {
           type="button"
           variant="ghost"
           disabled={busy}
-          onClick={() => {
-            if (confirm(ui("Discard your unsaved changes?"))) reset(saved);
+          onClick={async () => {
+            if (await confirmAction(ui("Discard your unsaved changes?")))
+              reset(saved);
           }}
         >
           {ui("Discard")}
         </Button>
       )}
-      <Button type="submit" disabled={!dirty || busy}>
+      <AnimatedButton
+        type="submit"
+        success={tick.success && !dirty}
+        busy={busy}
+        disabled={!dirty}
+      >
         <Save size={16} />
-        {busy ? ui("Saving…") : ui("Save changes")}
-      </Button>
+        {ui("Save changes")}
+      </AnimatedButton>
     </div>
   );
   return (
@@ -132,16 +174,92 @@ function Editor({ initial }: { initial: Business }) {
               ]}
             />
           </Block>
-          <Block title={ui("Business contacts")}>
+          <Block title={t("Contact Information", "संपर्क जानकारी")}>
             <Fields
               {...props}
               spec={[
                 ["businessPhone", "Business phone *", "tel"],
                 ["alternatePhone", "Alternate phone", "tel"],
                 ["businessEmail", "Business email *", "email"],
-                ["whatsapp", "WhatsApp number", "tel"],
               ]}
             />
+            {chat ? (
+              <fieldset
+                disabled={busy}
+                className="mt-5 grid gap-3 rounded-xl border p-4"
+              >
+                <legend className="font-semibold px-1">WhatsApp</legend>
+                <label className="flex items-center gap-3 min-h-11">
+                  <input
+                    type="checkbox"
+                    className="size-5 accent-primary"
+                    checked={chat.enabled}
+                    onChange={(e) => {
+                      setChat({ ...chat, enabled: e.target.checked });
+                      fail(null);
+                      info("");
+                      if (!e.target.checked)
+                        change("whatsapp", saved.fields.whatsapp || "");
+                    }}
+                  />
+                  {t(
+                    "Enable public WhatsApp contact",
+                    "वेबसाइट पर WhatsApp संपर्क दिखाएँ",
+                  )}
+                </label>
+                {chat.enabled && (
+                  <>
+                    <label className="flex items-center gap-3 min-h-11">
+                      <input
+                        type="checkbox"
+                        className="size-5 accent-primary"
+                        checked={chat.useBusiness}
+                        onChange={(e) => {
+                          setChat({ ...chat, useBusiness: e.target.checked });
+                          fail(null);
+                          info("");
+                          if (e.target.checked)
+                            change("whatsapp", saved.fields.whatsapp || "");
+                        }}
+                      />
+                      {t(
+                        "Use registered business number for WhatsApp",
+                        "WhatsApp के लिए पंजीकृत व्यावसायिक नंबर इस्तेमाल करें",
+                      )}
+                    </label>
+                    {!chat.useBusiness && (
+                      <Fields
+                        {...props}
+                        spec={[["whatsapp", "WhatsApp number", "tel"]]}
+                      />
+                    )}
+                    <p className="text-sm">
+                      {t(
+                        "Saving approves this number for public WhatsApp chats",
+                        "सहेजने पर यह नंबर सार्वजनिक WhatsApp चैट के लिए स्वीकृत होगा",
+                      )}{" "}
+                      ·{" "}
+                      <b dir="ltr">
+                        {(chat.useBusiness
+                          ? values.businessPhone
+                          : values.whatsapp) || "—"}
+                      </b>
+                    </p>
+                  </>
+                )}
+                <p className="text-xs text-secondary">
+                  {t(
+                    "Changes apply immediately to an already published website. Saving does not publish a draft.",
+                    "बदलाव प्रकाशित वेबसाइट पर तुरंत लागू होंगे। सहेजने से ड्राफ़्ट प्रकाशित नहीं होता।",
+                  )}
+                </p>
+              </fieldset>
+            ) : (
+              <Fields
+                {...props}
+                spec={[["whatsapp", "WhatsApp number", "tel"]]}
+              />
+            )}
             <p className="mt-3 text-secondary text-xs">
               {ui(
                 "Changing the business email leaves your sign-in address unchanged.",
@@ -334,7 +452,7 @@ function Schedule({
             {h.mode === "OPEN" && h.intervals.length < 6 && (
               <button
                 type="button"
-                className="text-blue-700 dark:text-blue-300 font-medium py-3"
+                className="text-plum-700 dark:text-plum-300 font-medium py-3"
                 onClick={() =>
                   update({ intervals: [...h.intervals, interval] })
                 }

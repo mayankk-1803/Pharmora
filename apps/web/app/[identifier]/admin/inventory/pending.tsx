@@ -1,4 +1,5 @@
 "use client";
+import { confirmAction } from "@/app/confirmation";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@pharmora/ui";
 import { HardDrive } from "lucide-react";
@@ -112,13 +113,13 @@ export function Pending({
   async function act(d: Draft, apply: boolean) {
     if (
       busy ||
-      !confirm(
+      !(await confirmAction(
         ui(
           apply
             ? "Apply this permanent movement to server stock?"
             : "Delete this local draft?",
         ),
-      )
+      ))
     )
       return;
     lock(true);
@@ -158,9 +159,9 @@ export function Pending({
   }
   async function disable() {
     if (
-      !confirm(
+      !(await confirmAction(
         ui("Turn off drafts and delete all local drafts on this device?"),
-      )
+      ))
     )
       return;
     lock(true);

@@ -1,4 +1,7 @@
 "use client";
+import { useSearchParams } from "next/navigation";
+import { confirmAction } from "@/app/confirmation";
+import { swashTab } from "@/app/transitions";
 import { useState, useRef, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { UserPlus, X } from "lucide-react";
@@ -35,12 +38,14 @@ const roles = ["STAFF", "PHARMACIST", "PHARMACY_OWNER"],
     "analytics",
   ];
 export default function Staff() {
+  const [direction, sort] = useState(0);
   const { data, request } = useOwner();
   const india = useIndia(data.preferences),
     ui = useCopy(),
     t = (en: string, hi: string) => (india.hindi ? hi : ui(en));
   const [version, bump] = useState(0);
-  const [inv, setInv] = useState(false),
+  const query = useSearchParams();
+  const [inv, setInv] = useState(query.has("invitations")),
     [page, setPage] = useState(1),
     [search, setSearch] = useState(""),
     [q, setQ] = useState(""),
@@ -52,9 +57,6 @@ export default function Staff() {
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (new URLSearchParams(location.search).has("invitations")) setInv(true);
-  }, []);
   useEffect(() => {
     const timer = setTimeout(() => {
       setQ(search);
@@ -116,7 +118,7 @@ export default function Staff() {
     body: object,
     confirmText?: string,
   ) {
-    if (busy || (confirmText && !window.confirm(confirmText))) return;
+    if (busy || (confirmText && !(await confirmAction(confirmText)))) return;
     setBusy(true);
     setError("");
     try {
@@ -195,7 +197,10 @@ export default function Staff() {
               <button
                 key={String(b)}
                 aria-pressed={inv === b}
-                onClick={() => switchTab(b)}
+                onClick={(e) => {
+                  if (inv !== b)
+                    swashTab(e.currentTarget, "staff:" + b, () => switchTab(b));
+                }}
               >
                 {b ? t("Invitations", "आमंत्रण") : t("Members", "सदस्य")}
               </button>
@@ -248,6 +253,16 @@ export default function Staff() {
         {list.value ? (
           <>
             <div className="overflow-auto">
+              <button
+                onClick={() =>
+                  sort(direction === 1 ? -1 : direction === -1 ? 0 : 1)
+                }
+              >
+                {t("Name on this page", "इस पृष्ठ पर नाम")}{" "}
+                <span data-sort-arrow={direction < 0 ? "desc" : "asc"}>
+                  {direction ? "↑" : "↕"}
+                </span>
+              </button>
               <table>
                 <thead>
                   <tr>
@@ -266,124 +281,138 @@ export default function Staff() {
                   </tr>
                 </thead>
                 <tbody>
-                  {list.value.items.map((m) => {
-                    const url = path + "/" + m._id,
-                      body = { revision: m.revision },
-                      active = m.status === "ACTIVE";
-                    return (
-                      <tr key={m._id}>
-                        <td>
-                          <div className="cluster">
-                            <b className="badge">
-                              {(m.fullName || m.email)
-                                .slice(0, 2)
-                                .toUpperCase()}
-                            </b>
-                            <div>
-                              {m.fullName}
-                              <small className="block">{m.email}</small>
+                  {list.value.items
+                    .slice()
+                    .sort(
+                      (a, b) =>
+                        direction *
+                        (a.fullName || a.email).localeCompare(
+                          b.fullName || b.email,
+                          india.hindi ? "hi" : "en",
+                        ),
+                    )
+                    .map((m) => {
+                      const url = path + "/" + m._id,
+                        body = { revision: m.revision },
+                        active = m.status === "ACTIVE";
+                      return (
+                        <tr
+                          key={m._id}
+                          data-order=""
+                          data-flip-id={"staff-" + m._id}
+                        >
+                          <td>
+                            <div className="cluster">
+                              <b className="badge">
+                                {(m.fullName || m.email)
+                                  .slice(0, 2)
+                                  .toUpperCase()}
+                              </b>
+                              <div>
+                                {m.fullName}
+                                <small className="block">{m.email}</small>
+                              </div>
                             </div>
-                          </div>
-                        </td>
-                        <td>{names[m.role]}</td>
-                        <td>
-                          {names[m.status]}
-                          <small className="block">
-                            {m.delivery && ui(m.delivery)}
-                          </small>
-                        </td>
-                        <td>
-                          {india.date(m.createdAt, {
-                            dateStyle: data.preferences?.date ?? "medium",
-                          })}
-                        </td>
-                        <td>
-                          {india.stamp(inv ? m.expiresAt : m.lastActiveAt) ??
-                            "—"}
-                        </td>
-                        <td>
-                          {m.role === "PHARMACY_OWNER"
-                            ? "—"
-                            : (!inv || m.status === "PENDING") && (
-                                <details>
-                                  <summary>{ui("Actions")}</summary>
-                                  <fieldset
-                                    disabled={busy}
-                                    className="grid gap-2 text-left"
-                                  >
-                                    {inv ? (
-                                      <button
-                                        disabled={!s?.deliveryEnabled}
-                                        onClick={() =>
-                                          act(url + "/resend", "POST", body)
-                                        }
-                                      >
-                                        {t("Resend", "फिर भेजें")}
-                                      </button>
-                                    ) : (
-                                      <>
-                                        <button onClick={() => open(m)}>
-                                          {t(
-                                            "Details & access",
-                                            "विवरण और अनुमति",
-                                          )}
-                                        </button>
+                          </td>
+                          <td>{names[m.role]}</td>
+                          <td>
+                            {names[m.status]}
+                            <small className="block">
+                              {m.delivery && ui(m.delivery)}
+                            </small>
+                          </td>
+                          <td>
+                            {india.date(m.createdAt, {
+                              dateStyle: data.preferences?.date ?? "medium",
+                            })}
+                          </td>
+                          <td>
+                            {india.stamp(inv ? m.expiresAt : m.lastActiveAt) ??
+                              "—"}
+                          </td>
+                          <td>
+                            {m.role === "PHARMACY_OWNER"
+                              ? "—"
+                              : (!inv || m.status === "PENDING") && (
+                                  <details>
+                                    <summary>{ui("Actions")}</summary>
+                                    <fieldset
+                                      disabled={busy}
+                                      className="grid gap-2 text-left"
+                                    >
+                                      {inv ? (
                                         <button
+                                          disabled={!s?.deliveryEnabled}
                                           onClick={() =>
-                                            act(
-                                              url +
-                                                (active
-                                                  ? "/suspend"
-                                                  : "/reactivate"),
-                                              "POST",
-                                              body,
-                                              active
-                                                ? t(
-                                                    "Suspend access?",
-                                                    "पहुँच निलंबित करें?",
-                                                  )
-                                                : undefined,
-                                            )
+                                            act(url + "/resend", "POST", body)
                                           }
                                         >
-                                          {active
-                                            ? t("Suspend", "निलंबित करें")
-                                            : t("Reactivate", "सक्रिय करें")}
+                                          {t("Resend", "फिर भेजें")}
                                         </button>
-                                      </>
-                                    )}
-                                    <button
-                                      className="text-red-600"
-                                      onClick={() =>
-                                        act(
-                                          url,
-                                          "DELETE",
-                                          body,
-                                          (inv
-                                            ? t(
-                                                "Revoke invitation?",
-                                                "आमंत्रण रद्द करें?",
+                                      ) : (
+                                        <>
+                                          <button onClick={() => open(m)}>
+                                            {t(
+                                              "Details & access",
+                                              "विवरण और अनुमति",
+                                            )}
+                                          </button>
+                                          <button
+                                            onClick={() =>
+                                              act(
+                                                url +
+                                                  (active
+                                                    ? "/suspend"
+                                                    : "/reactivate"),
+                                                "POST",
+                                                body,
+                                                active
+                                                  ? t(
+                                                      "Suspend access?",
+                                                      "पहुँच निलंबित करें?",
+                                                    )
+                                                  : undefined,
                                               )
-                                            : t(
-                                                "Remove pharmacy access?",
-                                                "पहुँच हटाएँ?",
-                                              )) +
-                                            " " +
-                                            m.email,
-                                        )
-                                      }
-                                    >
-                                      {inv
-                                        ? t("Revoke", "रद्द करें")
-                                        : ui("Remove")}
-                                    </button>
-                                  </fieldset>
-                                </details>
-                              )}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                                            }
+                                          >
+                                            {active
+                                              ? t("Suspend", "निलंबित करें")
+                                              : t("Reactivate", "सक्रिय करें")}
+                                          </button>
+                                        </>
+                                      )}
+                                      <button
+                                        className="text-red-600"
+                                        onClick={() =>
+                                          act(
+                                            url,
+                                            "DELETE",
+                                            body,
+                                            (inv
+                                              ? t(
+                                                  "Revoke invitation?",
+                                                  "आमंत्रण रद्द करें?",
+                                                )
+                                              : t(
+                                                  "Remove pharmacy access?",
+                                                  "पहुँच हटाएँ?",
+                                                )) +
+                                              " " +
+                                              m.email,
+                                          )
+                                        }
+                                      >
+                                        {inv
+                                          ? t("Revoke", "रद्द करें")
+                                          : ui("Remove")}
+                                      </button>
+                                    </fieldset>
+                                  </details>
+                                )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                 </tbody>
               </table>
             </div>

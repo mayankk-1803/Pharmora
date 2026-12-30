@@ -114,14 +114,25 @@ function workbook(data: Buffer) {
       method === 8 ? inflateRawSync(raw, { maxOutputLength: size + 1 }) : raw;
     if (xml.length !== size) throw reject();
     remaining -= size;
-    const content = new TextDecoder("utf8", { fatal: true }).decode(xml);
+    let content = new TextDecoder("utf8", { fatal: true }).decode(xml);
+    // ExcelJS expects unprefixed SpreadsheetML element names. Normalize only
+    // the declared root namespace, before the XML safety and dimension checks.
+    const prefix =
+      /<([A-Za-z_]\w*):\w+\b[^>]*?\sxmlns:\1=["']http:\/\/schemas\.openxmlformats\.org\/spreadsheetml\/2006\/main["']/.exec(
+        content,
+      )?.[1];
+    if (prefix && prefix.length <= 32)
+      content = content.replace(
+        new RegExp("(<\\/?)" + prefix + ":", "g"),
+        "$1",
+      );
     if (
       /\0|<!DOCTYPE|<!ENTITY|macroEnabled|vbaProject|<(?:\w+:)?(?:mergeCell|hyperlink|oleObject|externalReference)\b|TargetMode\s*=\s*["']External|<(?:\w+:)?f(?:\s|\/|>)/i.test(
         content,
       )
     )
       throw reject(
-        "Remove formulas, macros and external links. Paste values only.",
+        "Remove merged cells, formulas, macros and external links. Paste values only.",
       );
     if (
       /^xl\/worksheets\/sheet\d+\.xml$/.test(name) &&
@@ -130,7 +141,7 @@ function workbook(data: Buffer) {
         /<(?:row|c)\b[^>]*\br="(?:[A-Z]{3,}\d+|[A-Z]*\d{4,})"/.test(content))
     )
       throw reject("Use up to 100 data rows and 40 columns.");
-    files[name] = xml;
+    files[name] = Buffer.from(content);
   }
   if (
     offset !== end ||
@@ -153,24 +164,31 @@ async function excel(bytes: Buffer) {
     throw reject("Upload one worksheet at a time.");
   const sheet = book.worksheets[0],
     lines: Line[] = [];
-  if (
-    sheet.rowCount > 101 ||
-    sheet.columnCount > 40 ||
-    sheet.state === "veryHidden" ||
-    sheet.state === "hidden"
-  )
-    throw reject();
+  if (sheet.rowCount > 101 || sheet.columnCount > 40)
+    throw reject("Use up to 100 data rows and 40 columns.");
+  if (sheet.state === "veryHidden" || sheet.state === "hidden")
+    throw reject("Unhide the worksheet before upload.");
   sheet.eachRow((row) => {
-    if (row.hidden) throw reject("Remove hidden rows.");
+    if (row.hidden)
+      throw new InputError("Row " + row.number, "Remove hidden rows.");
     const cells: string[] = [];
     row.eachCell({ includeEmpty: true }, (cell, i) => {
       const v = cell.value;
-      if (v instanceof Date) cells[i - 1] = v.toISOString().slice(0, 10);
-      else if (v === null || typeof v === "number" || typeof v === "string")
+      if (v instanceof Date) {
+        // Preserve month precision for expiry cells displayed as MM/YYYY.
+        const monthOnly = /^(?:m{1,4}[- /]y{2,4}|y{2,4}[- /]m{1,4})$/i.test(
+          cell.numFmt,
+        );
+        cells[i - 1] = v.toISOString().slice(0, monthOnly ? 7 : 10);
+      } else if (v === null || typeof v === "number" || typeof v === "string")
         cells[i - 1] = String(v ?? "");
-      else throw reject("Use plain text, numbers or dates only.");
+      else
+        throw new InputError(
+          cell.address,
+          "Use plain text, numbers or dates only.",
+        );
     });
-    lines.push({ cells });
+    lines.push({ cells, sourceRow: row.number });
   });
   return lines;
 }
@@ -327,6 +345,7 @@ export async function extract(
       }) as string[][];
       lines = rows.map((cells) => ({ cells }));
     } else lines = await scan(bytes, ext, progress);
+    lines = lines.filter((l) => l.cells.some((c) => c.trim()));
     if (!lines.length || lines.every((l) => l.cells.length < 2))
       throw reject(
         "No readable table detected. Use the spreadsheet template or a clearer scan.",
@@ -353,6 +372,10 @@ export async function extract(
     return lines;
   } catch (e) {
     if (e instanceof InputError) throw e;
+    if (ext === "xlsx")
+      throw reject(
+        "Cannot read Excel data. Save one visible sheet as XLSX with plain values or export UTF-8 CSV.",
+      );
     throw reject();
   }
 }

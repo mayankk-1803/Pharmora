@@ -1,5 +1,16 @@
 export type Block = "medicines" | "amenities" | "credentials" | "visit";
-export type Slot = "logo" | "heroImage";
+export type Slot = "logo" | "heroImage" | Gallery;
+export type Gallery = "gallery1" | "gallery2" | "gallery3" | "gallery4";
+export interface Story {
+  id: string;
+  title: string;
+  titleHi: string;
+  body: string;
+  bodyHi: string;
+  right: boolean;
+  enabled: boolean;
+  image?: Gallery;
+}
 export interface Design {
   preset:
     | "CLINICAL_PREMIUM"
@@ -25,6 +36,16 @@ export interface Design {
   description: string;
   logo: string;
   heroImage: string;
+  gallery1?: string;
+  gallery2?: string;
+  gallery3?: string;
+  gallery4?: string;
+  aboutTitle?: string;
+  aboutTitleHi?: string;
+  subtitle?: string;
+  subtitleHi?: string;
+  stories?: Story[];
+  primaryPhoto?: Gallery | "heroImage";
   radius: number;
   spacing: number;
   layout: "wide" | "compact" | "reading";

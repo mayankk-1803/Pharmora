@@ -1,4 +1,5 @@
 "use client";
+import { letterSpread, zigZag } from "./effects";
 import { useRef } from "react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -81,8 +82,9 @@ export function useScene(ref: { current: HTMLElement | null }) {
           ...vars,
         });
     };
-    animate("[data-pharmacy-name]", { x: -12, opacity: 0.32 });
-    animate("[data-live-title]", { y: 24, opacity: 0.2 });
+    root
+      .querySelectorAll("[data-pharmacy-name],[data-live-title]")
+      .forEach((el, i) => letterSpread(el, i));
     animate("[data-photo]", {
       clipPath: "inset(0 0 0 85%)",
       scale: 1.035,
@@ -238,26 +240,107 @@ export function LandingMotion() {
   });
   return null;
 }
+// Use the section as a stationary trigger. Only descendants move.
+export function scrollSpread(section: HTMLElement) {
+  const hero = section.matches(".intro");
+  const title = section.querySelector("h2");
+  // Keep complex scripts intact. Move Latin glyphs within their original word boxes.
+  const split =
+    title &&
+    /^[a-zA-Z0-9 .,?!’'—-]+$/.test(title.textContent) &&
+    !title.children.length
+      ? SplitText.create(title, {
+          type: "words,chars",
+          tag: "span",
+          aria: "auto",
+          wordsClass: "spread-word",
+          charsClass: "spread-glyph",
+        })
+      : undefined;
+  split?.words.forEach((word) => {
+    Array.from(word.children).forEach((letter, i) => {
+      (letter as HTMLElement).style.setProperty(
+        "--offset",
+        String(i - (word.childElementCount - 1) / 2),
+      );
+    });
+  });
+  let edge = 0.3;
+  let last = -1;
+  function paint(progress: number) {
+    const amount = Math.max(
+      0,
+      1 - Math.min(hero ? 1 : progress, 1 - progress) / edge,
+    );
+    if (last === amount) return;
+    last = amount;
+    section.style.setProperty("--disperse", String(amount));
+  }
+  const trigger = ScrollTrigger.create({
+    trigger: section,
+    start: "top bottom",
+    end: "bottom top",
+    onRefresh: (self) => {
+      // Limit dispersal to the outer viewport even for very tall demos.
+      edge = Math.min(
+        0.3,
+        (innerHeight * 0.38) / Math.max(1, self.end - self.start),
+      );
+      paint(self.progress);
+    },
+    onUpdate: (self) => paint(self.progress),
+  });
+  return () => {
+    split?.revert();
+    trigger.kill();
+    section.style.removeProperty("--disperse");
+  };
+}
+export function magnetic(
+  el: HTMLElement,
+  target: Element = el,
+  width = 13,
+  height = 8,
+) {
+  const controller = new AbortController();
+  const options = { signal: controller.signal };
+  const x = gsap.quickTo(target, "x", { duration: 0.36, ease: "power3.out" });
+  const y = gsap.quickTo(target, "y", { duration: 0.36, ease: "power3.out" });
+  const reset = () => {
+    x(0);
+    y(0);
+  };
+  el.addEventListener(
+    "pointermove",
+    (event) => {
+      if (event.pointerType !== "mouse" || event.buttons) return;
+      const box = el.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      x(((event.clientX - box.left) / box.width - 0.5) * width);
+      y(((event.clientY - box.top) / box.height - 0.5) * height);
+    },
+    options,
+  );
+  for (const name of ["pointerleave", "pointercancel", "pointerdown", "focus"])
+    el.addEventListener(name, reset, options);
+  return () => {
+    controller.abort();
+    x.tween.kill();
+    y.tween.kill();
+  };
+}
 function landingScenes() {
   const clean: Array<() => void> = [];
-  document.querySelectorAll<HTMLElement>(".marketing main h2").forEach((el) => {
-    const split = SplitText.create(el, {
-      type: "lines",
-      mask: "lines",
-      tag: "span",
-      autoSplit: true,
-      onSplit(self) {
-        return gsap.from(self.lines, {
-          yPercent: 104,
-          duration: 0.76,
-          stagger: 0.09,
-          ease: "power4.out",
-          scrollTrigger: { trigger: el, start: "top 94%", once: true },
-        });
-      },
+  const reveal = zigZag();
+  clean.push(() => reveal?.());
+  document
+    .querySelectorAll<HTMLElement>(
+      ".marketing main > :is(.intro,#preview,#publish,[data-benefits],.closing)",
+    )
+    .forEach((section) => {
+      const off = scrollSpread(section);
+      clean.push(off);
     });
-    clean.push(() => split.revert());
-  });
   gsap.to(".reading-progress", {
     scaleX: 1,
     ease: "none",
@@ -293,31 +376,35 @@ function landingScenes() {
       once: true,
       onEnter: () => poster.classList.add("scanning"),
     });
-  gsap.from("[data-studio-demo]", {
-    scale: 0.945,
-    rotateX: 6,
-    transformPerspective: 950,
-    scrollTrigger: {
-      trigger: "#preview",
-      start: "top 85%",
-      end: "top 30%",
-      scrub: 0.4,
-    },
-  });
-  gsap.from(
-    ".marketing footer > div:first-child > *, .marketing footer nav a",
-    {
-      x: -20,
-      opacity: 0.2,
-      stagger: 0.045,
-      duration: 0.45,
-      scrollTrigger: {
-        trigger: ".marketing footer",
-        start: "top 98%",
-        once: true,
-      },
-    },
-  );
+  const panel = document.querySelector<HTMLElement>("[data-curtain]");
+  if (panel) {
+    const distance = () => Math.min(panel.offsetHeight, innerHeight * 0.85);
+    gsap
+      .timeline({
+        scrollTrigger: {
+          trigger: panel.parentElement,
+          start: "top bottom",
+          end: () => "+=" + distance(),
+          scrub: true,
+          invalidateOnRefresh: true,
+        },
+      })
+      .from(panel, { y: () => -distance(), duration: 1, ease: "none" }, 0)
+      .from(
+        panel.querySelectorAll(":scope > div > :not(nav), nav a, :scope > p"),
+        { opacity: 0.18, y: 14, stagger: { amount: 0.32 }, duration: 0.64 },
+        0,
+      );
+    let h = panel.offsetHeight;
+    const observer = new ResizeObserver(() => {
+      if (h !== panel.offsetHeight) {
+        h = panel.offsetHeight;
+        ScrollTrigger.refresh();
+      }
+    });
+    observer.observe(panel);
+    clean.push(() => observer.disconnect());
+  }
   gsap.to(".closing .orbit", {
     rotate: 35,
     xPercent: 12,
@@ -348,23 +435,7 @@ function landingScenes() {
       .forEach((el) => {
         const photo = el.matches(".photo-shell"),
           target = photo ? el.querySelector(".photograph")! : el;
-        const x = gsap.quickTo(target, "x", { duration: 0.36 }),
-          y = gsap.quickTo(target, "y", { duration: 0.36 });
-        const move = (e: PointerEvent) => {
-          const r = el.getBoundingClientRect();
-          x(((e.clientX - r.left - r.width / 2) / r.width) * (photo ? 10 : 13));
-          y(((e.clientY - r.top - r.height / 2) / r.height) * 8);
-        };
-        const leave = () => {
-          x(0);
-          y(0);
-        };
-        el.addEventListener("pointermove", move);
-        el.addEventListener("pointerleave", leave);
-        clean.push(() => {
-          el.removeEventListener("pointermove", move);
-          el.removeEventListener("pointerleave", leave);
-        });
+        clean.push(magnetic(el, target, photo ? 10 : 13));
       });
   }
   return () => clean.forEach((fn) => fn());
@@ -374,18 +445,36 @@ export function Counter({ value }: { value: string }) {
   useGSAP(
     () => {
       const node = ref.current;
-      if (!node || node.closest("[data-reduce=true]") || !/^\d+%?$/.test(value))
+      if (
+        !node ||
+        node.closest("[data-reduce=true]") ||
+        !/^\d[\d,]*(?:\.\d+)?%?$/.test(value)
+      )
         return;
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
         const count = { n: 0 };
+        const digits = value.replace("%", "").split(".")[1]?.length ?? 0;
+        const format = new Intl.NumberFormat(
+          document.documentElement.lang === "hi" ? "hi-IN" : "en-IN",
+          {
+            useGrouping: value.includes(","),
+            minimumFractionDigits: Math.min(digits, 12),
+            maximumFractionDigits: Math.min(digits, 12),
+          },
+        );
+        const total = Number(value.replaceAll(",", "").replace("%", ""));
+        if (!Number.isFinite(total)) return;
         gsap.to(count, {
-          n: parseInt(value, 10),
+          n: total,
+          onComplete: () => {
+            node.textContent = value;
+          },
           duration: 0.45,
           ease: "power2.out",
           onUpdate: () => {
             node.textContent =
-              Math.round(count.n) + (value.endsWith("%") ? "%" : "");
+              format.format(count.n) + (value.endsWith("%") ? "%" : "");
           },
         });
         return () => {

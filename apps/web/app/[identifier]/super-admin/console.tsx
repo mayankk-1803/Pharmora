@@ -1,13 +1,16 @@
 "use client";
+import { themeWipe, useSwipe } from "@/app/transitions";
 import { RevealText } from "../../motion";
 import dynamic from "next/dynamic";
 const Analytics = dynamic(
   () => import("../_reports/analytics").then((m) => m.Analytics),
   { loading: () => <progress aria-label="Loading / लोड हो रहा है" /> },
 );
-import { useEffect, useState, useCallback } from "react";
-import Link from "next/link";
+import { useRef, useEffect, useState, useCallback } from "react";
+import { CurtainLink as Link } from "@/app/transitions";
 import {
+  Menu,
+  X,
   LayoutDashboard,
   Building2,
   Users,
@@ -49,6 +52,16 @@ export function Console({ code, section }: { code: string; section: Section }) {
   const ui = useCopy(),
     { resolvedTheme, setTheme } = useTheme(),
     base = "/" + code + "/super-admin";
+  const drawer = useRef<HTMLDialogElement>(null);
+  const swipe = useSwipe({ left: () => drawer.current?.close() });
+  useEffect(() => {
+    const desktop = matchMedia("(min-width:64rem)");
+    const close = () => {
+      if (desktop.matches) drawer.current?.close();
+    };
+    desktop.addEventListener("change", close);
+    return () => desktop.removeEventListener("change", close);
+  }, []);
   const [user, set] = useState<Profile>(),
     [failed, fail] = useState(false),
     [small, toggle] = useState(false),
@@ -105,15 +118,47 @@ export function Console({ code, section }: { code: string; section: Section }) {
         )}
       </main>
     );
+  const navigation = (
+    <nav aria-label={ui("Platform navigation")} className="grid gap-2">
+      {pages.map((p, i) => {
+        const Icon = icons[i];
+        return (
+          <Link
+            key={p.path}
+            aria-label={ui(p.label)}
+            title={ui(p.label)}
+            aria-current={section === p.path ? "page" : undefined}
+            className={
+              "flex items-center gap-3 rounded-xl px-3 min-h-12 text-sm font-semibold " +
+              (p.path === section
+                ? "bg-primary text-white"
+                : "hover:bg-muted text-secondary")
+            }
+            href={base + (p.path ? "/" + p.path : "")}
+          >
+            <Icon size={19} />
+            <span className={small ? "lg:hidden" : ""}>{ui(p.label)}</span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
   return (
     <div className="workspace platform lg:flex min-h-dvh">
       <aside
         className={
-          "bg-card border-b lg:border-r lg:sticky lg:top-0 lg:h-dvh shrink-0 p-3 " +
+          "bg-card border-b lg:border-r lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto shrink-0 p-3 " +
           (small ? "lg:w-20" : "lg:w-64")
         }
       >
-        <div className="flex items-center gap-2 px-1 pb-3">
+        <div className="flex items-center gap-2 px-1 lg:pb-3">
+          <button
+            aria-label={ui("Open menu")}
+            className="grid size-11 place-items-center lg:hidden"
+            onClick={() => drawer.current?.showModal()}
+          >
+            <Menu />
+          </button>
           <Plus
             className={
               "size-9 bg-primary rounded-xl p-1 text-white " +
@@ -134,32 +179,26 @@ export function Console({ code, section }: { code: string; section: Section }) {
             <PanelLeft size={19} />
           </button>
         </div>
-        <nav
+        <div className="hidden lg:block">{navigation}</div>
+        <dialog
+          ref={drawer}
+          data-drawer="left"
+          {...swipe}
           aria-label={ui("Platform navigation")}
-          className="flex overflow-x-auto gap-1 lg:grid"
+          className="m-0 h-dvh max-h-none w-72 bg-card text-foreground p-3"
+          onClick={(e) => {
+            if (e.currentTarget === e.target) e.currentTarget.close();
+          }}
         >
-          {pages.map((p, i) => {
-            const Icon = icons[i];
-            return (
-              <Link
-                key={p.path}
-                aria-label={ui(p.label)}
-                title={ui(p.label)}
-                aria-current={section === p.path ? "page" : undefined}
-                className={
-                  "flex items-center gap-3 rounded-xl px-3 min-h-12 whitespace-nowrap text-sm font-semibold " +
-                  (p.path === section
-                    ? "bg-primary text-white"
-                    : "hover:bg-muted text-secondary")
-                }
-                href={base + (p.path ? "/" + p.path : "")}
-              >
-                <Icon size={19} />
-                <span className={small ? "lg:hidden" : ""}>{ui(p.label)}</span>
-              </Link>
-            );
-          })}
-        </nav>
+          <button
+            className="ml-auto grid size-11 place-items-center"
+            aria-label={ui("Close menu")}
+            onClick={() => drawer.current?.close()}
+          >
+            <X />
+          </button>
+          {navigation}
+        </dialog>
       </aside>
       <main className="flex-1 min-w-0 max-w-[1520px] mx-auto p-4 md:p-8 space-y-6">
         <header className="flex flex-wrap gap-3 items-center">
@@ -184,8 +223,11 @@ export function Console({ code, section }: { code: string; section: Section }) {
           <button
             aria-label={ui("Toggle theme")}
             className={action}
-            onClick={() =>
-              setTheme(resolvedTheme === "dark" ? "light" : "dark")
+            data-wipe=""
+            onClick={(e) =>
+              themeWipe(e.currentTarget, () =>
+                setTheme(resolvedTheme === "dark" ? "light" : "dark"),
+              )
             }
           >
             {resolvedTheme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
@@ -237,13 +279,13 @@ function Overview({ call, settings }: { call: Call; settings: boolean }) {
   if (!summary) return <Skeleton className="h-56" />;
   return (
     <>
-      <section className="rounded-3xl p-6 bg-gradient-to-br from-blue-950 to-blue-700 text-white flex flex-wrap items-center gap-5">
+      <section className="rounded-3xl p-6 bg-gradient-to-br from-plum-950 to-plum-700 text-white flex flex-wrap items-center gap-5">
         <div className="mr-auto">
           <h2 className="font-semibold flex gap-2 items-center">
             <Activity />
             {ui("Infrastructure health")}
           </h2>
-          <p className="text-sm mt-2 text-blue-100">
+          <p className="text-sm mt-2 text-plum-100">
             {india.stamp(summary.health.checkedAt)}
           </p>
         </div>

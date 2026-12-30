@@ -4,6 +4,10 @@
 
 18 of 19 main modules implemented (94.7%). Including Module 02.1, 19 stages are implemented.
 
+**Frontend motion upgrade** · Refined the existing system with one shared loading indicator per animated button, confirmed sign-in feedback, reversible landing spreads, an opaque navigation curtain, pharmacy directory flips and circular theme changes. [Implementation report and release checklist](docs/UI_ANIMATION_SYSTEM.md).
+
+Frontend typecheck, changed-file lint, production build and whitespace checks passed. Earlier full frontend lint reported three errors in unchanged Inventory and Staff pages. Manual review confirmed a single 20 px sign-in spinner and error recovery using a delayed local failure, mobile English and Hindi layouts, preview scroll response, opaque curtain, both theme wipe directions, and three card flips and hover feedback on a fictional local pharmacy. Successful authentication, live tenant workflows, reduced motion on devices and AWS remain unverified. No automated suites, live database access, deployment or Module 19 work.
+
 Hardened session revocation, request validation, public theme separation, CSP, uploads and offline drafts. Updated database index definitions, Redis tickets, reminder retention, responsive rendering and accessibility. Fixed stale route types and API compilation issues.
 
 Lint, type-checking and both builds passed. No automated tests were generated or run. The dependency advisory check was blocked. Live security, database, queue, device and performance verification remain outstanding. No deployment. Module 19 — Complete Testing & Production Deployment awaits explicit approval.
@@ -480,3 +484,41 @@ Linux Node 24 staging typecheck and both production builds passed without a back
 APP_ENV now selects the validated database independently of runtime security. Staging requires NODE_ENV=production and pharmora_staging, with matching Atlas URI path when present. Existing BullMQ registrations derive pharmora-pharmora_staging from the validated database. Cloudinary paths follow APP_ENV. Existing development, isolated test and production defaults remain supported. See docs/AWS_AMPLIFY_DEPLOYMENT.md for the separate staging Compose project, credentials and volume settings.
 
 API TypeScript and production compilation passed. Production Compose and Lightsail staging/production configuration rendered successfully with example settings. Staging resolved secure cookies and a separate Redis volume. No services started, databases accessed, automated tests run or deployment performed. Live permissions and connectivity remain unverified.
+
+## Interaction and public media update
+
+Landing motion, shared interactions, draft About sections and gallery, owner-reviewed media and public directories updated locally. Optional theme fields and licence holder consent use existing collections. Verification deferred by request, including privacy checks and publication rollback. No deployment or database operations.
+
+Shared client sites and Studio now use the supplied directory illustrations after approved imagery, with localized Contact Us actions sourced from public profile fields. Verification deferred by request.
+
+Owner profile contact settings now share the website’s versioned WhatsApp approval. Navigation uses a shared four-direction GSAP curtain with route and Studio readiness signals. Verification deferred by request.
+
+Credential media and circular navigation — owner uploads, portrait cropping, licence masks and authenticated Studio refresh. New credential image approvals are referenced by publication versions. Revocation and replacement invalidate prior derivatives. Verification deferred by request.
+
+Plum & Lavender theme — platform defaults, PWA and local email assets updated. Landing uses pharmahero.png. Navigation reveals only the incoming page with a 640 ms click-origin swash. Hosted EmailJS templates remain external. Formal verification deferred by request.
+
+## Module 11 | Smart Import repair
+
+Reproduced the matching ten-medicine workbook failure locally. ExcelJS failed reading sheets with prefixed SpreadsheetML. Normalizing the namespace yielded one header and ten data rows. Separate strength and quantity units now map. Selling Price stays unmapped. Added five sample XLSX downloads, source rows, stage and count tracking, job and row reports, localized review feedback and zero-applied retry. Manual approval and transactional application remain separate.
+
+API and web typechecks, scoped ESLint and both production builds passed. The CREATE sample round-tripped through extraction and mapping. Local Redis returned PONG. No automated suites, live databases, inventory writes, AWS changes, commits or deployments. End-to-end worker, browser, OCR, other sample modes and persistence checks remain pending. See [Smart Import repair](docs/SMART_IMPORT_FIX.md) for evidence, file list, verification and release commands. Module 19 untouched.
+
+## Public display, credential media and dashboard follow-up
+
+The owner verified 10 active, in-stock medicines with zero invalid rows and opening stock applied. No records were re-imported or changed by the assistant. Persistence and manual approval are unchanged. Added owner-scoped visibility management, bulk selection, shared inventory state, mode-specific guides and blank templates, and application confirmations. Public medicine data uses live visibility on published sites. New credential derivatives require consent, a current approved record and publishing. Added image selection during creation and edit management with private previews, hold actions, confirmed-success feedback, scoped underline navigation and favicon refresh.
+
+API and web typechecks, scoped ESLint and both production builds passed in the current working tree. Source inspection confirmed private no-store responses, approved public projection, Cloudinary staging and replacement, and existing plum PNGs. No automated suites or live database, Cloudinary, browser or AWS operations. Manual checks remain for consent, upload failures, credential snapshots, tenant boundaries, simultaneous visibility edits, public search, device interactions and icon caching. No migration or new environment variables. No commit, push, publication or Module 19 work.
+
+See [visibility and release inventory](docs/PUBLIC_DISPLAY_VISIBILITY.md), [credential images](docs/LICENCE_AND_PHARMACIST_IMAGES.md), [Smart Import](docs/SMART_IMPORT_FIX.md) and [UI actions](docs/UI_ANIMATION_SYSTEM.md).
+
+## Public website redesign
+
+Implemented owner and platform navigation refinements, credential visibility status, four public pages, About credential cards and swipeable medicine rows. Both typechecks, scoped ESLint and production builds passed. Fictional About and Medicines data fit the six requested widths. Admin screens, real device gestures and tenant image publication remain unverified. No automated tests, database writes, deployment or Module 19 work. See [the report](docs/PUBLIC_WEBSITE_REDESIGN.md).
+
+## Credential and medicine follow-up
+
+The development site was published before both approved uploads. The owner preview projection returned both images. The live projection excluded both, and the candidate approval set returned two decodable WebPs. The owner must publish updates once. Added visibility states, eligible snapshot selection, public tab refresh, revised About and medicine packaging. No live publication, data changes, deployment or automated suites. See [local evidence and outstanding verification](docs/PUBLIC_WEBSITE_REDESIGN.md#credential-and-medicine-follow-up).
+
+## Mobile responsiveness upgrade
+
+Updated the frontend directory cards, navigation drawers, mobile controls, record sheets, workspace layouts, Smart Import review and Website Preview. See [the implementation report](docs/MOBILE_RESPONSIVENESS.md) for file inventory, manual release commands and coverage. TypeScript, changed-source ESLint and production build passed. Browser inspection sampled all 13 requested widths with fictional data. Physical devices, full role workflows, approved tenant media and all theme combinations remain unverified. No automated suites, backend changes, deployment or Module 19 work in this task.

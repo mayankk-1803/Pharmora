@@ -46,7 +46,7 @@
   border-radius: 1.25rem;
   min-width: 0;
   padding: clamp(1rem, 2vw, 1.6rem);
-  box-shadow: 0 3px 22px #14235c06;
+  box-shadow: 0 3px 22px #24172e06;
 }
 .desk .surface > * + *,
 .desk form > * + * {
@@ -56,13 +56,13 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
   gap: 1rem;
-  background: linear-gradient(115deg, #192958, #284594 76%, #3154bc);
+  background: linear-gradient(115deg, #402b4e, #5c2d70 76%, var(--brand));
   color: white;
 }
 .desk .kpis > * {
   padding-inline: 0.6rem;
   font-weight: 500;
-  color: #e2ebff;
+  color: #ede2f7;
   font-size: 0.84rem;
 }
 .desk .kpis strong {
@@ -74,7 +74,7 @@
 }
 .desk .badge,
 .desk .segments {
-  background: color-mix(in srgb, #4169e1 10%, var(--card));
+  background: color-mix(in srgb, var(--brand) 10%, var(--card));
   padding: 0.28rem;
   border-radius: 0.9rem;
   font-weight: 600;
@@ -107,7 +107,7 @@
 .desk .primary,
 .desk .segments [aria-pressed="true"],
 .preferences nav [aria-pressed="true"] {
-  background: #4169e1;
+  background: var(--brand);
   color: white;
 }
 .desk .primary {
@@ -119,11 +119,11 @@
   min-height: 44px;
 }
 .desk .primary:hover {
-  background: #3054bd;
+  background: var(--primary-hover);
 }
 .desk .accent,
 .desk a.event:hover {
-  color: color-mix(in srgb, #4169e1 74%, var(--foreground));
+  color: var(--link);
   font-weight: 650;
 }
 .desk .event {
@@ -132,7 +132,7 @@
   border-bottom: 1px solid var(--border);
 }
 .desk .event svg {
-  color: #6087fa;
+  color: var(--link);
 }
 .desk .event small {
   margin-left: auto;
@@ -169,7 +169,7 @@
 .desk input[role="switch"] {
   appearance: none;
   border-radius: 2rem;
-  background: #8291a9;
+  background: #94849f;
   width: 42px;
   height: 24px;
   padding: 3px;
@@ -186,7 +186,7 @@
   transition: transform 0.2s;
 }
 .desk input[role="switch"]:checked {
-  background: #4169e1;
+  background: var(--brand);
 }
 .desk input[role="switch"]:checked::before {
   transform: translateX(18px);
@@ -208,7 +208,7 @@
   animation: team-enter 0.25s ease-out;
 }
 .desk .staff-drawer::backdrop {
-  background: #0b173e66;
+  background: #24172e66;
 }
 .preferences {
   display: grid;
@@ -299,7 +299,7 @@
   top: calc(50% + 11px);
   height: calc(100% - 22px);
   width: 2px;
-  background: #4169e133;
+  background: #713b8533;
 }
 .desk progress {
   max-width: 45%;

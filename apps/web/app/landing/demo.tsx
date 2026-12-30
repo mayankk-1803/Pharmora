@@ -9,7 +9,7 @@ const samples = [
   ["Oral rehydration salts", "Available"],
 ];
 const colors = [
-  ["Clinical Premium", "#1e3a8a"],
+  ["Clinical Premium", "#713B85"],
   ["Modern Teal", "#115e59"],
   ["Wellness Green", "#065f46"],
   ["Hospital Professional", "#334155"],
@@ -69,8 +69,8 @@ export function Demo() {
         data-studio-demo=""
         data-look={colors.findIndex(([, v]) => v === color)}
         className={
-          "mx-auto overflow-hidden rounded-xl border bg-card shadow-xl shadow-blue-950/5 transition-[max-width] duration-500 " +
-          (compact ? "max-w-[370px] ring-[6px] ring-slate-700" : "max-w-4xl")
+          "mx-auto overflow-hidden rounded-xl border bg-card shadow-xl shadow-plum-950/5 transition-[max-width] duration-500 " +
+          (compact ? "max-w-[370px] ring-[6px] ring-plum-700" : "max-w-4xl")
         }
       >
         {!compact && (
@@ -124,9 +124,9 @@ export function Demo() {
                   {name}
                   <b
                     style={{
-                      color: status === "Available" ? color : "#475569",
+                      color: status === "Available" ? color : "#71647D",
                     }}
-                    className="text-xs bg-slate-100 rounded-md p-1"
+                    className="text-xs bg-plum-100 rounded-md p-1"
                   >
                     {ui(status)}
                   </b>

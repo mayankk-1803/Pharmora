@@ -1,5 +1,5 @@
 import { useCopy } from "@/i18n/copy";
-import Link from "next/link";
+import { CurtainLink as Link } from "@/app/transitions";
 export default function Missing() {
   const ui = useCopy();
 

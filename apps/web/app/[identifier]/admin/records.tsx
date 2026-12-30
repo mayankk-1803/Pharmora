@@ -1,6 +1,8 @@
 "use client";
+import { confirmAction } from "@/app/confirmation";
 import { useCopy, useIndia } from "@/i18n/copy";
 
+import { Pencil, Save } from "lucide-react";
 import { useEditor } from "./use-editor";
 import { useState } from "react";
 import { Button, Card } from "@pharmora/ui";
@@ -22,7 +24,11 @@ import {
   type Spec,
   type Values,
 } from "./controls";
-import { Uploads, Avatar } from "./uploads";
+import { PortraitCrop } from "./portrait-crop";
+import { AnimatedButton, useSuccess } from "@/app/action-motion";
+import { showTick } from "@/app/confirmation";
+import { Zoom } from "../_site/gallery";
+import { Uploads, Avatar, usePreview } from "./uploads";
 const categories = [
   "Form 20",
   "Form 21",
@@ -95,7 +101,7 @@ function Indicator({ row: r }: { row: Entry }) {
             : ui("Owner-reported · ") + ui(r.fields.status)}
         </span>
         {r.primary && (
-          <span className="inline-flex gap-1 items-center text-blue-700 dark:text-blue-300">
+          <span className="inline-flex gap-1 items-center text-plum-700 dark:text-plum-300">
             <Star size={15} />
             {ui("Primary")}
           </span>
@@ -270,7 +276,10 @@ export default function Records({ kind: k }: { kind: Kind }) {
                 </select>
               </label>
               <label>
-                {ui("Sort by")}
+                {ui("Sort by")}{" "}
+                <span data-sort-arrow={q.sortOrder} aria-hidden>
+                  ↑
+                </span>
                 <select
                   className={control}
                   value={q.sortBy}
@@ -345,7 +354,12 @@ function List({
       )}
       <div className="grid gap-4 xl:grid-cols-2">
         {items.map((r) => (
-          <Card key={r.id} className="min-w-0 p-5 grid gap-4">
+          <Card
+            data-order=""
+            data-flip-id={k + r.id}
+            key={r.id}
+            className="min-w-0 p-5 grid gap-4"
+          >
             <div className="flex gap-3 items-center">
               {k === "pharmacists" ? (
                 <Avatar name={r.fields.name} path={photo(r)} />
@@ -376,7 +390,10 @@ function List({
                 {ui("View & files")}
               </Button>
               {!r.archivedAt && (
-                <Button onClick={() => open("edit", r.id)}>{ui("Edit")}</Button>
+                <Button onClick={() => open("edit", r.id)}>
+                  <Pencil size={16} />
+                  {ui("Edit")}
+                </Button>
               )}
             </div>
           </Card>
@@ -410,6 +427,11 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
   const ui = useCopy();
 
   const { request } = useOwner();
+  const [file, pick] = useState<File>(),
+    [progress, percent] = useState<number>();
+  const src = usePreview(file),
+    tick = useSuccess(),
+    { hindi } = useIndia();
   const { values, change, validate } = useEditor(
     k,
     row?.fields ?? {
@@ -427,7 +449,9 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
     if (
       row?.primary &&
       values.status !== "ACTIVE" &&
-      !confirm(ui("Deactivate and clear the primary designation?"))
+      !(await confirmAction(
+        ui("Deactivate and clear the primary designation?"),
+      ))
     )
       return;
     working(true);
@@ -440,6 +464,35 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
           : values,
       );
       refreshDashboard();
+      if (file && !row) {
+        const body = new FormData();
+        body.append("file", file);
+        try {
+          await request(
+            k +
+              "/" +
+              result.id +
+              "/media/" +
+              (k === "licences" ? "certificate" : "photo"),
+            "POST",
+            body,
+            { onProgress: percent },
+          );
+        } catch (e) {
+          open(
+            "view",
+            result.id,
+            (hindi
+              ? "रिकॉर्ड सहेजा गया। चित्र फिर अपलोड करें। "
+              : "Record saved. Retry the image in Manage documents. ") +
+              message(e),
+          );
+          return;
+        }
+      }
+      percent(undefined);
+      tick.mark();
+      await showTick();
       open("view", result.id, label(k) + " saved.");
     } catch (e) {
       fail(e);
@@ -465,20 +518,87 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
             }}
             error={error}
           />
+          {!row && (
+            <div className="my-4 grid gap-3">
+              <label>
+                {ui(k === "licences" ? "Licence image" : "Profile photo")} ·
+                JPEG, PNG, WebP · 5 MB
+                <input
+                  className="block my-2 max-w-full"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(e) => {
+                    const next = e.target.files?.[0];
+                    e.target.value = "";
+                    fail(null);
+                    pick(undefined);
+                    if (!next) return;
+                    if (
+                      !next.size ||
+                      next.size > 5242880 ||
+                      !["image/jpeg", "image/png", "image/webp"].includes(
+                        next.type,
+                      )
+                    ) {
+                      fail(
+                        Error(
+                          ui("Choose a nonempty file up to 5 MB.") +
+                            " JPEG, PNG, WebP",
+                        ),
+                      );
+                      return;
+                    }
+                    pick(next);
+                    mark(true);
+                  }}
+                />
+              </label>
+              {src && (
+                <div className="max-w-xs">
+                  <Zoom src={src} label={ui("Selected preview")} />
+                  {k === "pharmacists" && (
+                    <PortraitCrop src={src} apply={pick} />
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => pick(undefined)}
+                  >
+                    {ui("Remove")}
+                  </Button>
+                </div>
+              )}
+              {progress !== undefined && (
+                <progress
+                  aria-label={ui("Upload")}
+                  max={100}
+                  value={progress}
+                />
+              )}
+            </div>
+          )}
           {Boolean(error) && (
             <p role="alert" className="mt-4 text-red-700 dark:text-red-300">
               {ui(message(error))}
             </p>
           )}
           <div className="flex flex-wrap mt-6 gap-3">
-            <Button disabled={!dirty || busy}>
-              {busy ? ui("Saving…") : ui("Save ") + ui(label(k))}
-            </Button>
+            <AnimatedButton
+              disabled={!dirty || busy}
+              busy={busy && !tick.success && progress === undefined}
+              success={tick.success}
+            >
+              <Save size={16} />
+              {ui("Save ") + ui(label(k))}
+            </AnimatedButton>
             <Button
               type="button"
               variant="ghost"
-              onClick={() => {
-                if (!dirty || confirm(ui("Discard your unsaved changes?")))
+              onClick={async () => {
+                if (
+                  !dirty ||
+                  (await confirmAction(ui("Discard your unsaved changes?")))
+                )
                   open("list");
               }}
             >
@@ -487,6 +607,15 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
           </div>
         </fieldset>
       </form>
+      {row && (
+        <Uploads
+          path={k + "/" + row.id + "/media"}
+          name={row.fields.name}
+          initial={row.files}
+          recordVersion={row.version}
+          readonly={!!row.archivedAt}
+        />
+      )}
     </Block>
   );
 }
@@ -512,7 +641,7 @@ function Detail({
   if (edit) return <Editor k={k} open={open} row={r} />;
   const action = async (act: string) => {
     if (
-      !confirm(
+      !(await confirmAction(
         act === "set-primary"
           ? ui(
               "Set this person as primary and replace any previous designation?",
@@ -521,7 +650,7 @@ function Detail({
             ? ui("Restore this record?")
             : ui("Archive this record and retain its documents?") +
               (r.primary ? ui(" This clears the primary designation.") : ""),
-      )
+      ))
     )
       return;
     working(true);
@@ -549,7 +678,10 @@ function Detail({
           {ui("Back to list")}
         </Button>
         {!r.archivedAt && (
-          <Button onClick={() => open("edit", id)}>{ui("Edit")}</Button>
+          <Button onClick={() => open("edit", id)}>
+            <Pencil size={16} />
+            {ui("Edit")}
+          </Button>
         )}
         {k === "pharmacists" &&
           !r.primary &&
@@ -596,6 +728,7 @@ function Detail({
             path={k + "/" + id + "/media"}
             name={r.fields.name}
             initial={r.files}
+            recordVersion={r.version}
             readonly={Boolean(r.archivedAt)}
           />
         </Block>

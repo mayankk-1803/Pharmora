@@ -95,16 +95,47 @@ class PreviewController {
     @CurrentOwner() owner: Owner,
     @Query() input: Record<string, unknown>,
   ) {
-    const { section = "home", ...query } = input;
-    return this.sites.render(owner, parse(sections, section), query);
+    const { section = "home", mediaVersion, ...query } = input;
+    return this.sites.render(
+      owner,
+      parse(sections, section),
+      query,
+      false,
+      parse(
+        z
+          .string()
+          .regex(/^[0-9a-f]{24}$/)
+          .optional(),
+        mediaVersion,
+      ),
+    );
   }
   @Get("display")
   settings(@CurrentOwner() owner: Owner) {
     return this.display.settings(owner);
   }
+  @Get("medicines")
+  medicines(@CurrentOwner() owner: Owner, @Query() q: unknown) {
+    return this.display.medicines(owner, q);
+  }
+  @Patch("medicines")
+  visibility(@CurrentOwner() owner: Owner, @Body() body: unknown) {
+    return this.display.visibility(owner, body);
+  }
   @Get("choices")
   choices(@CurrentOwner() owner: Owner, @Query() q: unknown) {
     return this.display.choices(owner, q);
+  }
+  @Get("credential-status/:asset")
+  credentialStatus(
+    @CurrentOwner() owner: Owner,
+    @Param("asset") asset: string,
+  ) {
+    return this.display.credentialStatus(owner, asset);
+  }
+  @Patch("image-preview")
+  image(@CurrentOwner() owner: Owner, @Body() body: unknown) {
+    return this.display.preview(owner, body);
   }
   @Patch("display")
   save(@CurrentOwner() owner: Owner, @Body() b: unknown) {

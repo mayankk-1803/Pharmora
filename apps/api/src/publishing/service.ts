@@ -106,7 +106,33 @@ export class Publishing {
         "version publicVersion mediaRevision status due validity updatedAt",
       )
       .lean();
+    // Only include derivatives for currently approved, displayable records.
+    const approvals = (
+      await Promise.all(
+        (["licences", "pharmacists"] as const).map(async (kind) => {
+          const staff = kind === "pharmacists";
+          const owners = await this.db[kind].distinct("_id", {
+            ...o.scope,
+            ...credentialFilter(staff),
+          });
+          if (!owners.length) return [];
+          return this.db.assets.distinct("credentialApproval", {
+            ...o.scope,
+            kind,
+            owner: { $in: owners.map(String) },
+            slot: staff ? "photo" : "certificate",
+            phase: "ATTACHED",
+            publicThumbnail: { $type: "string" },
+            credentialApproval: { $type: "string" },
+          });
+        }),
+      )
+    )
+      .flat()
+      .filter((id): id is string => typeof id === "string" && id.length > 0)
+      .sort();
     const token = hash([
+      approvals,
       o.scope,
       licences,
       people,
@@ -122,10 +148,11 @@ export class Publishing {
       theme.draftRevision,
       draft,
     ]);
-    return { site, p, theme, draft, revision, current, token };
+    return { site, p, theme, draft, revision, current, token, approvals };
   }
   async status(o: Owner) {
-    const { site, p, theme, draft, revision, current } = await this.state(o);
+    const { site, p, theme, draft, revision, current, approvals } =
+      await this.state(o);
     const aliases = await this.db.aliases
       .find({ ...o.scope, retiredAt: { $type: "date" } })
       .sort({ retiredAt: -1 })
@@ -139,9 +166,14 @@ export class Publishing {
       version: site.versionNumber ?? 0,
       publishedAt: site.publishedAt ?? null,
       draftRevision: theme.draftRevision ?? 0,
+      pendingCredentialImages: approvals.filter(
+        (id) => !current?.credentialApprovals?.includes(id),
+      ).length,
       changed:
         !current ||
-        hash(checked(current.publishedConfiguration)) !== hash(draft),
+        hash(current.credentialApprovals ?? []) !== hash(approvals) ||
+        hash(checked(current.publishedConfiguration, current.draftRevision)) !==
+          hash(draft),
     };
   }
   async readiness(o: Owner, source?: string) {
@@ -149,7 +181,9 @@ export class Publishing {
     const previous = source
       ? await this.version(o, String(site._id), source)
       : null;
-    const config = previous ? checked(previous.publishedConfiguration) : draft;
+    const config = previous
+      ? checked(previous.publishedConfiguration, previous.draftRevision)
+      : draft;
     const checks = await this.compliance.publication(o);
     const missing = completion(p).missing;
     const images: import("../../../../packages/types/studio").Images = config
@@ -262,7 +296,7 @@ export class Publishing {
     const configuration = result.preview.design;
     try {
       return await this.db.connection.transaction(async () => {
-        const { site, token, revision, theme } = await this.state(o);
+        const { site, token, revision, theme, approvals } = await this.state(o);
         if (
           token !== result.token ||
           site.status === "SUSPENDED" ||
@@ -313,6 +347,10 @@ export class Publishing {
           websiteId: site._id,
           versionNumber,
           publishedConfiguration: configuration,
+          credentialApprovals: source
+            ? ((await this.version(o, String(site._id), source))
+                .credentialApprovals ?? [])
+            : approvals,
           publishedBy: o.userId,
           publishedAt,
           previousVersionId: site.currentVersionId ?? null,

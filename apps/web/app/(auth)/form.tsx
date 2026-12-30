@@ -1,4 +1,6 @@
 "use client";
+import { SuccessTick, shakeOnError, AnimatedButton } from "@/app/action-motion";
+import { flushSync } from "react-dom";
 import { gsap } from "gsap";
 import { useEntrance, RevealText } from "../motion";
 import { useIndia, useCopy } from "@/i18n/copy";
@@ -7,18 +9,17 @@ import { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Button, Input } from "@pharmora/ui";
+import { Input } from "@pharmora/ui";
 import {
   Mail,
   UserRound,
   Phone,
   LockKeyhole,
-  CheckCircle2,
   Eye,
   EyeOff,
   ArrowRight,
 } from "lucide-react";
-import Link from "next/link";
+import { CurtainLink as Link } from "@/app/transitions";
 import { VerificationRequired, api, destination } from "./client";
 const modes = {
   login: [
@@ -73,7 +74,7 @@ const labels: Record<string, string> = {
   currentPassword: "Current password",
   confirmPassword: "Confirm password",
 };
-const link = "text-blue-700 dark:text-blue-300 font-semibold hover:underline";
+const link = "text-plum-700 dark:text-plum-300 font-semibold hover:underline";
 export function Form({ mode }: { mode: Mode }) {
   const [resend, setResend] = useState(false);
   return (
@@ -87,6 +88,7 @@ export function Form({ mode }: { mode: Mode }) {
 function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
   const ui = useCopy(),
     { hindi } = useIndia();
+  const [signedIn, confirmSignIn] = useState(false);
   const [pendingEmail, requireEmail] = useState(""),
     [sending, send] = useState(false),
     [sent, mark] = useState("");
@@ -183,7 +185,9 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
         } catch {
           /* Optional navigation preference. */
         }
-        location.replace(destination(user));
+        const target = destination(user);
+        flushSync(() => confirmSignIn(true));
+        location.replace(target);
         return;
       }
       if (mode === "change-password") {
@@ -192,10 +196,23 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
       }
       finish(true);
     } catch (e) {
+      confirmSignIn(false);
       if (login && e instanceof VerificationRequired) {
         requireEmail(values.email);
         return;
       }
+      if (
+        e instanceof Error &&
+        [
+          "Check your email and password.",
+          "Check your details or request a new link.",
+        ].includes(e.message)
+      )
+        shakeOnError(
+          form.current?.querySelector(
+            login ? "input[type=password]" : "[data-field],button[type=submit]",
+          ),
+        );
       setMessage(e instanceof Error ? e.message : ui("Please try again."));
     }
   };
@@ -203,7 +220,9 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
     return (
       <div role="status" className="auth-result">
         {["verify-email", "reset-password"].includes(mode) ? (
-          <CheckCircle2 className="auth-check" size={44} />
+          <span className="auth-check">
+            <SuccessTick size={44} />
+          </span>
         ) : (
           <Mail size={38} className="mb-5 text-secondary" />
         )}
@@ -244,7 +263,15 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
           }
         }}
         noValidate
-        onSubmit={(event) => void handleSubmit(submit)(event)}
+        onSubmit={(event) =>
+          void handleSubmit(submit, (errors) =>
+            shakeOnError(
+              form.current?.elements.namedItem(
+                Object.keys(errors)[0],
+              ) as Element | null,
+            ),
+          )(event)
+        }
         className="space-y-4"
       >
         {fields.map((k) => {
@@ -370,14 +397,15 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
               : ui(message)}
           </p>
         )}
-        <Button
+        <AnimatedButton
+          success={signedIn}
           className="w-full"
-          aria-busy={isSubmitting}
-          disabled={isSubmitting || sending}
+          busy={isSubmitting && !signedIn}
+          disabled={signedIn || isSubmitting || sending}
         >
-          {isSubmitting ? ui("Please wait…") : ui(action)}
+          {ui(action)}
           <ArrowRight size={17} />
-        </Button>
+        </AnimatedButton>
       </form>
       {mode !== "change-password" && (
         <div className="text-sm mt-6 text-center space-y-4">

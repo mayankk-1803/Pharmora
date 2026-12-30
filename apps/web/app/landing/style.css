@@ -7,12 +7,10 @@ html:has(.marketing) {
   scroll-padding-top: 76px;
 }
 .marketing {
-  background: var(--card);
-  --ink: #3456ba;
+  background: var(--background);
+  --ink: var(--link);
 }
-.dark .marketing {
-  --ink: #93c5fd;
-}
+
 .marketing .wrap {
   width: min(1190px, 89%);
   margin: auto;
@@ -25,10 +23,14 @@ html:has(.marketing) {
     color 0.2s,
     transform 0.2s;
 }
-.marketing:has(#features:target) header a[href="#features"],
-.marketing:has(#how:target) header a[href="#how"],
-.marketing:has(#preview:target) header a[href="#preview"],
-.marketing:has(#faq:target) header a[href="#faq"],
+.marketing:has(#features:is(:target, [data-nav-target]))
+  header
+  a[href="#features"],
+.marketing:has(#how:is(:target, [data-nav-target])) header a[href="#how"],
+.marketing:has(#preview:is(:target, [data-nav-target]))
+  header
+  a[href="#preview"],
+.marketing:has(#faq:is(:target, [data-nav-target])) header a[href="#faq"],
 .marketing nav a:not(.action):hover {
   color: var(--ink);
 }
@@ -40,7 +42,7 @@ html:has(.marketing) {
 }
 .marketing .action:hover {
   transform: translateY(-2px);
-  box-shadow: 0 7px 16px #2563eb24;
+  box-shadow: 0 7px 16px #713b8524;
 }
 .marketing .eyebrow {
   color: var(--ink);
@@ -139,7 +141,7 @@ html:has(.marketing) {
 .ledger {
   border-top: 3px solid var(--primary);
   padding: clamp(14px, 2vw, 32px);
-  box-shadow: 0 12px 40px #14244812;
+  box-shadow: 0 12px 40px #24172e12;
   background: var(--background);
   min-height: 288px;
 }
@@ -262,12 +264,12 @@ html[lang="hi"] .marketing .action {
   }
 }
 .marketing .intro .action:first-child {
-  background: var(--interactive);
-  color: #161c2a;
+  background: var(--primary);
+  color: white;
   box-shadow: none;
 }
 .marketing .intro .action:first-child:hover {
-  filter: brightness(1.045);
+  background: var(--primary-hover);
 }
 .marketing .intro .action:first-child:active {
   filter: brightness(0.96);
@@ -280,8 +282,8 @@ html[lang="hi"] .marketing .action {
   clip-path: var(--edge);
 }
 .photo-shell:before {
-  background: var(--brand);
-  opacity: 0.54;
+  background: color-mix(in srgb, var(--plum) 42%, var(--lavender));
+  opacity: 0.68;
 }
 .photograph {
   left: clamp(14px, 1.65vw, 34px);
@@ -353,7 +355,7 @@ html[lang="hi"] .marketing .action {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 18px 60px #19285610;
+  box-shadow: 0 18px 60px #402b4e10;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: clamp(420px, 72svh, 700px);
@@ -480,10 +482,10 @@ html[lang="hi"] .marketing .action {
     translate: 5px 0;
   }
 }
-.marketing .typed-title .highlight {
+.marketing .spread-title .highlight {
   color: var(--brand);
 }
-.dark .marketing .typed-title .highlight {
+.dark .marketing .spread-title .highlight {
   color: var(--accent);
 }
 .marketing header {
@@ -492,7 +494,7 @@ html[lang="hi"] .marketing .action {
     background 0.28s;
 }
 .marketing header.raised {
-  box-shadow: 0 8px 28px #172b5514;
+  box-shadow: 0 8px 28px #24172e14;
   background: var(--card);
 }
 .reading-progress {
@@ -553,7 +555,7 @@ html[lang="hi"] .marketing .action {
 .qr-poster {
   background: var(--card);
   padding: clamp(18px, 3vw, 42px);
-  box-shadow: 0 14px 54px #18275712;
+  box-shadow: 0 14px 54px #24172e12;
   border: 1px solid var(--border);
 }
 .lab-stage,
@@ -567,7 +569,7 @@ html[lang="hi"] .marketing .action {
   padding-block: 30px;
 }
 .lab-stage svg {
-  color: var(--accent);
+  color: var(--link);
 }
 .lab-stage strong,
 .qr-poster strong {
@@ -607,7 +609,7 @@ html[lang="hi"] .marketing .action {
   padding-bottom: 38px;
 }
 [data-look="3"] [data-banner] {
-  border-left: 8px solid #abc9fa;
+  border-left: 8px solid #d8b4fe;
   letter-spacing: 0.02em;
 }
 .stock-number {
@@ -813,5 +815,95 @@ html[lang="hi"] .marketing .action {
   }
   .faq-answer p {
     padding-right: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .marketing main > :is(.intro, #preview, #publish, [data-benefits], .closing) {
+    --drift: 32px;
+    --rise: 26px;
+    --stretch: 0.065;
+    --edge: var(--disperse, 0);
+  }
+  .marketing
+    main
+    > :is(.intro, #preview, #publish, [data-benefits], .closing):focus-within {
+    --edge: 0;
+  }
+  .marketing .intro {
+    opacity: calc(1 - var(--edge) * 0.42);
+  }
+  .marketing :is(#preview, #publish, [data-benefits], .closing) h2 {
+    scale: calc(1 + var(--edge) * var(--stretch)) 1;
+    transform-origin: center;
+  }
+  .marketing :is(#preview, #publish, [data-benefits]) > *,
+  .marketing .closing > .wrap {
+    opacity: calc(1 - var(--edge) * 0.94);
+    translate: 0 calc(var(--rise) * var(--edge));
+  }
+  .marketing #preview > :first-child,
+  .marketing #publish > :first-child,
+  .marketing [data-benefits] .grid article:first-child {
+    translate: calc(-1 * var(--drift) * var(--edge))
+      calc(-1 * var(--rise) * var(--edge));
+  }
+  .marketing #publish > :last-child,
+  .marketing [data-benefits] .grid article:last-child {
+    translate: calc(var(--drift) * var(--edge)) calc(var(--rise) * var(--edge));
+  }
+  .marketing #preview [data-studio-demo],
+  .marketing #publish > :first-child,
+  .marketing .closing > .wrap,
+  .marketing [data-benefits] .grid article {
+    scale: calc(1 - 0.04 * var(--edge));
+  }
+  @media (max-width: 767px) {
+    .marketing main > :is(#preview, #publish, [data-benefits], .closing) {
+      --drift: 10px;
+      --rise: 13px;
+      --stretch: 0.028;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .marketing .spread-glyph {
+    translate: calc(var(--offset) * var(--edge) * var(--stretch) * 0.48em) 0;
+  }
+  .marketing .spread-word {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 63.99rem) {
+  .marketing header {
+    padding-top: env(safe-area-inset-top);
+  }
+  .marketing header nav[aria-label].absolute {
+    overscroll-behavior: contain;
+    max-height: calc(100dvh - 76px - env(safe-area-inset-top));
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  }
+  .marketing header button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .marketing :is(.spread > *, footer .wrap > *) {
+    min-width: 0;
+  }
+  .marketing :is(footer, .blockspace) :is(p, a) {
+    overflow-wrap: break-word;
+  }
+}
+@media (max-width: 26rem) {
+  .marketing header .wrap {
+    width: calc(100% - 1.25rem);
+  }
+  .marketing header button {
+    padding-inline: 0.5rem;
+  }
+  .marketing footer .wrap {
+    row-gap: 1.25rem;
   }
 }

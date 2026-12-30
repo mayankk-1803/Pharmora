@@ -24,6 +24,8 @@ const recordFields = {
   archivedAt: { type: Date, default: null },
   version: { type: Number, default: 0 },
   publicVersion: Number,
+  publicHolderVersion: Number,
+  publicIntro: String,
   mediaRevision: Number,
 };
 function records() {
@@ -56,6 +58,8 @@ export const asset = new Schema(
     slot: text,
     key: { ...text, unique: true },
     publicationApproved: Boolean,
+    publicSmall: { type: String, select: false },
+    credentialApproval: String,
     publicThumbnail: { type: String, select: false },
     providerId: String,
     by: id,

@@ -24,6 +24,8 @@ COOKIE_SECURE=false supports local HTTP. Production requires true, an HTTPS FRON
 
 ## EmailJS setup
 
+The [verification and invitation body](../apps/api/src/mail/templates/verification.html) and [password reset body](../apps/api/src/mail/templates/password-reset.html) use the Plum & Lavender palette. Hosted templates are managed separately in EmailJS.
+
 1. In the [EmailJS dashboard](https://dashboard.emailjs.com/), connect and test an email service under Email Services. Copy its service ID. Set a fixed sender and reply address that you control.
 2. Under Account → Security enable API requests from non-browser applications for the [official Node SDK](https://github.com/emailjs-com/emailjs-nodejs). Enable private-key authorization for the account. Copy the public and private keys from account settings into the ignored apps/api/.env file only. Use a dedicated account if other applications rely on public-only access.
 3. Create two distinct templates. In every template set **To Email** to `{{to_email}}`. Leave CC and BCC empty. Use fixed subjects and trusted brand text. Use the matching variable as the entire destination of a link or button. Keep an equivalent text link. Disable any tracking or URL rewriting that removes or records fragments.

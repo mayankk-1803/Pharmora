@@ -1,4 +1,6 @@
 "use client";
+import { swashTab } from "@/app/transitions";
+import { SuccessTick } from "../../action-motion";
 import { Category } from "../_reports/category";
 import { useState, useEffect, type FormEvent } from "react";
 import { Card, Skeleton } from "@pharmora/ui";
@@ -247,9 +249,13 @@ export function Records({
           {(["pharmacies", "tenants"] as const).map((k) => (
             <button
               key={k}
+              data-subnav=""
               aria-pressed={group === k}
               className={action + " aria-pressed:bg-muted"}
-              onClick={() => reset(k)}
+              onClick={(e) => {
+                if (group !== k)
+                  swashTab(e.currentTarget, "platform:" + k, () => reset(k));
+              }}
             >
               {ui(k === "pharmacies" ? "Pharmacies" : "Tenants")}
             </button>
@@ -335,7 +341,12 @@ export function Records({
           </form>
         </Card>
       )}
-      {saved && <p role="status">{ui("Changes saved.")}</p>}
+      {saved && (
+        <p className="flex gap-2 items-center" role="status">
+          <SuccessTick />
+          {ui("Changes saved.")}
+        </p>
+      )}
       {failed ? (
         <button className={action} onClick={() => bump((n) => n + 1)}>
           {ui("Request failed. Check the filters and retry.")}
@@ -362,6 +373,9 @@ export function Records({
                 <option value="1">A → Z</option>
                 <option value="-1">Z → A</option>
               </select>
+              <span data-sort-arrow={order < 0 ? "desc" : "asc"} aria-hidden>
+                {order ? "↑" : "↕"}
+              </span>
             </label>
           </div>
           <table className="w-full text-sm text-left block lg:table lg:table-fixed">
@@ -380,6 +394,8 @@ export function Records({
               {rows.map((r) => (
                 <tr
                   key={r._id}
+                  data-order=""
+                  data-flip-id={group + r._id}
                   className="block lg:table-row border-b align-top wrap-anywhere"
                 >
                   <td className="block lg:table-cell p-4">

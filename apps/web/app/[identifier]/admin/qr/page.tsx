@@ -1,9 +1,11 @@
 "use client";
+import { confirmAction } from "@/app/confirmation";
+import { CopyButton } from "@/app/action-motion";
 import { useCopy } from "@/i18n/copy";
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import { CurtainLink as Link, swashTab } from "@/app/transitions";
 import { motion, MotionConfig } from "motion/react";
 import {
   Check,
@@ -33,7 +35,7 @@ import {
 import { contrast } from "../../_site/colors";
 
 const templates = [
-  ["clinical", "Clinical Premium", "Royal blue & white", "#1E3A8A"],
+  ["clinical", "Clinical Premium", "Plum & white", "#713B85"],
   ["minimal", "Minimal Professional", "Black & white", "#000000"],
   ["branded", "Pharmacy Branded", "Published theme", ""],
 ] as const;
@@ -206,10 +208,12 @@ function Editor({
             <Button
               variant="ghost"
               disabled={busy}
-              onClick={() => {
+              onClick={async () => {
                 if (
                   !dirty ||
-                  confirm(ui("Discard unsaved preferences and refresh?"))
+                  (await confirmAction(
+                    ui("Discard unsaved preferences and refresh?"),
+                  ))
                 )
                   reload();
               }}
@@ -248,20 +252,19 @@ function Editor({
           <span className="rounded-full bg-muted px-3 py-2 text-xs font-semibold">
             {s.status}
           </span>
-          <Button
+          <CopyButton
             variant="ghost"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(s.url);
-                notify(ui("Website URL copied."));
-              } catch {
-                fail("Select the website address to copy it manually.");
-              }
+            value={s.url}
+            onCopied={() => {
+              notify(ui("Website URL copied."));
+            }}
+            onFailure={() => {
+              fail("Select the website address to copy it manually.");
             }}
           >
             <Copy size={16} />
             {ui("Copy URL")}
-          </Button>
+          </CopyButton>
         </Card>
         {notice && <p role="status">{ui(notice)}</p>}
         {error && <p role="alert">{ui(error)}</p>}
@@ -324,12 +327,12 @@ function Editor({
                   <button
                     key={value}
                     onClick={() => {
-                      const ink = color || s.primary || "#1E3A8A";
+                      const ink = color || s.primary || "#713B85";
                       update(
                         {
                           template: value,
                           foreground:
-                            contrast(ink, "#FFFFFF") >= 7 ? ink : "#101828",
+                            contrast(ink, "#FFFFFF") >= 7 ? ink : "#24172E",
                           background: "#FFFFFF",
                         },
                         true,
@@ -342,7 +345,7 @@ function Editor({
                       <span
                         className="block h-3 rounded-sm"
                         style={{
-                          backgroundColor: color || s.primary || "#1E3A8A",
+                          backgroundColor: color || s.primary || "#713B85",
                         }}
                       />
                       <QrCode className="mx-auto mt-1 text-black" size={16} />
@@ -395,16 +398,26 @@ function Editor({
             <div className="flex items-center justify-center flex-wrap gap-2">
               <Button
                 variant={view === "qr" ? "default" : "ghost"}
+                data-subnav=""
                 aria-pressed={view === "qr"}
-                onClick={() => select("qr")}
+                onClick={(e) => {
+                  if (view !== "qr")
+                    swashTab(e.currentTarget, "qr:qr", () => select("qr"));
+                }}
               >
                 <QrCode size={16} />
                 {ui("QR code")}
               </Button>
               <Button
                 variant={view === "poster" ? "default" : "ghost"}
+                data-subnav=""
                 aria-pressed={view === "poster"}
-                onClick={() => select("poster")}
+                onClick={(e) => {
+                  if (view !== "poster")
+                    swashTab(e.currentTarget, "qr:poster", () =>
+                      select("poster"),
+                    );
+                }}
               >
                 <FileText size={16} />
                 {ui("A4 poster")}

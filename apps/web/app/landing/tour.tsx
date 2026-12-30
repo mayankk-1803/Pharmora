@@ -1,4 +1,5 @@
 "use client";
+import { useSwipe } from "../transitions";
 import { useRef, useState } from "react";
 import { useGSAP } from "@gsap/react";
 import { gsap } from "gsap";
@@ -27,6 +28,14 @@ export function Tour() {
     { hindi } = useIndia(),
     root = useRef<HTMLDivElement>(null),
     [{ active, last }, move] = useState({ active: 0, last: 0 });
+  const swipe = useSwipe({
+    left: () => {
+      if (active < steps.length - 1) choose(active + 1);
+    },
+    right: () => {
+      if (active > 0) choose(active - 1);
+    },
+  });
   function set(next: number) {
     move((old) =>
       old.active === next ? old : { active: next, last: old.active },
@@ -134,7 +143,7 @@ export function Tour() {
             {hindi ? "काल्पनिक उदाहरण" : "Fictional example"} · {active + 1}/6
           </span>
         </div>
-        <div className="tour-stack" aria-live="polite">
+        <div {...swipe} className="tour-stack" aria-live="polite">
           {Array.from(new Set([last, active])).map((index) => (
             <div
               key={index}

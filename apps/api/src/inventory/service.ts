@@ -178,9 +178,25 @@ export class InventoryService {
     )
       throw new NotFoundException();
   }
+  private async requireDisplayOwner(o: Owner) {
+    if (
+      !(await this.db.memberships.exists({
+        tenantId: o.scope.tenantId,
+        userId: o.userId,
+        status: "ACTIVE",
+        role: "PHARMACY_OWNER",
+      }))
+    )
+      throw new InputError(
+        "visible",
+        "Only the owner can change public visibility.",
+        403,
+      );
+  }
   add(o: Owner, b: unknown) {
     const data = parse(attach, b);
     return unique(this.db, "medicineId", async () => {
+      if (data.visible) await this.requireDisplayOwner(o);
       await this.link(o, data.medicineId);
       const item = await this.db.inventory.create({ ...o.scope, ...data });
       await audit(this.db, o, "INVENTORY_CREATED", "inventory", item.id);
@@ -197,6 +213,8 @@ export class InventoryService {
         archivedAt: state === "restore" ? { $ne: null } : null,
       };
       const r = present(await this.db.inventory.findOne(where).lean());
+      if ("visible" in d && d.visible !== !!r.visible)
+        await this.requireDisplayOwner(o);
       if (state === "archive" && r.onHand)
         throw new InputError(
           "onHand",
@@ -205,7 +223,10 @@ export class InventoryService {
         );
       if (state === "restore") await this.link(o, String(r.medicineId));
       const update = state
-        ? { archivedAt: state === "restore" ? null : new Date() }
+        ? {
+            archivedAt: state === "restore" ? null : new Date(),
+            visible: false,
+          }
         : d;
       if (
         !(

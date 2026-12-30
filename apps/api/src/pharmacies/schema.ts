@@ -18,6 +18,7 @@ export const pharmacy = new Schema(
     registeredName: String,
     year: String,
     whatsapp: String,
+    whatsappUseBusiness: Boolean,
     website: String,
     hospital: String,
     department: String,

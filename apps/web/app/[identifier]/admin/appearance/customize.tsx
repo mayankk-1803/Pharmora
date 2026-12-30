@@ -14,13 +14,16 @@ const labels: Record<Block, string> = {
 };
 const fonts = ["Plus Jakarta Sans", "Inter", "Georgia", "Arial"];
 import { names } from "./presets";
+import { Stories, gallery } from "./stories";
 export function Customize({
+  images,
   d,
   presets,
   update,
   upload,
 }: {
   d: Design;
+  images: import("../../../../../../packages/types/studio").Images;
   presets: Design[];
   update: (patch: Partial<Design>) => void;
   upload: (slot: Slot, file: File) => void;
@@ -97,6 +100,9 @@ export function Customize({
         <label>
           {ui(label)}
           <input
+            onDragOver={(e) => (e.currentTarget.dataset.drop = "")}
+            onDragLeave={(e) => delete e.currentTarget.dataset.drop}
+            onDrop={(e) => delete e.currentTarget.dataset.drop}
             className="block w-full text-xs my-2 file:rounded-lg file:bg-muted file:p-2 file:mr-2"
             type="file"
             accept="image/png,image/jpeg,image/webp"
@@ -259,9 +265,18 @@ export function Customize({
       "Page layout",
       <div key="layout" className="grid gap-4">
         {select("layout", "Page width", ["wide", "compact", "reading"])}
-        {select("directory", "Medicine directory", ["grid", "list"])}
+
         {range("radius", "Card corners", 0, 32)}
         {range("spacing", "Section spacing", 16, 80)}
+      </div>,
+    ],
+    [
+      "About page management",
+      <div key="stories">
+        <Stories d={d} images={images} update={update} />
+        {gallery.map((g, i) => (
+          <div key={g}>{image(g, "Gallery " + (i + 1))}</div>
+        ))}
       </div>,
     ],
     [
@@ -275,7 +290,25 @@ export function Customize({
                 ? "showAmenities"
                 : null;
           return (
-            <div key={k} className="flex items-center gap-2 min-h-12">
+            <div
+              key={k}
+              draggable
+              data-order=""
+              onDragStart={(e) =>
+                e.dataTransfer.setData("application/block", k)
+              }
+              onDragOver={(e) => {
+                if (e.dataTransfer.types.includes("application/block"))
+                  e.preventDefault();
+              }}
+              onDrop={(e) => {
+                const j = d.order.findIndex(
+                  (v) => v === e.dataTransfer.getData("application/block"),
+                );
+                if (j >= 0 && i !== j) move(j, i - j);
+              }}
+              className="flex items-center gap-2 min-h-12 cursor-grab"
+            >
               {key ? (
                 <input
                   aria-label={ui("Show ") + labels[k]}

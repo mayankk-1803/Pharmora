@@ -1,4 +1,6 @@
 "use client";
+import { AnimatedButton, useSuccess } from "@/app/action-motion";
+import { confirmAction } from "@/app/confirmation";
 import type { Vault } from "@/pwa/drafts";
 import { useCopy } from "@/i18n/copy";
 
@@ -86,7 +88,7 @@ const settings: Spec[] = [
   ["threshold", "Low-stock threshold *", "number"],
   ["warningDays", "Expiry warning in days *", ["30", "60", "90"]],
   ["location", "Storage location"],
-  ["visible", "Future public availability", ["Hidden", "Show"]],
+  ["visible", "Public visibility", ["Hidden", "Show"]],
   ...prices,
   ["hospital", "Hospital price (₹)"],
 ];
@@ -295,7 +297,11 @@ export function Editor({
     initial(
       spec,
       edit.kind === "attach" && prefs
-        ? { ...prefs, tracked: prefs.tracked ? "By batch" : "Untracked" }
+        ? {
+            ...prefs,
+            visible: workspace.role === "PHARMACY_OWNER" && prefs.visible,
+            tracked: prefs.tracked ? "By batch" : "Untracked",
+          }
         : record,
       edit.kind === "move" ? edit.type : undefined,
     ),
@@ -327,16 +333,37 @@ export function Editor({
     dialog.showModal();
     return () => dialog.close();
   }, []);
-  function cancel() {
-    if (!busy && (!dirty || confirm(ui("Discard changes?")))) close();
+  const tick = useSuccess();
+  async function cancel() {
+    if (!busy && (!dirty || (await confirmAction(ui("Discard changes?")))))
+      close();
   }
   async function submit(localCreatedAt?: number) {
+    if (
+      record &&
+      "visible" in record &&
+      record.visible &&
+      values.visible === "Hidden" &&
+      !(await confirmAction(ui("Hide record"), { hold: true }))
+    )
+      return;
+    if (
+      edit.kind === "state" &&
+      !edit.row.archivedAt &&
+      !(await confirmAction(ui("Archive record?"), {
+        hold: true,
+        label: ui("Archive"),
+      }))
+    )
+      return;
     const local = localCreatedAt !== undefined;
     if (
       !local &&
       edit.kind === "move" &&
       prefs?.confirm &&
-      !confirm(ui("Confirm") + " · " + values.quantity + " · " + values.type)
+      !(await confirmAction(
+        ui("Confirm") + " · " + values.quantity + " · " + values.type,
+      ))
     )
       return;
     if (busy) return;
@@ -390,6 +417,8 @@ export function Editor({
         record ? "PATCH" : "POST",
         data,
       );
+      tick.mark();
+      await new Promise((resolve) => setTimeout(resolve, 650));
       saved(r.id);
     } catch (e) {
       fail(e);
@@ -411,7 +440,7 @@ export function Editor({
         e.preventDefault();
         cancel();
       }}
-      className="m-auto max-h-[90dvh] w-[min(94vw,44rem)] rounded-2xl bg-card text-foreground backdrop:bg-slate-950/55"
+      className="m-auto max-h-[90dvh] w-[min(94vw,44rem)] rounded-2xl bg-card text-foreground backdrop:bg-plum-950/55"
     >
       <form
         className="grid gap-5 p-4 sm:p-7 text-sm wrap-anywhere"
@@ -439,6 +468,7 @@ export function Editor({
         <Fields
           spec={spec.filter(
             ([key]) =>
+              (key !== "visible" || workspace.role === "PHARMACY_OWNER") &&
               !(
                 edit.kind === "medicine" &&
                 edit.med?.linked &&
@@ -496,15 +526,17 @@ export function Editor({
               {ui("Save local draft")}
             </Button>
           )}
-          <Button disabled={busy || offline}>
-            {busy
-              ? ui("Saving…")
-              : edit.kind === "state"
-                ? ui("Confirm")
-                : edit.kind === "move"
-                  ? ui("Confirm movement")
-                  : ui("Save")}
-          </Button>
+          <AnimatedButton
+            busy={busy && !tick.success}
+            success={tick.success}
+            disabled={busy || offline}
+          >
+            {edit.kind === "state"
+              ? ui("Confirm")
+              : edit.kind === "move"
+                ? ui("Confirm movement")
+                : ui("Save")}
+          </AnimatedButton>
         </div>
       </form>
     </dialog>

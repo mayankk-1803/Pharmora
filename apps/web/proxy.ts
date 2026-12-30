@@ -24,7 +24,7 @@ export function proxy(request: NextRequest) {
       return new NextResponse(
         `<!doctype html><html lang="${hi ? "hi" : "en"}"><meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1">
-        <title>Pharmora</title><style>body{font:1.1rem/1.6 system-ui;margin:12vh auto;padding:1.5rem;max-width:36rem;color:#192958}a{color:#254cbf}</style>
+        <title>Pharmora</title><style>body{font:1.1rem/1.6 system-ui;margin:12vh auto;padding:1.5rem;max-width:36rem;color:#24172e;background:#f8f5fc}a{color:#713b85}@media(prefers-color-scheme:dark){body{color:#f8f5fc;background:#24172e}a{color:#d8b4fe}}</style>
         <main><strong>Pharmora</strong><h1>${hi ? "सेवा अस्थायी रूप से उपलब्ध नहीं है" : "Service temporarily unavailable"}</h1>
         <p>${hi ? "कृपया बाद में फिर से कोशिश करें।" : "Please try again later."}</p>
         <a href="/">${hi ? "होम पेज पर जाएँ" : "Return to homepage"}</a></main></html>`,

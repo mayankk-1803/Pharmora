@@ -39,6 +39,35 @@ export const design = z.strictObject({
   description: copy(400),
   logo: image,
   heroImage: image,
+  primaryPhoto: z
+    .enum(["heroImage", "gallery1", "gallery2", "gallery3", "gallery4"])
+    .optional(),
+  gallery1: image.optional(),
+  gallery2: image.optional(),
+  gallery3: image.optional(),
+  gallery4: image.optional(),
+  aboutTitle: copy(100).optional(),
+  aboutTitleHi: copy(100).optional(),
+  subtitle: copy(240).optional(),
+  subtitleHi: copy(240).optional(),
+  stories: z
+    .array(
+      z.strictObject({
+        id: z.string().uuid(),
+        title: copy(100),
+        titleHi: copy(100),
+        body: copy(1500),
+        bodyHi: copy(1500),
+        enabled: z.boolean(),
+        right: z.boolean(),
+        image: z
+          .enum(["gallery1", "gallery2", "gallery3", "gallery4"])
+          .optional(),
+      }),
+    )
+    .max(16)
+    .refine((v) => new Set(v.map((x) => x.id)).size === v.length)
+    .optional(),
   radius: size(0, 32),
   spacing: size(16, 80),
   layout: z.enum(["wide", "compact", "reading"]),
@@ -69,10 +98,10 @@ export function readable(a: string, b: string) {
 }
 const clinical: Design = {
   preset: "CLINICAL_PREMIUM",
-  primary: "#1E3A8A",
-  secondary: "#1D4ED8",
-  accent: "#60A5FA",
-  background: "#F8FAFC",
+  primary: "#713B85",
+  secondary: "#713B85",
+  accent: "#D8B4FE",
+  background: "#F8F5FC",
   headingFont: "Plus Jakarta Sans",
   bodyFont: "Inter",
   headingSize: 48,
@@ -87,12 +116,12 @@ const clinical: Design = {
   radius: 16,
   spacing: 40,
   layout: "wide",
-  directory: "grid",
+  directory: "list",
   order: ["medicines", "amenities", "credentials", "visit"],
   showMedicines: true,
   showAmenities: true,
   footer: "split",
-  footerBackground: "#172554",
+  footerBackground: "#24172E",
   footerText: "#FFFFFF",
 };
 export const presets: Design[] = [
@@ -102,7 +131,7 @@ export const presets: Design[] = [
     preset: "HOSPITAL_PROFESSIONAL",
     primary: "#102640",
     secondary: "#334155",
-    accent: "#94A3B8",
+    accent: "#B19BBE",
     background: "#F1F5F9",
     headingFont: "Arial",
     header: "stacked",
@@ -146,7 +175,37 @@ export const presets: Design[] = [
     footerText: "#064E3B",
   },
 ];
+// Only migrate the untouched, pre-Plum Clinical defaults. Never rewrite
+// stored drafts, chosen colors, other presets or publication history.
+export function withPlatformDefaults(
+  d: Design,
+  revision?: number | null,
+): Design {
+  if (revision !== 0 || d.preset !== "CLINICAL_PREMIUM") return d;
+  const palette = [d.primary, d.secondary, d.accent, d.background]
+    .join("/")
+    .toUpperCase();
+  if (
+    ![
+      "#1E3A8A/#2563EB/#60A5FA/#F8FAFC",
+      "#1E3A8A/#1D4ED8/#60A5FA/#F8FAFC",
+    ].includes(palette)
+  )
+    return d;
+  return {
+    ...d,
+    primary: clinical.primary,
+    secondary: clinical.secondary,
+    accent: clinical.accent,
+    background: clinical.background,
+    footerBackground:
+      d.footerBackground.toUpperCase() === "#172554"
+        ? clinical.footerBackground
+        : d.footerBackground,
+  };
+}
 export function restore(row: {
+  draftRevision?: number | null;
   draft?: unknown;
   primaryColor?: string | null;
   secondaryColor?: string | null;
@@ -170,5 +229,7 @@ export function restore(row: {
     bodyFont: row.bodyFont ?? base.bodyFont,
     radius: row.borderRadius ?? base.radius,
   });
-  return legacy.success ? legacy.data : base;
+  return legacy.success
+    ? withPlatformDefaults(legacy.data, row.draftRevision ?? 0)
+    : base;
 }

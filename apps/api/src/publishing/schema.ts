@@ -7,6 +7,7 @@ export const version = new Schema(
     ...scope,
     websiteId: id,
     versionNumber: { type: Number, required: true },
+    credentialApprovals: { type: [String], default: undefined },
     publishedConfiguration: { type: Schema.Types.Mixed, required: true },
     publishedBy: id,
     publishedAt: { type: Date, required: true },

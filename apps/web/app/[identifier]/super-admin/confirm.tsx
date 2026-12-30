@@ -64,7 +64,7 @@ export function Confirm({
         e.preventDefault();
         if (!busy) close(false);
       }}
-      className="m-auto max-h-[90dvh] w-[min(94vw,34rem)] rounded-3xl bg-card text-foreground backdrop:bg-slate-950/60"
+      className="m-auto max-h-[90dvh] w-[min(94vw,34rem)] rounded-3xl bg-card text-foreground backdrop:bg-plum-950/60"
     >
       <form className="p-6 grid gap-4 text-sm" onSubmit={submit}>
         <h2 id="confirm-title" className="text-xl font-bold">
@@ -188,7 +188,9 @@ export function Confirm({
           >
             {ui("Cancel")}
           </button>
-          <Button disabled={busy}>{ui(busy ? "Saving…" : "Confirm")}</Button>
+          <Button aria-busy={busy} disabled={busy}>
+            {ui(busy ? "Saving…" : "Confirm")}
+          </Button>
         </div>
       </form>
     </dialog>

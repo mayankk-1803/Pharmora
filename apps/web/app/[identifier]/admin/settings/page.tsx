@@ -1,7 +1,11 @@
 "use client";
+import { AnimatedButton, useSuccess } from "@/app/action-motion";
+import { confirmAction } from "@/app/confirmation";
+import { swashTab } from "@/app/transitions";
+import { CopyButton } from "@/app/action-motion";
 import { useState } from "react";
 import { useTheme } from "@pharmora/ui";
-import Link from "next/link";
+import { CurtainLink as Link } from "@/app/transitions";
 import { useCopy, useIndia } from "@/i18n/copy";
 import {
   useOwner,
@@ -153,25 +157,25 @@ function Editor({ initial }: { initial: Config }) {
           {address || data.pharmacy.slug}
         </span>
         {address && (
-          <button
+          <CopyButton
+            plain
             className="accent"
             type="button"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(address);
-                setCopyStatus(t("Website link copied.", "लिंक कॉपी हुआ।"));
-              } catch {
-                setCopyStatus(
-                  t(
-                    "Select the address to copy it manually.",
-                    "पता चुनकर कॉपी करें।",
-                  ),
-                );
-              }
+            value={address}
+            onCopied={() => {
+              setCopyStatus(t("Website link copied.", "लिंक कॉपी हुआ।"));
+            }}
+            onFailure={() => {
+              setCopyStatus(
+                t(
+                  "Select the address to copy it manually.",
+                  "पता चुनकर कॉपी करें।",
+                ),
+              );
             }}
           >
             {t("Copy link", "लिंक कॉपी करें")}
-          </button>
+          </CopyButton>
         )}
         <small role="status">{copyStatus}</small>
       </div>
@@ -221,6 +225,7 @@ function Editor({ initial }: { initial: Config }) {
         "Staff invitations",
         "Compliance readiness",
       ];
+  const tick = useSuccess();
   async function save() {
     wait(true);
     report("");
@@ -234,6 +239,7 @@ function Editor({ initial }: { initial: Config }) {
         ...form,
         [key]: { ...form[key], revision: result.revision },
       };
+      tick.mark();
       store(next);
       set(next);
       refreshDashboard();
@@ -253,12 +259,18 @@ function Editor({ initial }: { initial: Config }) {
               key={label}
               disabled={busy}
               aria-pressed={tab === j}
-              onClick={() => {
-                if (j === tab || (dirty && !confirm(ui("Discard changes?"))))
+              onClick={async (e) => {
+                const target = e.currentTarget;
+                if (
+                  j === tab ||
+                  (dirty && !(await confirmAction(ui("Discard changes?"))))
+                )
                   return;
-                set(saved);
-                select(j);
-                report("");
+                swashTab(target, "settings:" + j, () => {
+                  set(saved);
+                  select(j);
+                  report("");
+                });
               }}
             >
               {label}
@@ -506,9 +518,15 @@ function Editor({ initial }: { initial: Config }) {
             )}
             {error && <p role="alert">{ui(error)}</p>}
             {tab < 4 && (
-              <button disabled={!dirty} className="primary" aria-live="polite">
-                {busy ? ui("Saving…") : ui("Save changes")}
-              </button>
+              <AnimatedButton
+                busy={busy}
+                success={tick.success}
+                disabled={!dirty}
+                className="primary"
+                aria-live="polite"
+              >
+                {ui("Save changes")}
+              </AnimatedButton>
             )}
           </fieldset>
         </form>

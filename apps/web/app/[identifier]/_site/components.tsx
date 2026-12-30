@@ -1,4 +1,8 @@
 "use client";
+import styles from "./website.module.css";
+import { Pill, Users, CalendarDays } from "lucide-react";
+import { Zoom } from "./gallery";
+import { ExpandingCard } from "./expand";
 import { useCopy } from "@/i18n/copy";
 
 import { useEffect, useState, type ReactNode } from "react";
@@ -10,7 +14,6 @@ import {
   Mail,
   Phone,
   MessageCircle,
-  UserRound,
   Shield,
   Store,
 } from "lucide-react";
@@ -27,17 +30,18 @@ export const quiet =
   "inline-flex items-center justify-center gap-2 rounded-xl border bg-card px-4 py-2 min-h-11 text-sm font-semibold hover:bg-muted";
 export function Portrait({
   src,
-  person = false,
+  person = "",
 }: {
   src?: string;
-  person?: boolean;
+  person?: string;
 }) {
   const ui = useCopy();
 
-  const Icon = person ? UserRound : Store;
-  return src ? (
+  const [failed, setFailed] = useState<string>();
+  return src && failed !== src ? (
     <Image
       src={src}
+      onError={() => setFailed(src)}
       alt={ui("")}
       width={60}
       height={60}
@@ -47,7 +51,7 @@ export function Portrait({
     />
   ) : (
     <span className="size-12 bg-muted text-primary grid place-items-center shrink-0 rounded-2xl">
-      <Icon size={24} />
+      {person ? person.slice(0, 1) : <Store size={24} />}
     </span>
   );
 }
@@ -278,29 +282,82 @@ export function Contact({ site: s }: { site: PharmacySite }) {
     </Card>
   );
 }
-export function About({ site: s }: { site: PharmacySite }) {
-  const ui = useCopy();
-
+export function OverviewStats({ site: s }: { site: PharmacySite }) {
+  const { hindi, number } = useIndia();
+  const years =
+    s.year && /^\d{4}$/.test(s.year)
+      ? new Date().getUTCFullYear() - Number(s.year)
+      : 0;
+  const stats = [
+    [s.medicineCount, hindi ? "सूचीबद्ध दवाएँ" : "Listed medicines", Pill],
+    [s.records?.total, hindi ? "दवा लाइसेंस" : "Drug licences", Shield],
+    [s.professionals?.total, hindi ? "फ़ार्मासिस्ट" : "Pharmacists", Users],
+    [
+      years > 0 ? years : undefined,
+      hindi ? "स्थापना से वर्ष (लगभग)" : "Years since opening (approx.)",
+      CalendarDays,
+    ],
+  ] as const;
   return (
-    <div className="grid gap-5">
-      <Card className="p-6 grid gap-3">
-        <h2 className="text-xl font-bold">{s.name}</h2>
-        <p>
-          {s.type === "HOSPITAL"
-            ? ui("Hospital pharmacy")
-            : ui("Retail pharmacy")}
-          {s.year && ui(" · Established ") + s.year}
-        </p>
-        {s.description && (
-          <p className="whitespace-pre-line leading-relaxed">{s.description}</p>
+    <dl className={styles.stats}>
+      {stats.map(([value, label, Icon], i) =>
+        value === undefined ? null : (
+          <div key={label}>
+            <Icon size={20} aria-hidden />
+            <dt>{label}</dt>
+            <dd style={{ animationDelay: i * 70 + "ms" }}>{number(value)}</dd>
+          </div>
+        ),
+      )}
+    </dl>
+  );
+}
+export function About({
+  site: s,
+  title,
+}: {
+  site: PharmacySite;
+  title?: string;
+}) {
+  const { hindi } = useIndia();
+  const fields = [
+    [
+      Phone,
+      hindi ? "फ़ोन" : "Phone",
+      s.phone,
+      "tel:" + s.phone.replace(/[^+0-9]/g, ""),
+    ],
+    [Mail, hindi ? "ईमेल" : "Email", s.email, "mailto:" + s.email],
+    [Store, hindi ? "अस्पताल" : "Hospital", s.hospital],
+    [Store, hindi ? "विभाग" : "Department", s.department],
+    [MapPin, hindi ? "इकाई का स्थान" : "Unit location", s.unitLocation],
+  ] as const;
+  if (!fields.some(([, , value]) => value)) return null;
+  return (
+    <section data-story="" className={styles.business}>
+      <h2>{title || (hindi ? "फ़ार्मेसी की जानकारी" : "Pharmacy information")}</h2>
+      <dl>
+        {fields.map(([Icon, label, value, href]) =>
+          value ? (
+            <div key={label}>
+              <dt>
+                <Icon size={16} />
+                {label}
+              </dt>
+              <dd>
+                {href ? (
+                  <a className="underline" href={href}>
+                    {value}
+                  </a>
+                ) : (
+                  value
+                )}
+              </dd>
+            </div>
+          ) : null,
         )}
-        {s.hospital && <p>{s.hospital}</p>}
-        {s.department && <p>{s.department}</p>}
-        {s.unitLocation && <p>{s.unitLocation}</p>}
-        {s.address && <p className="text-secondary">{s.address}</p>}
-      </Card>
-      <Amenities site={s} />
-    </div>
+      </dl>
+    </section>
   );
 }
 export function Amenities({ site: s }: { site: PharmacySite }) {
@@ -347,14 +404,30 @@ export function Section({
     </section>
   );
 }
-export function Credential({ record: r }: { record: WebRecord }) {
+export function Credential({
+  record: r,
+  index = 0,
+}: {
+  record: WebRecord;
+  index?: number;
+}) {
   const ui = useCopy();
   const { day } = useIndia();
   return (
-    <Card data-credential="" className="p-5 grid gap-3 content-start">
+    <ExpandingCard
+      home
+      credential
+      code={(r.name ? "team" : "licence") + index}
+      label={r.name || r.category || ui("Details")}
+      className="p-5 grid gap-3 content-start"
+    >
       <div className="flex gap-3 items-center">
         {r.name ? (
-          <Portrait person src={r.photo} />
+          <Portrait person={r.name} src={r.photo} />
+        ) : r.photo ? (
+          <div className="w-20 shrink-0">
+            <Zoom src={r.photo} label={r.category || ui("Drug licences")} />
+          </div>
         ) : (
           <Shield size={25} className="text-primary" />
         )}
@@ -402,7 +475,7 @@ export function Credential({ record: r }: { record: WebRecord }) {
           )}
         </dl>
       </details>
-    </Card>
+    </ExpandingCard>
   );
 }
 export function Featured({ items }: { items: WebMedicine[] }) {
@@ -446,12 +519,18 @@ export function Featured({ items }: { items: WebMedicine[] }) {
         </small>
       )}
       <div aria-live="polite">
-        <Medicines items={results} />
+        <Medicines items={results} source={items} />
       </div>
     </>
   );
 }
-export function Medicines({ items }: { items: WebMedicine[] }) {
+export function Medicines({
+  items,
+  source = items,
+}: {
+  items: WebMedicine[];
+  source?: WebMedicine[];
+}) {
   const ui = useCopy();
   const india = useIndia();
 
@@ -474,7 +553,15 @@ export function Medicines({ items }: { items: WebMedicine[] }) {
           className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3"
         >
           {items.map((m, i) => (
-            <Card key={m.name + m.form + i} className="p-5 flex flex-col gap-3">
+            <ExpandingCard
+              home
+              code={"medicine" + source.indexOf(m)}
+              previous={i > 0}
+              next={i + 1 < items.length}
+              label={m.name}
+              key={m.name + m.form + i}
+              className="p-5 flex flex-col gap-3"
+            >
               <div className="flex gap-2 justify-between flex-wrap items-center">
                 <span className="text-xs font-semibold text-secondary">
                   {m.category} · {m.form}
@@ -531,7 +618,7 @@ export function Medicines({ items }: { items: WebMedicine[] }) {
                   ? india.date(m.lastUpdate) + ui(" IST")
                   : ui("Not recorded")}
               </p>
-            </Card>
+            </ExpandingCard>
           ))}
         </div>
       )}

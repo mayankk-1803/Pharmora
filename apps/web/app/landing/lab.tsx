@@ -4,6 +4,8 @@ import { useIndia } from "@/i18n/copy";
 import {
   FileSpreadsheet,
   ScanLine,
+  Play,
+  Pause,
   Boxes,
   ListChecks,
   ArrowRight,
@@ -41,7 +43,9 @@ export function ProductLab() {
   const { hindi: h } = useIndia();
   const [format, pick] = useState("Excel"),
     [phase, move] = useState(0),
-    [ink, paint] = useState("#192856"),
+    [ink, paint] = useState("#402B4E"),
+    [paused, pause] = useState(false),
+    [playing, play] = useState(false),
     [scan, replay] = useState(0);
   const ocr = format === "PDF" || format === "OCR";
   const Icon = [ocr ? ScanLine : FileSpreadsheet, ListChecks, Boxes][phase];
@@ -178,6 +182,9 @@ export function ProductLab() {
             ))}
             <path
               className="scan-line"
+              style={{ animationPlayState: paused ? "paused" : "running" }}
+              onAnimationStart={() => play(true)}
+              onAnimationEnd={() => play(false)}
               d={"M2 2H" + (size - 2)}
               stroke="currentColor"
               strokeWidth=".4"
@@ -208,12 +215,12 @@ export function ProductLab() {
             ))}
           </ol>
           <div className="lab-switch">
-            {["#192856", "#115e59", "#285333"].map((color, i) => (
+            {["#402B4E", "#115e59", "#285333"].map((color, i) => (
               <button
                 key={color}
                 aria-pressed={ink === color}
                 aria-label={
-                  (h ? ["नीला", "टील", "हरा"] : ["Navy", "Teal", "Green"])[i]
+                  (h ? ["प्लम", "टील", "हरा"] : ["Plum", "Teal", "Green"])[i]
                 }
                 onClick={() => {
                   paint(color);
@@ -226,7 +233,20 @@ export function ProductLab() {
                 />
               </button>
             ))}
-            <button onClick={() => replay((n) => n + 1)}>
+            {playing && (
+              <button
+                aria-label={paused ? "Resume scan" : "Pause scan"}
+                onClick={() => pause(!paused)}
+              >
+                {paused ? <Play size={16} /> : <Pause size={16} />}
+              </button>
+            )}
+            <button
+              onClick={() => {
+                pause(false);
+                replay((n) => n + 1);
+              }}
+            >
               {h ? "फिर देखें" : "Replay scan"} <ArrowRight size={15} />
             </button>
           </div>

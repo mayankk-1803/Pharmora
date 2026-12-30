@@ -1,8 +1,9 @@
 "use client";
+import { themeWipe } from "@/app/transitions";
 import { useRef, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
-import Link from "next/link";
+import { CurtainLink as Link } from "@/app/transitions";
 import { Plus, ArrowLeft, Moon, Sun } from "lucide-react";
 import { useTheme } from "@pharmora/ui";
 import { Language } from "@/i18n/language";
@@ -45,6 +46,7 @@ const stories: Record<string, string[]> = {
   ],
 };
 function Story({ title, copy }: { title: string; copy: string }) {
+  const isLogin = usePathname() === "/login";
   const ref = useRef<HTMLElement>(null);
   useEntrance(() => {
     const el = ref.current!,
@@ -95,7 +97,7 @@ function Story({ title, copy }: { title: string; copy: string }) {
         priority
         fill
         sizes="(min-width: 960px) 55vw, 100vw"
-        src="/pharmorahero.png"
+        src={isLogin ? "/pharmahero.png" : "/auth-pharmacy.png"}
         alt=""
       />
       <svg
@@ -162,8 +164,11 @@ export default function Layout({ children }: { children: ReactNode }) {
           <Language compact />
           <button
             aria-label={ui("Toggle theme")}
-            onClick={() =>
-              setTheme(resolvedTheme === "dark" ? "light" : "dark")
+            data-wipe=""
+            onClick={(e) =>
+              themeWipe(e.currentTarget, () =>
+                setTheme(resolvedTheme === "dark" ? "light" : "dark"),
+              )
             }
           >
             <Sun className="hidden dark:block" size={19} />

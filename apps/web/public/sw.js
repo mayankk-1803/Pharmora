@@ -1,12 +1,18 @@
 const prefix = "pharmora-shell-",
-  version = prefix + "v2";
+  version = prefix + "v4";
 const files = [
   "/offline.html",
+  "/favicon.ico",
   "/pharmora-192.png",
   "/pharmora-512.png",
   "/pharmora-maskable.png",
   "/apple-touch-icon.png",
   "/manifest.webmanifest",
+  "/pharmora-192.png?v=plum",
+  "/pharmora-512.png?v=plum",
+  "/pharmora-maskable.png?v=plum",
+  "/apple-touch-icon.png?v=plum",
+  "/favicon.ico?v=plum",
 ];
 self.addEventListener("install", (e) =>
   e.waitUntil(
@@ -47,7 +53,7 @@ self.addEventListener("fetch", (e) => {
     url.pathname.startsWith("/api/")
   )
     return;
-  if (files.includes(url.pathname) && !url.search) {
+  if (files.includes(url.pathname + url.search)) {
     e.respondWith(
       caches.open(version).then(async (c) => (await c.match(r)) || fetch(r)),
     );
