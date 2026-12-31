@@ -8,6 +8,7 @@ import {
 import { finalize } from "rxjs";
 import {
   Controller,
+  Body,
   Module,
   Get,
   Post,
@@ -33,6 +34,7 @@ import { StoreModule } from "../auth/store";
 import { CurrentOwner, type Owner } from "../management/scope";
 import { Media, parent } from "./service";
 import { documentLimit, type Upload } from "./files";
+import { UploadIntents } from "./intents";
 import { Cloud } from "./cloud";
 // Bound multipart buffering before Multer reads the body.
 @Injectable()
@@ -54,7 +56,47 @@ export class UploadCapacity implements NestInterceptor {
 @TenantRoles("PHARMACY_OWNER")
 @Controller("pharmacies/:adminCode/:kind/:id/media")
 class MediaController {
-  constructor(private media: Media) {}
+  constructor(
+    private media: Media,
+    private intents: UploadIntents,
+  ) {}
+  @Post(":slot/intent")
+  async intent(
+    @CurrentOwner() o: Owner,
+    @Param("kind") k: string,
+    @Param("id") id: string,
+    @Param("slot") slot: string,
+    @Headers("x-replace") replace: string | undefined,
+    @Body() body: unknown,
+  ) {
+    const purpose = await this.media.purpose(o, parent(k), id, slot, replace);
+    return this.intents.issue(
+      o,
+      purpose,
+      ["photo", "website", "logo"].includes(slot)
+        ? "image"
+        : slot === "certificate"
+          ? "certificate"
+          : "document",
+      body,
+    );
+  }
+  @Post(":slot/complete")
+  @UseInterceptors(UploadCapacity)
+  async complete(
+    @CurrentOwner() o: Owner,
+    @Param("kind") k: string,
+    @Param("id") id: string,
+    @Param("slot") slot: string,
+    @Headers("x-replace") replace: string | undefined,
+    @Body() body: unknown,
+  ) {
+    const kind = parent(k);
+    const purpose = await this.media.purpose(o, kind, id, slot, replace);
+    return this.intents.finish(o, purpose, body, (file) =>
+      this.media.save(o, kind, id, slot, file, replace),
+    );
+  }
   @Post(":slot")
   @ApiHeader({
     name: "X-Replace",
@@ -131,8 +173,8 @@ class MediaController {
 }
 @Module({
   imports: [StoreModule],
-  providers: [Media, Cloud],
-  exports: [Cloud],
+  providers: [Media, Cloud, UploadIntents],
+  exports: [Cloud, UploadIntents],
   controllers: [MediaController],
 })
 export class MediaModule {}

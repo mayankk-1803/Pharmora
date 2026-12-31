@@ -1,5 +1,15 @@
 # Private Cloudinary storage
 
+## Direct transfers and cleanup
+
+Use the [JSON endpoints](ARCHITECTURE.md) for record media, medicine photos, logos, Studio hero and gallery slots and imports. Website Image creates the existing validated display derivative under the existing visibility and publishing rules. Private Documents, including certificates, do not grant website consent. Store permanent media with a different generated key after validation. Keep the existing attachment transaction and media cleanup.
+
+The upload_intents collection indexes the unique generated key, due cleanup time and scoped actor creation time. Each OPEN intent expires after five minutes. Authorization includes user, tenant, pharmacy, purpose, slot or mode and replacement identity. An atomic claim changes OPEN to CHECKING. Completion verifies exact provider asset ID, public ID, authenticated raw delivery and byte count. A successful import transfers ownership to WORKER in its staging transaction. Other completions and rejections schedule CLEANUP. Crashed claims have a ten-minute lease. Abandoned OPEN rows expire without client action.
+
+Every minute outside the test database, a sweep claims up to 24 due records with five-minute retry leases. It removes only generated temporary keys. The [Cloudinary upload signature](https://cloudinary.com/blog/video_uploads_with_cloudinary) can remain useful for an hour and does not bind file content or resource type. The provider may accept bytes that Pharmora will reject. Overwrite is disabled. A final sweep at or after 75 minutes removes authenticated raw, image and video variants before removing the intent. Monitor overdue cleanAt values and Cloudinary usage. Preserve failed cleanup records until the provider confirms deletion or absence. Do not bulk-delete folders.
+
+The browser sees a publishable API key, scoped signature and upload endpoint. Keep the secret, private delivery signatures and provider errors out of client configuration and logs. Use TLS and server time synchronization. No unsigned preset is required.
+
 ## Configuration
 
 Use the backend-only apps/api/.env. Keep real values outside source control. Never expose credentials through Next public variables. Restart Nest after configuration. Use the existing designated Cloudinary account for isolated development and testing. Do not change production credentials or asset settings during tests.
@@ -11,7 +21,7 @@ CLOUDINARY_API_SECRET=
 CLOUDINARY_FOLDER_PREFIX=pharmora
 ```
 
-Supply all three credentials together. If all are absent, unrelated endpoints still work and storage requests fail closed. The prefix is a single alphanumeric, underscore or hyphen segment. Each generated key includes the prefix, NODE_ENV (development, test, production), tenant, pharmacy, a random UUID and safe extension. Original filenames are never provider identifiers.
+Supply all three credentials together. If all are absent, unrelated endpoints still work and storage requests fail closed. The prefix is a single alphanumeric, underscore or hyphen segment. Each generated key includes the prefix, APP_ENV, tenant, pharmacy, a random UUID and safe extension. Original filenames are never provider identifiers.
 
 ## Access and limits
 
@@ -20,10 +30,11 @@ All operations use the normal owner guards, six-digit code and pharmacy-specific
 | Parent           | Available slots                                      |
 | ---------------- | ---------------------------------------------------- |
 | profile/self     | logo                                                 |
-| licences/{id}    | certificate, renewal, support                        |
-| pharmacists/{id} | photo, registration, qualification, renewal, support |
+| licences/{id}    | website, certificate, renewal, support               |
+| pharmacists/{id} | website, photo, registration, qualification, renewal, support |
+| medicines/{id} | photo |
 
-POST /{slot} with a single file field as multipart/form-data. One current file per slot. Replacements require X-Replace containing the current media ID. GET /{mediaId} delivers an attachment after rechecking ownership. DELETE /{mediaId} detaches a file. Archived records remain readable with their documents intact. File mutations require an unarchived parent.
+Legacy clients POST /{slot} with a single file field as multipart/form-data. One current file per slot. Replacements require X-Replace containing the current media ID. GET /{mediaId} delivers an attachment after rechecking ownership. DELETE /{mediaId} detaches a file. Archived records remain readable with their documents intact. File mutations require an unarchived parent.
 
 Requests have bounded multipart size and a per-process limit of three simultaneous uploads before buffering. The existing Redis mutation limiter and global throttler also apply. Images accept JPEG, PNG and WebP up to 5 MiB. Supporting documents accept JPEG, PNG and PDF up to 10 MiB. Limits are centralized in apps/api/src/media/files.ts. Extension and declared MIME must match decoded format. Sharp decodes, rotates and re-encodes single images without EXIF. Inputs are limited to 16 million pixels and 6000 pixels per axis. Private display images fit within 640 pixels and supporting images within 4096 pixels without cropping or enlargement. Keep the source file separately because uploaded images are processed.
 
@@ -31,7 +42,7 @@ PDF checks include a header and termination marker, structural parsing, 1–200 
 
 ## Delivery and recovery
 
-The official Node SDK uploads raw assets with authenticated delivery and overwrite disabled. A server-only signed download request expires in 60 seconds. The API fetches over HTTPS from api.cloudinary.com with redirects disabled, a 20-second timeout and a byte bound. No provider URL or secret is returned to clients or stored as a permanent link. Browser responses are private, no-store attachments. React uses in-memory previews. Successful document access is audited without filenames or contents.
+The official Node SDK uploads raw assets with authenticated delivery and overwrite disabled. A server-only signed download request expires in 60 seconds. The API fetches over HTTPS from api.cloudinary.com with redirects disabled, a 20-second timeout and a byte bound. No private download URL or API secret is returned to clients or stored as a permanent link. Browser responses are private, no-store attachments. React uses in-memory previews. Successful document access is audited without filenames or contents.
 
 media_assets contains scoped parent and slot references, generated key, provider asset ID, sanitized filename, MIME, byte size, uploader, phase and timestamps. Indexes cover unique key, tenant/pharmacy/parent association and phase/retryAt. A STAGING row reserves a key before upload. A transaction touches the parent, checks the expected current file, attaches the staged row, retires the old row and writes the audit event. The ATTACHED row is the reference. There is no user-supplied provider ID or separate attach operation.
 

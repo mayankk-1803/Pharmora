@@ -1,3 +1,4 @@
+import { transfer, metadata } from "./direct-upload";
 import {
   acceptClock,
   announce,
@@ -45,6 +46,7 @@ export class FieldError extends Error {
 type Options = {
   platformCode?: string;
   replace?: string;
+  repeatOf?: string;
   signal?: AbortSignal;
   binary?: boolean;
   onProgress?: (percent: number) => void;
@@ -64,9 +66,7 @@ function request(
     cache: "no-store",
     credentials: "same-origin",
     headers: {
-      ...(body instanceof FormData
-        ? {}
-        : { "Content-Type": "application/json" }),
+      "Content-Type": "application/json",
       ...(options.replace ? { "X-Replace": options.replace } : {}),
       "X-Pharmora": "1",
       ...(session.clock && path !== "login"
@@ -77,64 +77,19 @@ function request(
         : {}),
       ...(profile ? { "X-Profile": profile } : {}),
     },
-    body:
-      body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
+    body: body ? JSON.stringify(body) : undefined,
     signal: options.signal
       ? AbortSignal.any([
           session.controller.signal,
           options.signal,
-          AbortSignal.timeout(45000),
+          AbortSignal.timeout(path.endsWith("/complete") ? 90000 : 45000),
         ])
       : AbortSignal.any([
           session.controller.signal,
           AbortSignal.timeout(25000),
         ]),
   };
-  if (!(body instanceof FormData) || !options.onProgress)
-    return fetch(url, init);
-  // Use the same authenticated request metadata, retry and response handling.
-  const progress = options.onProgress;
-  return new Promise<Response>((resolve, reject) => {
-    const xhr = new XMLHttpRequest(),
-      signal = init.signal;
-    if (signal?.aborted) {
-      reject(signal.reason);
-      return;
-    }
-    xhr.open(method, url);
-    new Headers(init.headers).forEach((value, key) =>
-      xhr.setRequestHeader(key, value),
-    );
-    const abort = () => xhr.abort();
-    signal?.addEventListener("abort", abort, { once: true });
-    xhr.onloadend = () => signal?.removeEventListener("abort", abort);
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable && e.total)
-        progress(Math.floor((e.loaded / e.total) * 100));
-    };
-    xhr.onload = () => {
-      if (!xhr.status) {
-        reject(Error("Upload failed."));
-        return;
-      }
-      resolve(
-        new Response(
-          [204, 205, 304].includes(xhr.status) ? null : xhr.responseText,
-          {
-            status: xhr.status,
-            headers: {
-              "Content-Type":
-                xhr.getResponseHeader("Content-Type") || "application/json",
-            },
-          },
-        ),
-      );
-    };
-    xhr.onerror = () => reject(Error("Upload failed. Check your connection."));
-    xhr.onabort = () => reject(signal?.reason ?? Error("Upload cancelled."));
-    progress(0);
-    xhr.send(body);
-  });
+  return fetch(url, init);
 }
 let pending: Promise<boolean> | undefined;
 async function state(): Promise<{ access: boolean; refresh: boolean }> {
@@ -187,6 +142,19 @@ export function api(
   profile?: string,
   options: Options = {},
 ) {
+  if (body instanceof FormData) {
+    const file = body.get("file");
+    if (
+      !privateRoute ||
+      method !== "POST" ||
+      !/^pharmacies\/\d{6}\/(?:imports\/upload|theme\/images|[^/]+\/[^/]+\/media)\/[\w-]+$/.test(
+        path,
+      ) ||
+      !(file instanceof File)
+    )
+      return Promise.reject(Error("Invalid upload request."));
+    return upload(path, file, profile, options);
+  }
   let accepted = false;
   return withFeedback(
     path,
@@ -195,9 +163,41 @@ export function api(
       accepted = true;
     }),
     options.signal,
-    body instanceof FormData,
+    false,
     () => accepted,
   );
+}
+async function upload(
+  path: string,
+  file: File,
+  profile: string | undefined,
+  options: Options,
+) {
+  const signal = options.signal
+    ? AbortSignal.any([session.controller.signal, options.signal])
+    : session.controller.signal;
+  const post = (step: string, data: unknown) =>
+    perform(path + "/" + step, "POST", data, true, profile, {
+      ...options,
+      signal,
+      binary: false,
+    });
+  options.onProgress?.(0);
+  try {
+    const ticket = await post("intent", {
+      ...metadata(file),
+      repeatOf: options.repeatOf,
+    });
+    const result = await transfer(ticket, file, signal, options.onProgress);
+    return await post("complete", result);
+  } catch (error) {
+    if (signal.aborted) throw Error("Upload cancelled.");
+    if (error instanceof TypeError || error instanceof DOMException)
+      throw Error(
+        "Connection interrupted. Check the latest status before retrying.",
+      );
+    throw error;
+  }
 }
 async function perform(
   path: string,
@@ -223,6 +223,19 @@ async function perform(
     response.headers.get("X-Session-Changed")
   )
     endSession("changed", false);
+  if (
+    response.status === 403 &&
+    /\/(intent|complete)$/.test(path) &&
+    path.startsWith("pharmacies/")
+  ) {
+    if (!response.headers.get("content-type")?.includes("json"))
+      throw Error("The firewall blocked the request. Contact support.");
+    const reason = await response
+      .clone()
+      .json()
+      .catch(() => null);
+    if (reason?.detail) throw new FieldError(reason.field, reason.detail);
+  }
   if (privateRoute && response.status === 403)
     throw new AccessDenied("Access denied.");
   if (response.status === 409 && path.startsWith("onboarding/"))

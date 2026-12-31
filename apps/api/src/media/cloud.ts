@@ -43,6 +43,39 @@ export class Cloud {
     if (!key.startsWith(this.root()) || key.includes(".."))
       throw new ServiceUnavailableException();
   }
+  direct(key: string) {
+    this.check(key);
+    const opts = this.options();
+    const fields = {
+      public_id: key,
+      type: "authenticated",
+      overwrite: "false",
+      timestamp: String(Math.floor(Date.now() / 1000)),
+      use_filename: "false",
+    };
+    return {
+      endpoint:
+        "https://api.cloudinary.com/v1_1/" + opts.cloud_name + "/raw/upload",
+      fields: {
+        ...fields,
+        api_key: opts.api_key,
+        signature: sdk.utils.api_sign_request(fields, opts.api_secret),
+      },
+    };
+  }
+  async verifyTemporary(key: string, assetId: string, bytes: number) {
+    this.check(key);
+    const row = await sdk.api.resource(key, this.options()).catch(() => {
+      throw new ServiceUnavailableException();
+    });
+    return (
+      row.public_id === key &&
+      row.asset_id === assetId &&
+      row.type === "authenticated" &&
+      row.resource_type === "raw" &&
+      row.bytes === bytes
+    );
+  }
   async put(key: string, data: Buffer): Promise<string> {
     this.check(key);
     const opts = this.options();
@@ -97,10 +130,11 @@ export class Cloud {
     if (length !== bytes) throw new ServiceUnavailableException();
     return Buffer.concat(chunks);
   }
-  async drop(key: string) {
+  async drop(key: string, resource_type: "raw" | "image" | "video" = "raw") {
     this.check(key);
     const result = await sdk.uploader.destroy(key, {
       ...this.options(),
+      resource_type,
       invalidate: true,
     });
     if (!["ok", "not found"].includes(result.result))

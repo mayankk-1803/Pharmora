@@ -1,4 +1,5 @@
 "use client";
+import { UploadProgress } from "../upload-progress";
 import { LoadingLayout } from "@/app/loading-layout";
 
 import { confirmAction } from "@/app/confirmation";
@@ -9,7 +10,9 @@ import {
   useSuccess,
   shakeOnError,
 } from "../../../action-motion";
-import { useEffect, useState } from "react";
+import { usePreview } from "../uploads";
+import Image from "next/image";
+import { useEffect, useState, useRef } from "react";
 import { motion, MotionConfig } from "motion/react";
 import {
   UploadCloud,
@@ -151,8 +154,18 @@ export default function SmartImport() {
   const history = useResource<ImportJob[]>(
     "imports?page=" + page + "&limit=10",
   );
+  const cancel = useRef<AbortController | null>(null);
+  const [percent, progress] = useState<number>();
+  const [notice, notify] = useState("");
+  const preview = usePreview(
+    file && file.size <= 5242880 && /^image\/(png|jpeg|webp)$/.test(file.type)
+      ? file
+      : undefined,
+  );
   async function upload(target: HTMLButtonElement) {
-    if (!file) return;
+    if (!file || busy || cancel.current) return;
+    const controller = new AbortController();
+    cancel.current = controller;
     fail("");
     work(true);
     try {
@@ -160,10 +173,33 @@ export default function SmartImport() {
         throw Error("Choose a nonempty file up to 5 MB.");
       const form = new FormData();
       form.append("file", file);
-      const result = await request<{ id: string }>(
-        "imports/upload/" + mode,
-        "POST",
-        form,
+      const submit = (repeatOf?: string) =>
+        request<{ id: string; duplicate?: string; canRepeat?: boolean }>(
+          "imports/upload/" + mode,
+          "POST",
+          form,
+          { repeatOf, onProgress: progress, signal: controller.signal },
+        );
+      let result = await submit();
+      progress(undefined);
+      if (
+        result.canRepeat &&
+        (await confirmAction(
+          india.hindi
+            ? "यह फ़ाइल पहले लागू हुई है। नया स्टॉक लेनदेन शुरू करें? पिछला परिणाम देखने के लिए रद्द करें।"
+            : "This file was already applied. Start a separate stock operation for a new receipt or count? Cancel to see the previous result.",
+        ))
+      ) {
+        result = await submit(result.id);
+      }
+      notify(
+        result.duplicate
+          ? india.hindi
+            ? "यह फ़ाइल पहले अपलोड हुई थी। मौजूदा आयात दिखाया गया है।"
+            : "File already uploaded. Showing the existing import."
+          : india.hindi
+            ? "अपलोड पूरा हुआ।"
+            : "Upload verified.",
       );
       set(undefined);
       open(result.id);
@@ -171,6 +207,8 @@ export default function SmartImport() {
       shakeOnError(target);
       fail(message(e));
     } finally {
+      cancel.current = null;
+      progress(undefined);
       work(false);
     }
   }
@@ -187,6 +225,7 @@ export default function SmartImport() {
             <Button
               variant="ghost"
               onClick={() => {
+                notify("");
                 open("");
                 history.reload();
               }}
@@ -196,6 +235,7 @@ export default function SmartImport() {
             </Button>
           )}
         </Title>
+        {id && notice && <p role="status">{notice}</p>}
         {id ? (
           <Detail
             key={id}
@@ -203,6 +243,7 @@ export default function SmartImport() {
             retry={(mode) => {
               choose(mode);
               set(undefined);
+              notify("");
               open("");
               history.reload();
             }}
@@ -298,6 +339,16 @@ export default function SmartImport() {
                     onChange={(e) => set(e.target.files?.[0])}
                   />
                 </label>
+                {preview && (
+                  <Image
+                    unoptimized
+                    src={preview}
+                    width={160}
+                    height={110}
+                    alt={file?.name ?? ""}
+                    className="object-contain max-h-32"
+                  />
+                )}
                 <Guide />
                 {error && (
                   <p role="alert">
@@ -310,9 +361,13 @@ export default function SmartImport() {
                   disabled={!file}
                   onClick={(e) => void upload(e.currentTarget)}
                 >
-                  {ui("Upload & extract")}
+                  {error ? ui("Retry") : ui("Upload & extract")}
                 </AnimatedButton>
               </fieldset>
+              <UploadProgress
+                value={percent}
+                cancel={() => cancel.current?.abort()}
+              />
             </Card>
             <Card className="p-5 min-w-0">
               <div className="flex items-center gap-2">

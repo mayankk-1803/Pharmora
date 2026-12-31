@@ -1,5 +1,17 @@
 # Architecture
 
+## Direct upload boundary
+
+All browser uploads use POST under /api/v1/pharmacies/:adminCode. Append /intent and /complete to each of these paths.
+
+- imports/upload/:mode
+- :kind/:id/media/:slot
+- theme/images/:slot
+
+The existing tenant guards, mutation limits, profile and session headers apply to both requests. Send filename and bytes, optionally repeatOf for an intentional stock repeat. Supply X-Replace on both media requests for replacements. The API returns intent, expiry, endpoint and signed fields. Only those fields and the file go to the Cloudinary raw upload endpoint. The client submits intent and assetId to complete. Nest resolves storage from its own scoped record, checks Admin API metadata and privately reads bounded bytes. No client-provided URL, hash or MIME controls processing. The application never retries through the binary proxy.
+
+[Media lifecycle](MEDIA_STORAGE.md) covers signing and deletion. [Smart Import](SMART_IMPORT_FIX.md) covers queue ownership and retries. Deploy all worker instances before enabling the new web client. Retain the previous guarded multipart routes for older clients during migration.
+
 apps/web serves the App Router and rewrites relative /api/v1 requests to NestJS in apps/api using API_INTERNAL_URL. Both servers bind to loopback locally. A future deployment can route the same prefix at the public edge. Swagger is available directly on the development API. No browser-facing API hostname is required.
 
 packages/ui provides theme, layout and component sources. packages/types holds response contracts, packages/validation checks web settings and packages/config holds the strict TypeScript base. Root ESLint, Prettier defaults and Turbo tasks cover the workspace.
@@ -22,7 +34,7 @@ The App Router auth route group shares the clinical split layout, React Hook For
 
 ## Module 06
 
-ManagementModule provides branch-scoped profile and record operations. DashboardModule consumes its summary service. MediaModule encapsulates validated multipart uploads, MongoDB lifecycle state and the server-only Cloudinary adapter. The existing Store initializes the new indexes. Strict Zod schemas validate sparse and conditional request bodies alongside the existing Nest guards and global pipes. The shared web client supports multipart and authenticated binary responses. See [management architecture and manual review](PHARMACY_PROFILE.md) and [storage](MEDIA_STORAGE.md).
+ManagementModule provides branch-scoped profile and record operations. DashboardModule consumes its summary service. MediaModule encapsulates signed upload intents, legacy multipart handlers, MongoDB lifecycle state and the server-only Cloudinary adapter. The existing Store initializes the new indexes. Strict Zod schemas validate sparse and conditional request bodies alongside the existing Nest guards and global pipes. The shared web client converts file selections into two same-origin JSON calls around a credential-free direct transfer to Cloudinary. Downloads remain authenticated API responses. See [management architecture and manual review](PHARMACY_PROFILE.md) and [storage](MEDIA_STORAGE.md).
 
 ## Module 08
 

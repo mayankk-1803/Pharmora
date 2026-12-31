@@ -1,5 +1,14 @@
 # Module 18 — Security & Performance Hardening
 
+## Direct Cloudinary uploads — local implementation, production pending
+
+The supplied AWS WAF log confirms CrossSiteScripting_BODY blocked the multipart Excel CREATE upload before Nest. The web client now sends only intent and completion JSON through Amplify and transfers files to authenticated Cloudinary raw storage. Shared transfer progress, cancellation, retries and verification states cover Smart Import, record attachments, website images, logos, medicine photos and Website Studio. Existing website eligibility, private attachments and owner controls remain in place.
+
+- Backend changes cover auth/store, media/{cloud,intent-schema,intents,module,service}, themes/module and imports/{extract,module,schema,service,worker}. Five-minute single-use scoped intents, Admin API verification, bounded private retrieval, durable cleanup, source hashing and worker checks protect the pipeline. Imports resume existing jobs and preserve applied claims. Explicit ADD and RECONCILE repeats use independent job and movement keys.
+- Web changes cover (auth)/{client,direct-upload}, admin/{upload-progress,uploads,records,appearance/page,imports/page}, English and Hindi messages and proxy CSP. Local fonts remain in use. No Poppins request was found in source or generated static assets. Live initiator remains unidentified.
+- Local checks passed with pnpm lint, pnpm typecheck, pnpm build (API and web) and Git whitespace review. No tests created or run. No deployment, commit, push, Module 19 work, production data change or WAF change.
+- Read-only provider metadata showed Free and authenticated raw JPG/PNG assets. Real transfers, anonymous denial, private delivery including PDF and XLSX, exact size limits, deletion, browser UX, tenant isolation and stock recovery scenarios remain unverified. See [storage](docs/MEDIA_STORAGE.md), [imports](docs/SMART_IMPORT_FIX.md) and [rollout](docs/AWS_DEPLOYMENT.md). Deploy compatible API and workers before Amplify. Confirm a legitimate live XLSX reaches review before closing the incident.
+
 **Implemented in source · Comprehensive verification deferred**
 
 18 of 19 main modules implemented (94.7%). Including Module 02.1, 19 stages are implemented.

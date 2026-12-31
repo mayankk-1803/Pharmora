@@ -1,4 +1,5 @@
 "use client";
+import { UploadProgress } from "../upload-progress";
 import { LoadingLayout } from "@/app/loading-layout";
 
 import { confirmAction } from "@/app/confirmation";
@@ -183,16 +184,32 @@ function Editor({
       work(false);
     }
   }
+  const cancel = useRef<AbortController | null>(null);
+  const [percent, progress] = useState<number>();
+  const [retryFile, retry] = useState<{ slot: Slot; file: File }>();
   function upload(slot: Slot, file: File) {
+    if (busy || cancel.current) return;
+    retry(undefined);
     void perform(async () => {
       if (file.size > 5242880) throw Error("Choose an image up to 5 MB.");
       const form = new FormData();
       form.append("file", file);
+      const controller = new AbortController();
+      cancel.current = controller;
       const result = await request<{ id: string; src: string }>(
         "theme/images/" + slot,
         "POST",
         form,
-      );
+        { onProgress: progress, signal: controller.signal },
+      )
+        .catch((error) => {
+          retry({ slot, file });
+          throw error;
+        })
+        .finally(() => {
+          progress(undefined);
+          cancel.current = null;
+        });
       set({
         ...draft,
         design: { ...d, [slot]: result.id },
@@ -369,6 +386,18 @@ function Editor({
           </p>
         )}
         <div className="grid min-w-0 gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] items-start">
+          <UploadProgress
+            value={percent}
+            cancel={() => cancel.current?.abort()}
+          />
+          {retryFile && error && !busy && (
+            <Button
+              variant="ghost"
+              onClick={() => upload(retryFile.slot, retryFile.file)}
+            >
+              {ui("Retry")} · {retryFile.file.name}
+            </Button>
+          )}
           <fieldset
             disabled={busy}
             className="min-w-0 rounded-2xl border bg-card text-sm shadow-sm overflow-auto max-h-[40dvh] lg:max-h-[78dvh]"

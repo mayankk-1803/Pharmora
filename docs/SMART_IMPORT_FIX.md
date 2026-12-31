@@ -1,5 +1,15 @@
 # Module 11 | Smart Import repair
 
+## Amplify upload rejection and import recovery
+
+The supplied AWS log identifies a 5,260-byte multipart CREATE request blocked at CloudFront by AWSManagedRulesCommonRuleSet / CrossSiteScripting_BODY when XML matched the XSS inspection. This occurs before Nest or ExcelJS. The historical parser investigation below concerns a separate stage.
+
+The [direct upload flow](ARCHITECTURE.md) accepts XLSX, UTF-8 CSV, JPEG, PNG, WebP and scanned PDF. Keep the 5 MiB, 100-row, five-page and 24-hour staging limits. Nest checks actual size and file signature and computes SHA-256. The job and staging intentId are committed together. BullMQ receives scoped identifiers only. The authorized worker downloads the private source, compares its hash, then uses bounded workbook extraction, CSV or OCR, mapping and validation. Legacy staged buffers remain readable. Review persistence, cancellation and failure release the temporary source. The 24-hour cleanup deadline also covers abandoned jobs.
+
+A scoped sourceHash index supports lookup alongside legacy claims. The unique claim protects concurrent submissions. Uploading identical bytes opens the existing processing, review, approved or applying job, or shows the prior result. Expired pre-application jobs release their claim with a revision check. Cancelled and zero-applied failed jobs permit a fresh upload. Partial results retain their claim. Check the report and stock history and submit only outstanding rows. History stays intact.
+
+For a completed ADD or RECONCILE in the same mode, a separate user confirmation sends repeatOf on a fresh intent and reuploads the selected file. Only the latest completed matching job can have a new active successor. Each new job requires review and approval and uses independent import ID and row movement keys. Changing file bytes changes the hash. Existing medicine, batch, snapshot and stock validation still applies.
+
 ## Evidence and scope
 
 The local Downloads folder contained Pharmora_Sample_10_Medicines.xlsx and a 26-byte import-errors.csv containing only Row,Field,Error,Resolution. The pre-change compiled extractor rejected that workbook with its generic unreadable-document error. Its Open XML parts use the standard SpreadsheetML namespace with x: element prefixes, including x:workbook and x:worksheet. ExcelJS expects unprefixed element names. After normalization, the same file yielded the Opening Stock header and ten medicines on rows 2–11. This reproduces an extraction failure before review. No server trace, historical job ID or live database was available to tie it conclusively to a particular upload.

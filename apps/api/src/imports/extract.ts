@@ -45,6 +45,13 @@ export function format(file: Upload) {
       !head.startsWith("%PDF"),
   };
   if (!valid[ext]) throw reject();
+  if (ext === "csv") {
+    try {
+      new TextDecoder("utf8", { fatal: true }).decode(bytes);
+    } catch {
+      throw reject("Save the CSV in UTF-8 and retry.");
+    }
+  }
   return ext;
 }
 // Repack only bounded XML entries. Never hand the original ZIP to the workbook parser.
@@ -65,6 +72,7 @@ function workbook(data: Buffer) {
   const files: Record<string, Uint8Array> = Object.create(null);
   for (let i = 0; i < count; i++) {
     if (
+      offset + 46 > end ||
       data.readUInt32LE(offset) !== 0x02014b50 ||
       data.readUInt16LE(offset + 8) & 1
     )
@@ -84,6 +92,7 @@ function workbook(data: Buffer) {
       files[name] ||
       ![0, 8].includes(method) ||
       size > remaining ||
+      local + 30 > data.readUInt32LE(end + 16) ||
       data.readUInt32LE(local) !== 0x04034b50
     )
       throw reject();

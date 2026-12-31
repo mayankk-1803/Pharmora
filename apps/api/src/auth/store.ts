@@ -2,6 +2,7 @@ import { invitation, preferences, settings } from "../workspace/schema";
 import { ConfigService } from "@nestjs/config";
 import { notification, bucket } from "../activity/schema";
 import { version as websiteVersion, alias } from "../publishing/schema";
+import { uploadIntent } from "../media/intent-schema";
 import { imports, errors, staging } from "../imports/schema";
 import { reportSchema, ruleSchema } from "../compliance/schema";
 import {
@@ -163,6 +164,11 @@ export class Store {
     pharmacist,
     "pharmacists",
   );
+  readonly uploadIntents = this.connection.model(
+    "UploadIntent",
+    uploadIntent,
+    "upload_intents",
+  );
   readonly assets = this.connection.model("Media", asset, "media_assets");
   readonly complianceRules = this.connection.model(
     "ComplianceRule",
@@ -223,6 +229,7 @@ export class Store {
             store.movements,
             store.licences,
             store.pharmacists,
+            store.uploadIntents,
             store.assets,
           ].map((m) => m.createIndexes()),
         );

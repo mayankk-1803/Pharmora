@@ -1,5 +1,12 @@
 # Pharmora AWS preparation — Phase 01
 
+## Upload rollout
+
+1. Verify existing backend Cloudinary variables, scoped folder prefix, APP_ENV and outbound HTTPS access from the API and workers. The configured account reported Free and authenticated raw JPG and PNG objects. The [plan comparison](https://cloudinary.com/pricing/compare-plans) lists 10 MB raw and 500 Admin API requests per hour. Each completion needs a metadata lookup. Check actual quotas and the exact 10 MiB document boundary before release.
+2. In an isolated environment confirm signed raw upload, Admin lookup, private download and removal for every format. Check PDF and ZIP-related restrictions on this account, including XLSX. Verify ordinary anonymous URLs cannot read files. Keep storage private. If private retrieval is unavailable, pause rollout and evaluate private Amazon S3 with approval.
+3. Roll out the Lightsail API and all BullMQ workers together. Confirm startup index creation, health, queue recovery and cleanup. No data reset, historical migration, new secrets or new paid service is required. Avoid reverting workers while intent-backed jobs are pending.
+4. Follow the [Amplify release steps](AWS_AMPLIFY_DEPLOYMENT.md). Monitor verification failures, throttling and orphan cleanup. During rollback restore the web client first and retain the compatible API until jobs drain. Legacy uploads can still hit WAF.
+
 Phase 01 covers local production packaging for Linux AMD64. No infrastructure, registry push, database provisioning or deployment is part of this phase. The original checkout contained only the development Compose file and development environment examples. No previous production Dockerfiles, production Compose file or AWS guide appeared in local Git history.
 
 ## Reproduce the build
@@ -23,7 +30,7 @@ The build uses a pinned Debian Node 24 base, pnpm 11.25.0 and the frozen workspa
 | NestJS | api:3401 | Application bridge, internal requests and /api/v1 rewrites |
 | Redis | redis:6379 | Internal queue network shared with the API only |
 
-Redis uses a separate project-scoped volume, append-only persistence with one-second fsync and no eviction for BullMQ. The API requires outbound DNS and access to the designated Atlas cluster, Cloudinary and EmailJS. The browser uses one HTTPS origin. Keep 3400, 3401 and 6379 closed to public ingress. Never attach untrusted containers to the private queue network. Redis relies on that isolation and has no password configured here. Monitor memory, disk and queue backlogs. Plan backups before live use.
+Redis uses a separate project-scoped volume, append-only persistence with one-second fsync and no eviction for BullMQ. The API requires outbound DNS and access to the designated Atlas cluster, Cloudinary and EmailJS. The browser uses the application origin for API requests and api.cloudinary.com for signed uploads. Keep 3400, 3401 and 6379 closed to public ingress. Never attach untrusted containers to the private queue network. Redis relies on that isolation and has no password configured here. Monitor memory, disk and queue backlogs. Plan backups before live use.
 
 The web and API processes run as node, Redis as redis. Compose drops capabilities, disables privilege escalation, rotates container logs and uses restart unless-stopped. Redis PING gates API startup. API readiness at `/api/v1/health/ready` checks Atlas and Redis before web startup. Web health checks `/login`. An unhealthy status alone does not restart a running container.
 

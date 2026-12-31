@@ -1,5 +1,7 @@
 import { Processor, WorkerHost } from "@nestjs/bullmq";
 import type { Job } from "bullmq";
+import { createHash } from "node:crypto";
+import { Cloud } from "../media/cloud";
 import { Store } from "../auth/store";
 import {
   audit,
@@ -12,7 +14,15 @@ import { inventoryTransaction } from "../inventory/service";
 import { extract } from "./extract";
 import { detect, modes } from "./mapping";
 import { Planner } from "./planner";
-import { active, expired, key, stage, queue, type Task } from "./service";
+import {
+  releaseSource,
+  active,
+  expired,
+  key,
+  stage,
+  queue,
+  type Task,
+} from "./service";
 import type { Mode, Review } from "../../../../packages/types/imports";
 
 type ValidationCounts = {
@@ -49,6 +59,7 @@ export class ImportWorker extends WorkerHost {
   constructor(
     private db: Store,
     private planner: Planner,
+    private cloud: Cloud,
   ) {
     super();
   }
@@ -82,6 +93,7 @@ export class ImportWorker extends WorkerHost {
     const t = job.data;
     const row = await this.db.imports
       .findOne({ ...where(t), status: { $in: active } })
+      .select("+sourceHash")
       .lean();
     if (!row) return;
     const applying = row.status === "APPLYING";
@@ -142,14 +154,33 @@ export class ImportWorker extends WorkerHost {
         let review: Review;
         if (data.review) review = JSON.parse(data.review);
         else {
-          if (!data.source) throw expired();
+          let bytes = data.source ? Buffer.from(data.source) : undefined;
+          if (data.intentId) {
+            phase = "Private download";
+            const asset = await this.db.uploadIntents
+              .findOne({
+                ...o.scope,
+                userId: o.userId,
+                purpose: "import/" + mode,
+                _id: data.intentId,
+                state: "WORKER",
+              })
+              .lean();
+            if (!asset) throw expired();
+            bytes = await this.cloud.get(asset.key, asset.bytes);
+            if (
+              createHash("sha256").update(bytes).digest("hex") !==
+              row.sourceHash
+            )
+              throw new InputError(
+                "file",
+                "Stored file changed. Upload a fresh copy.",
+              );
+          }
+          if (!bytes) throw expired();
           phase = "Extraction";
           await progress(10);
-          const lines = await extract(
-            Buffer.from(data.source),
-            row.fileType,
-            progress,
-          );
+          const lines = await extract(bytes, row.fileType, progress);
           phase = "Mapping";
           await progress(55);
           review = detect(lines, !["xlsx", "csv"].includes(row.fileType));
@@ -173,7 +204,9 @@ export class ImportWorker extends WorkerHost {
         t,
         e instanceof InputError
           ? e.detail
-          : "Processing stopped after retries. Check stock history and contact support with the import reference.",
+          : phase === "Private download"
+            ? "Private file retrieval failed after retries. Upload again or check Cloudinary delivery permissions."
+            : "Processing stopped after retries. Check stock history and contact support with the import reference.",
         phase,
         e instanceof InputError ? e.field : undefined,
       );
@@ -266,9 +299,10 @@ export class ImportWorker extends WorkerHost {
         },
       );
       if (!changed.matchedCount) throw stale();
+      await releaseSource(this.db, o.scope, t.id);
       const saved = await this.db.staging.updateOne(filter, {
         $set: { review: JSON.stringify(review) },
-        $unset: { source: 1 },
+        $unset: { source: 1, intentId: 1 },
       });
       if (!saved.matchedCount) throw expired();
       await this.db.importErrors.updateMany(filter, {
@@ -379,6 +413,7 @@ export class ImportWorker extends WorkerHost {
         },
         ...(!job.applied ? { $unset: { claim: 1 } } : {}),
       });
+      await releaseSource(this.db, o.scope, t.id);
       await this.db.staging.deleteOne(stage(t, t.id));
       await audit(this.db, o, "IMPORT_" + status, "import", t.id);
     });

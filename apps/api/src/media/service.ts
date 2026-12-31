@@ -131,7 +131,13 @@ export class Media implements OnModuleInit, OnModuleDestroy {
       /* Durable retry on next sweep. */
     }
   }
-  private async linked(o: Owner, kind: Parent, id: string, write = false) {
+  private async linked(
+    o: Owner,
+    kind: Parent,
+    id: string,
+    write = false,
+    activeOnly = false,
+  ) {
     const owner = kind === "profile" ? o.scope.pharmacyId : objectId(id);
     if (kind === "profile" && id !== "self" && id !== owner)
       throw new NotFoundException();
@@ -139,7 +145,7 @@ export class Media implements OnModuleInit, OnModuleDestroy {
     const query = {
       ...o.scope,
       _id: owner,
-      ...(write ? { archivedAt: null } : {}),
+      ...(write || activeOnly ? { archivedAt: null } : {}),
     };
     const found =
       kind === "profile"
@@ -156,6 +162,22 @@ export class Media implements OnModuleInit, OnModuleDestroy {
             : await this.db[kind].exists(query);
     if (!found) throw new NotFoundException();
     return { ...o.scope, kind, owner };
+  }
+  async purpose(
+    o: Owner,
+    kind: Parent,
+    id: string,
+    slot: string,
+    replace?: string,
+  ) {
+    if (!slots[kind].includes(slot)) throw new NotFoundException();
+    const scope = await this.linked(o, kind, id, false, true);
+    if (replace) objectId(replace);
+    const previous = await this.db.assets
+      .findOne({ ...scope, slot, phase: "ATTACHED" })
+      .select("_id");
+    if (previous?.id !== replace) throw stale();
+    return ["media", kind, scope.owner, slot, replace ?? "new"].join("/");
   }
   async save(
     o: Owner,

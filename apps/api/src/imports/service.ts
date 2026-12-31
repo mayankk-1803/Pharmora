@@ -141,10 +141,90 @@ export class Imports implements OnModuleInit, OnModuleDestroy {
       },
     );
   }
-  async upload(o: Owner, mode: string, file: Upload) {
+  async upload(
+    o: Owner,
+    mode: string,
+    file: Upload,
+    intentId?: string,
+    repeatOf?: string,
+  ): Promise<{
+    id: string;
+    duplicate?: string;
+    mode?: string;
+    canRepeat?: boolean;
+  }> {
     const fileType = format(file),
       importMode = parse(modes, mode);
-    const claim = createHash("sha256").update(file.buffer).digest("hex");
+    const sourceHash = createHash("sha256").update(file.buffer).digest("hex");
+    const latest = () =>
+      this.db.imports
+        .findOne({
+          ...o.scope,
+          $or: [
+            { claim: sourceHash },
+            { sourceHash, claim: { $type: "string" } },
+          ],
+        })
+        .sort({ createdAt: -1, _id: -1 })
+        .lean();
+    const duplicate = (job: {
+      _id: unknown;
+      status: string;
+      importMode: string;
+    }) => ({
+      id: String(job._id),
+      duplicate: job.status,
+      mode: job.importMode,
+      canRepeat:
+        job.status === "COMPLETED" &&
+        job.importMode === importMode &&
+        ["ADD", "RECONCILE"].includes(importMode),
+    });
+    const previous = await latest();
+    if (previous) {
+      const old = duplicate(previous);
+      if (
+        ["REVIEW_REQUIRED", "APPROVED", "UPLOADED", "PROCESSING"].includes(
+          previous.status,
+        ) &&
+        !previous.applied &&
+        !(await this.db.staging.exists({
+          ...stage(o.scope, old.id),
+          expiresAt: { $gt: new Date() },
+        }))
+      ) {
+        // Release only a pre-application claim whose immutable staging deadline elapsed.
+        await inventoryTransaction(this.db, async () => {
+          const updated = await this.db.imports.updateOne(
+            {
+              ...key(o.scope, old.id),
+              status: previous.status,
+              revision: previous.revision,
+              applied: 0,
+            },
+            {
+              $set: {
+                status: "FAILED",
+                phase: "Staging",
+                failure: expired().detail,
+              },
+              $unset: { claim: 1 },
+            },
+          );
+          if (!updated.modifiedCount) throw stale();
+          await audit(this.db, o, "IMPORT_FAILED", "import", old.id);
+        });
+        return this.upload(o, mode, file, intentId, repeatOf);
+      }
+      if (!repeatOf || repeatOf !== old.id || !old.canRepeat) return old;
+    } else if (repeatOf)
+      throw new InputError(
+        "file",
+        "Repeat request does not match a completed import.",
+        409,
+      );
+    // Only one successor may be created per explicitly confirmed receipt.
+    const claim = repeatOf ? sourceHash + ":" + repeatOf : sourceHash;
     try {
       const id = await inventoryTransaction(this.db, async () => {
         const job = await this.db.imports.create({
@@ -155,25 +235,46 @@ export class Imports implements OnModuleInit, OnModuleDestroy {
           status: "UPLOADED",
           phase: "Queue",
           claim,
+          sourceHash,
+          repeatOf,
         });
-        const id = String(job._id);
+        const id = String(job._id),
+          expiresAt = new Date(Date.now() + 86400000);
+        if (intentId) {
+          const owned = await this.db.uploadIntents.updateOne(
+            {
+              ...o.scope,
+              _id: intentId,
+              userId: o.userId,
+              purpose: "import/" + mode,
+              state: "CHECKING",
+            },
+            { $set: { state: "WORKER", cleanAt: expiresAt } },
+          );
+          if (!owned.modifiedCount) throw stale();
+        }
         await this.db.staging.create({
           ...stage(o.scope, id),
-          source: file.buffer,
-          expiresAt: new Date(Date.now() + 86400000),
+          ...(intentId ? { intentId } : { source: file.buffer }),
+          expiresAt,
         });
-        await audit(this.db, o, "IMPORT_UPLOADED", "import", id);
+        await audit(
+          this.db,
+          o,
+          "IMPORT_UPLOADED",
+          "import",
+          id,
+          repeatOf ? ["repeat-" + repeatOf] : undefined,
+        );
         return id;
       });
       void this.enqueue(o.scope, id, 0).catch(() => undefined);
       return { id };
     } catch (e) {
-      if (e instanceof Error && "code" in e && e.code === 11000)
-        throw new InputError(
-          "file",
-          "This file already has an active or applied import. Check history.",
-          409,
-        );
+      if (e instanceof Error && "code" in e && e.code === 11000) {
+        const existing = await latest();
+        if (existing) return duplicate(existing);
+      }
       throw e;
     }
   }
@@ -280,6 +381,7 @@ export class Imports implements OnModuleInit, OnModuleDestroy {
           )
         )
           throw stale();
+        await releaseSource(this.db, o.scope, id);
         await this.db.staging.deleteOne(stage(o.scope, id));
       } else {
         if (
@@ -437,4 +539,21 @@ export class Imports implements OnModuleInit, OnModuleDestroy {
       ].join("\r\n"),
     );
   }
+}
+
+export async function releaseSource(db: Store, scope: Scope, id: string) {
+  const source = await db.staging
+    .findOne(stage(scope, id))
+    .select("intentId")
+    .lean();
+  if (source?.intentId)
+    await db.uploadIntents.updateOne(
+      {
+        tenantId: scope.tenantId,
+        pharmacyId: scope.pharmacyId,
+        _id: source.intentId,
+        state: "WORKER",
+      },
+      { $set: { state: "CLEANUP", cleanAt: new Date() } },
+    );
 }

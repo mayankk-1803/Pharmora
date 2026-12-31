@@ -2041,5 +2041,22 @@
   "Owner_Report_details": "Report details",
   "Owner_Stock_and_website_settings": "Stock and website settings",
   "Owner_Describe_your_pharmacy": "Describe your pharmacy",
-  "Owner_Example_Paracetamol_500_mg": "Example: Paracetamol | 500 | mg"
+  "Owner_Example_Paracetamol_500_mg": "Example: Paracetamol | 500 | mg",
+  "Direct_upload_0": "Unsupported file type. Choose a supported file.",
+  "Direct_upload_1": "Choose a nonempty file up to 10 MB.",
+  "Direct_upload_2": "Upload expired. Retry with the file.",
+  "Direct_upload_3": "Upload cancelled.",
+  "Direct_upload_4": "Upload interrupted. Check your connection and retry.",
+  "Direct_upload_5": "Upload timed out. Retry with a stable connection.",
+  "Direct_upload_6": "Cloudinary rejected the upload. Retry or contact support.",
+  "Direct_upload_7": "Connection interrupted. Check the latest status before retrying.",
+  "Direct_upload_8": "The firewall blocked the request. Contact support.",
+  "Direct_upload_9": "Upload intent expired, already used or unavailable. Select the file again.",
+  "Direct_upload_10": "Cloudinary asset does not match the authorized upload.",
+  "Direct_upload_11": "Cloudinary verification or private download failed. Retry or contact the administrator.",
+  "Direct_upload_12": "Unsupported file type or import operation.",
+  "Direct_upload_13": "Upload limit reached. Wait a minute before retrying.",
+  "Direct_upload_14": "Private file retrieval failed after retries. Upload again or check Cloudinary delivery permissions.",
+  "Direct_upload_15": "Save the CSV in UTF-8 and retry.",
+  "Direct_upload_16": "Request cancelled. Reload to check whether the upload finished."
 }

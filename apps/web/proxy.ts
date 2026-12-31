@@ -55,7 +55,7 @@ export function proxy(request: NextRequest) {
     "font-src 'self' data:",
     "frame-src 'self' blob:",
     "worker-src 'self' blob:",
-    "connect-src 'self'" +
+    "connect-src 'self' https://api.cloudinary.com" +
       (process.env.NODE_ENV === "development" ? " ws: wss:" : ""),
   ].join("; ");
   const headers = new Headers(request.headers);

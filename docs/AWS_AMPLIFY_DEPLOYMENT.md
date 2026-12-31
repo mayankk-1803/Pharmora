@@ -1,5 +1,11 @@
 # Phase 03 | Pharmora on Amplify Hosting
 
+## Signed upload release
+
+Follow the [backend rollout](AWS_DEPLOYMENT.md) first. Rebuild and redeploy Next.js with the existing API origin and firewall rules. Keep CrossSiteScripting_BODY enabled. No WAF exclusions, CORS changes, new Amplify variables or storage secrets are required. Ensure custom response headers preserve connect-src https://api.cloudinary.com alongside self. Keep img-src and font-src unchanged. The application bundles local fonts. No Poppins or Google Fonts reference was found in source. If a live violation persists, inspect the initiating stylesheet, cached deployment and injected scripts before changing CSP.
+
+After release, verify a legitimate XLSX in the live Smart Import flow reaches review. Network traffic should show same-origin JSON intent and completion requests surrounding one direct raw upload. Check that no binary or Base64 file enters the proxy. Do not apply inventory changes to check transport. Confirm cancel, duplicate resume, expiry, private document isolation, website eligibility, Hindi and mobile behavior in staging. Do not include signed fields or private URLs in diagnostics.
+
 Local preparation only. No AWS resources have been created in this phase. Follow these steps only after deployment approval.
 
 ## Frontend-only staging on AWS Amplify Gen 3

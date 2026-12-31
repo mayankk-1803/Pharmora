@@ -1,4 +1,5 @@
 "use client";
+import { UploadProgress } from "./upload-progress";
 import { confirmAction } from "@/app/confirmation";
 import { PortraitCrop } from "./portrait-crop";
 import { Zoom } from "../_site/gallery";
@@ -347,8 +348,7 @@ function Picker({
           await request<FileInfo>(path + "/" + slot, "POST", form, {
             replace: current?.id,
             signal: cancel.current.signal,
-            onProgress:
-              website || certificate || portrait ? progress : undefined,
+            onProgress: progress,
           }),
         );
         progress(undefined);
@@ -399,7 +399,7 @@ function Picker({
           : website && action === "upload"
             ? (hindi
                 ? "अपलोड विफल। फिर कोशिश करें। "
-                : "Upload failed. Try again. ") + message(e)
+                : "Upload failed. Try again. ") + ui(message(e))
             : message(e),
       );
       return false;
@@ -621,7 +621,7 @@ function Picker({
               )}
             </div>
           )}
-          {file && (!website || !busy) && (
+          {file && !busy && (
             <div className="flex gap-2 mt-3 items-center flex-wrap">
               {preview && !website && !portrait && !certificate && (
                 <Image
@@ -672,24 +672,7 @@ function Picker({
           {ui(error)}
         </p>
       )}
-      {percent != null && (
-        <label className="grid gap-1">
-          {percent === 100
-            ? website
-              ? hindi
-                ? "वेबसाइट चित्र तैयार हो रहा है…"
-                : "Preparing website image…"
-              : hindi
-                ? "निजी फ़ाइल संसाधित हो रही है…"
-                : "Processing private upload…"
-            : ui("Upload") + " · " + percent + "%"}
-          <progress
-            className="w-full accent-primary"
-            value={percent === 100 ? undefined : percent}
-            max={100}
-          />
-        </label>
-      )}
+      <UploadProgress value={percent} cancel={() => cancel.current?.abort()} />
       <p role="status">
         {busy ? (percent == null ? ui("Working…") : null) : ui(notice)}
       </p>

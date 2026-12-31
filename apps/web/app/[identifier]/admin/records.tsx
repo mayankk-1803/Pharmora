@@ -1,11 +1,12 @@
 "use client";
+import { UploadProgress } from "./upload-progress";
 import { confirmAction } from "@/app/confirmation";
 import { useCopy, useIndia } from "@/i18n/copy";
 
 import { Pencil, Save } from "lucide-react";
 import { RecordVisibility } from "./website-preview/display";
 import { useEditor } from "./use-editor";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Button, Card } from "@pharmora/ui";
 import { FileBadge, Plus, Search, Star } from "lucide-react";
 import { useSearchParams } from "next/navigation";
@@ -427,6 +428,7 @@ function photo(r: Entry) {
 function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
   const ui = useCopy();
 
+  const cancel = useRef<AbortController | null>(null);
   const { request } = useOwner();
   const [file, pick] = useState<File>(),
     [progress, percent] = useState<number>();
@@ -468,6 +470,7 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
       if (file && !row) {
         const body = new FormData();
         body.append("file", file);
+        cancel.current = new AbortController();
         try {
           await request(
             k +
@@ -477,7 +480,7 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
               (k === "licences" ? "certificate" : "photo"),
             "POST",
             body,
-            { onProgress: percent },
+            { onProgress: percent, signal: cancel.current.signal },
           );
         } catch (e) {
           open(
@@ -486,7 +489,7 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
             (hindi
               ? "रिकॉर्ड सहेजा गया। चित्र फिर अपलोड करें। "
               : "Record saved. Retry the image in Manage documents. ") +
-              message(e),
+              ui(message(e)),
           );
           return;
         }
@@ -502,7 +505,7 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
   }
   return (
     <Block title={ui(label(k)) + ui(" information")}>
-      <form onSubmit={validate(submit, fail)}>
+      <form onSubmit={(event) => validate(submit, fail)(event)}>
         <fieldset disabled={busy}>
           <datalist id="licence-categories">
             {categories.map((v) => (
@@ -570,13 +573,6 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
                   </Button>
                 </div>
               )}
-              {progress !== undefined && (
-                <progress
-                  aria-label={ui("Upload")}
-                  max={100}
-                  value={progress}
-                />
-              )}
             </div>
           )}
           {Boolean(error) && (
@@ -608,6 +604,10 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
             </Button>
           </div>
         </fieldset>
+        <UploadProgress
+          value={progress}
+          cancel={() => cancel.current?.abort()}
+        />
       </form>
       {row && (
         <Uploads

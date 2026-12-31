@@ -32,7 +32,8 @@ import { CatalogueModule, InventoryModule } from "../inventory/module";
 import { RedisModule } from "../redis/redis";
 import { parse, type Owner } from "../management/scope";
 import type { Upload } from "../media/files";
-import { UploadCapacity } from "../media/module";
+import { UploadIntents } from "../media/intents";
+import { MediaModule, UploadCapacity } from "../media/module";
 import { limit } from "./extract";
 import { action, approval, edit, fields, mapping, modes } from "./mapping";
 import { Imports, queue } from "./service";
@@ -60,7 +61,37 @@ const download = (data: Buffer, name: string) =>
 @TenantRoles("PHARMACY_OWNER")
 @Controller("pharmacies/:adminCode/imports")
 class ImportController {
-  constructor(private service: Imports) {}
+  constructor(
+    private service: Imports,
+    private intents: UploadIntents,
+  ) {}
+  @Post("upload/:mode/intent")
+  intent(
+    @Member() o: Owner,
+    @Param("mode") mode: string,
+    @Body() body: unknown,
+  ) {
+    return this.intents.issue(
+      o,
+      "import/" + parse(modes, mode),
+      "import",
+      body,
+    );
+  }
+  @Post("upload/:mode/complete")
+  @UseInterceptors(UploadCapacity)
+  complete(
+    @Member() o: Owner,
+    @Param("mode") mode: string,
+    @Body() body: unknown,
+  ) {
+    return this.intents.finish(
+      o,
+      "import/" + parse(modes, mode),
+      body,
+      (file, id, repeat) => this.service.upload(o, mode, file, id, repeat),
+    );
+  }
   @Post("upload/:mode")
   @ApiOperation({ summary: "Stage a private inventory document" })
   @ApiParam({ name: "mode", enum: modes.options })
@@ -184,6 +215,7 @@ class ImportController {
 @Module({
   imports: [
     StoreModule,
+    MediaModule,
     CatalogueModule,
     InventoryModule,
     RedisModule,

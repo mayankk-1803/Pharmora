@@ -27,6 +27,8 @@ export const imports = new Schema(
       ],
     },
     claim: String,
+    sourceHash: { type: String, select: false },
+    repeatOf: Schema.Types.ObjectId,
     revision: count,
     totalRows: count,
     validRows: count,
@@ -48,6 +50,7 @@ imports.index(
   { ...keys, claim: 1 },
   { unique: true, partialFilterExpression: { claim: { $type: "string" } } },
 );
+imports.index({ ...keys, sourceHash: 1, createdAt: -1 });
 imports.index({ createdAt: 1, status: 1 });
 imports.index({ status: 1, updatedAt: 1 });
 export const errors = new Schema(
@@ -65,7 +68,14 @@ export const errors = new Schema(
 );
 errors.index({ ...keys, importId: 1, rowNumber: 1 }, { unique: true });
 export const staging = new Schema(
-  { ...scope, importId: id, source: Buffer, review: String, expiresAt: Date },
+  {
+    ...scope,
+    importId: id,
+    intentId: Schema.Types.ObjectId,
+    source: Buffer,
+    review: String,
+    expiresAt: Date,
+  },
   opts,
 );
 staging.index({ ...keys, importId: 1 }, { unique: true });

@@ -34,6 +34,7 @@ import {
   InputError,
 } from "../management/scope";
 import { MediaModule, UploadCapacity } from "../media/module";
+import { UploadIntents } from "../media/intents";
 import { Cloud } from "../media/cloud";
 import { inspect, imageLimit, type Upload } from "../media/files";
 import { presets, restore, readable, saveDto, resetDto } from "./design";
@@ -63,6 +64,10 @@ class Studio {
       .lean();
     if (!site) throw new NotFoundException();
     return { ...o.scope, _id: site.themeId };
+  }
+  async purpose(o: Owner, input: string) {
+    const slot = parse(z.enum(slots), input);
+    return "theme/" + (await this.target(o))._id + "/" + slot;
   }
   async current(o: Owner): Promise<Draft> {
     const row = await this.db.themes.findOne(await this.target(o)).lean();
@@ -210,7 +215,37 @@ const body = (schema: typeof saveDto | typeof resetDto) => {
 @TenantRoles("PHARMACY_OWNER")
 @Controller("pharmacies/:adminCode/theme")
 class StudioController {
-  constructor(private studio: Studio) {}
+  constructor(
+    private studio: Studio,
+    private intents: UploadIntents,
+  ) {}
+  @Post("images/:slot/intent")
+  async intent(
+    @CurrentOwner() o: Owner,
+    @Param("slot") slot: string,
+    @Body() body: unknown,
+  ) {
+    return this.intents.issue(
+      o,
+      await this.studio.purpose(o, slot),
+      "image",
+      body,
+    );
+  }
+  @Post("images/:slot/complete")
+  @UseInterceptors(UploadCapacity)
+  async complete(
+    @CurrentOwner() o: Owner,
+    @Param("slot") slot: string,
+    @Body() body: unknown,
+  ) {
+    return this.intents.finish(
+      o,
+      await this.studio.purpose(o, slot),
+      body,
+      (file) => this.studio.upload(o, slot, file),
+    );
+  }
   @Get("presets")
   @ApiOperation({ summary: "Available theme defaults" })
   list() {
