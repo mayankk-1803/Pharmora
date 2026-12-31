@@ -5,8 +5,9 @@ import { useCopy } from "@/i18n/copy";
 import { useEffect, useState, type ReactNode } from "react";
 import { CurtainLink as Link } from "@/app/transitions";
 import { Plus, Moon, Sun, ShieldCheck } from "lucide-react";
-import { Button, useTheme, Skeleton } from "@pharmora/ui";
-import { api, destination, type Profile } from "./(auth)/client";
+import { LoadingLayout } from "@/app/loading-layout";
+import { Button, useTheme } from "@pharmora/ui";
+import { AccessDenied, api, destination, type Profile } from "./(auth)/client";
 export function Shell({ children }: { children: ReactNode }) {
   const ui = useCopy();
 
@@ -62,7 +63,6 @@ export function Private<T>({
 }) {
   const ui = useCopy();
 
-  const [hidden, conceal] = useState(false);
   const [state, set] = useState<{ profile: Profile; data: T }>(),
     [error, fail] = useState("");
   useEffect(() => {
@@ -90,28 +90,23 @@ export function Private<T>({
         }
         const data = await api(path, "GET", undefined, true, p.id);
         if (live && n === sequence) {
-          conceal(false);
           fail("");
           set((prev) =>
             setup && prev?.profile.id === p.id ? prev : { profile: p, data },
           );
         }
-      } catch {
+      } catch (e) {
         if (live && n === sequence) {
-          set(undefined);
+          if (e instanceof AccessDenied) set(undefined);
           fail("Unable to access this page. Check your account or try again.");
         }
       }
     }
     void load();
     function restore(e: PageTransitionEvent) {
-      if (e.persisted) location.reload();
+      if (e.persisted) check();
     }
     function check() {
-      if (dashboard) {
-        sequence++;
-        conceal(true);
-      }
       if (document.visibilityState === "visible") void load();
     }
     if (dashboard) window.addEventListener("workspace-update", load);
@@ -126,17 +121,13 @@ export function Private<T>({
   }, [path, setup, dashboard]);
   if (dashboard && state)
     return (
-      <div hidden={hidden} key={state.profile.id}>
-        {children(state.data, state.profile)}
-      </div>
+      <div key={state.profile.id}>{children(state.data, state.profile)}</div>
     );
   if (dashboard && !error)
     return (
       <main role="status" className="p-6 grid gap-6 lg:ml-64">
         <span className="sr-only">{ui("Loading dashboard")}</span>
-        <Skeleton className="h-20" />
-        <Skeleton className="h-36" />
-        <Skeleton className="h-96" />
+        <LoadingLayout header path="dashboard" />
       </main>
     );
   return (
@@ -156,7 +147,7 @@ export function Private<T>({
           </Link>
         </div>
       ) : (
-        <Skeleton className="h-64" />
+        <LoadingLayout path="profile" />
       )}
     </Shell>
   );

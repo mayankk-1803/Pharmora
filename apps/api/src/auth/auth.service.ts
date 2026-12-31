@@ -6,6 +6,7 @@ import {
   ConflictException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { clock, recentActivity, sessionScope } from "./idle";
 import { Types } from "mongoose";
 import { verify } from "@node-rs/argon2";
 import jwt from "jsonwebtoken";
@@ -153,12 +154,14 @@ export class AuthService {
     r: Request,
     family = random(),
     expiresAt = future(this.settings.refresh),
+    lastActivityAt = new Date(),
   ) {
     const raw = random();
     const session = await this.db.sessions.create({
       userId,
       tokenHash: digest(raw),
       sessionFamilyId: family,
+      lastActivityAt,
       expiresAt,
       userAgent: (r.get("user-agent") || "")
         .replace(/[^a-zA-Z0-9 ._()/;-]/g, "")
@@ -220,6 +223,11 @@ export class AuthService {
         expiresAt: { $gt: new Date() },
       });
       if (!old) return null;
+      if (
+        r.get("x-session-scope") &&
+        r.get("x-session-scope") !== sessionScope(old.sessionFamilyId)
+      )
+        throw new ConflictException();
       const id = old.userId.toString();
       if (old.revokedAt) {
         if (old.replacedBySessionId) {
@@ -235,6 +243,12 @@ export class AuthService {
         }
         return null;
       }
+      if (clock(old).deadline <= Date.now()) {
+        old.revokedAt = new Date();
+        await old.save();
+        res.setHeader("X-Pharmora-Idle", "expired");
+        return null;
+      }
       if (!(await this.db.users.exists({ _id: old.userId, ...active })))
         return null;
       const next = await this.session(
@@ -242,6 +256,7 @@ export class AuthService {
         r,
         old.sessionFamilyId,
         old.expiresAt,
+        old.lastActivityAt ?? old.createdAt,
       );
       old.revokedAt = new Date();
       old.replacedBySessionId = new Types.ObjectId(next.sid);
@@ -254,10 +269,28 @@ export class AuthService {
     }
     this.set(res, result);
   }
+  async activity(i: Identity) {
+    const now = new Date();
+    const row = await this.db.sessions
+      .findOneAndUpdate(
+        {
+          _id: i.sessionId,
+          userId: i.id,
+          ...live(),
+          ...recentActivity(now.getTime()),
+        },
+        { $max: { lastActivityAt: now } },
+        { new: true },
+      )
+      .select("sessionFamilyId lastActivityAt createdAt expiresAt")
+      .lean();
+    if (!row) throw new UnauthorizedException();
+    return clock(row);
+  }
   async sessions(i: Identity) {
     return (
       await this.db.sessions
-        .find({ userId: i.id, ...live() })
+        .find({ userId: i.id, ...live(), ...recentActivity() })
         .select("userAgent createdAt expiresAt")
         .sort({ createdAt: -1 })
     ).map((s) => ({

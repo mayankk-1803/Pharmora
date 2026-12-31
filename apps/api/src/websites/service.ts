@@ -132,13 +132,14 @@ export class WebsiteService {
       ...(onlyPrimary ? { _id: primary } : {}),
     };
     const model = this.db[kind];
-    // Older public derivatives predate approval IDs. Newly approved images
+    // Older public derivatives predate approval IDs. Reviewed private images
     // always receive a fresh ID and require inclusion in the chosen version.
     const snapshot =
       approvals === undefined
         ? {}
         : {
             $or: [
+              { slot: "website", credentialApproval: "website" },
               { credentialApproval: { $exists: false } },
               { credentialApproval: { $in: approvals } },
             ],
@@ -151,7 +152,7 @@ export class WebsiteService {
         ...scope,
         kind,
         phase: "ATTACHED",
-        slot: staff ? "photo" : "certificate",
+        slot: { $in: ["website", staff ? "photo" : "certificate"] },
         publicThumbnail: { $type: "string" },
       });
       if (owners.length) {
@@ -198,7 +199,7 @@ export class WebsiteService {
           .find({
             ...scope,
             kind,
-            slot: staff ? "photo" : "certificate",
+            slot: { $in: ["website", staff ? "photo" : "certificate"] },
             phase: "ATTACHED",
             ...snapshot,
             owner: { $in: rows.map((r) => r._id) },
@@ -212,7 +213,7 @@ export class WebsiteService {
         (i) =>
           [
             String(i.owner),
-            compact
+            compact && staff
               ? (thumbnail(i.publicSmall) ?? thumbnail(i.publicThumbnail))
               : (thumbnail(i.publicThumbnail) ?? thumbnail(i.publicSmall)),
           ] as const,
@@ -456,7 +457,7 @@ export class WebsiteService {
           scope,
           "licences",
           primary,
-          { limit: 2 },
+          { limit: 1 },
           false,
           true,
           approvals,

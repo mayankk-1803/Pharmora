@@ -5,7 +5,7 @@ export const modes: Record<Mode, string> = {
   UPDATE: "Update catalogue details",
   ADD: "Add to existing stock",
   BATCH: "Create batches",
-  RECONCILE: "Reconcile physical counts",
+  RECONCILE: "Correct stock quantity",
 };
 export function useGuide(mode: Mode) {
   const { hindi } = useIndia();

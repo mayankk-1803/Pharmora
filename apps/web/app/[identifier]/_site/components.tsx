@@ -1,4 +1,5 @@
 "use client";
+import { DirectoryVisual } from "./directory-visual";
 import styles from "./website.module.css";
 import { Pill, Users, CalendarDays } from "lucide-react";
 import { Zoom } from "./gallery";
@@ -413,24 +414,60 @@ export function Credential({
 }) {
   const ui = useCopy();
   const { day } = useIndia();
+  const frame = (
+    <div data-record-image={r.name ? "portrait" : "document"}>
+      {r.photo ? (
+        <Zoom
+          src={r.photo}
+          label={r.name || r.category || ui("Drug licences")}
+        />
+      ) : (
+        <DirectoryVisual page={r.name ? "pharmacist" : "licence"} />
+      )}
+    </div>
+  );
   return (
     <ExpandingCard
       home
       credential
       code={(r.name ? "team" : "licence") + index}
       label={r.name || r.category || ui("Details")}
-      className="p-5 grid gap-3 content-start"
-    >
-      <div className="flex gap-3 items-center">
-        {r.name ? (
-          <Portrait person={r.name} src={r.photo} />
-        ) : r.photo ? (
-          <div className="w-20 shrink-0">
-            <Zoom src={r.photo} label={r.category || ui("Drug licences")} />
+      className="p-5 flex flex-col gap-3"
+      summary={
+        <>
+          <div data-record-summary="">
+            {frame}
+            <div className="min-w-0 grid gap-2">
+              {" "}
+              <h3 className="text-lg font-bold">{r.name || r.category}</h3>
+              {r.name ? (
+                <p>
+                  {[r.qualification, r.designation, r.state]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              ) : (
+                <p>{[r.authority, ui(r.status)].filter(Boolean).join(" · ")}</p>
+              )}
+              {r.number && (
+                <p>
+                  {ui(r.name ? "Registration" : "Licence number")} · {r.number}
+                </p>
+              )}
+              {!r.name && (
+                <p>
+                  {ui(r.validity === "RENEWAL" ? "Renewal due" : "Validity")} ·{" "}
+                  {day(r.due) ||
+                    ui(r.validity === "NONE" ? "No date specified" : "Unknown")}
+                </p>
+              )}
+            </div>
           </div>
-        ) : (
-          <Shield size={25} className="text-primary" />
-        )}
+        </>
+      }
+    >
+      <div data-record-summary="">
+        {frame}
         <div>
           <h3 className="font-bold text-lg">{r.name || r.category}</h3>
           {r.primary && (
@@ -480,16 +517,12 @@ export function Credential({
 }
 export function Featured({ items }: { items: WebMedicine[] }) {
   const [filter, select] = useState("");
-  const { hindi, date } = useIndia();
+  const { hindi } = useIndia();
   const categories = Array.from(
     new Set(items.map((m) => m.category).filter(Boolean)),
   );
   const active = categories.includes(filter) ? filter : "";
   const results = items.filter((m) => !active || m.category === active);
-  const update = results
-    .map((m) => m.lastUpdate)
-    .filter((t): t is string => !!t && Number.isFinite(Date.parse(t)))
-    .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
   return (
     <>
       {categories.length > 1 && (
@@ -510,16 +543,8 @@ export function Featured({ items }: { items: WebMedicine[] }) {
           ))}
         </div>
       )}
-      {update && (
-        <small>
-          {hindi
-            ? "दिखाई गई दवाओं का नवीनतम अपडेट"
-            : "Latest update among these medicines"}{" "}
-          · {date(update)} IST
-        </small>
-      )}
       <div aria-live="polite">
-        <Medicines items={results} source={items} />
+        <Medicines items={results.slice(0, 8)} source={items} />
       </div>
     </>
   );
@@ -532,8 +557,6 @@ export function Medicines({
   source?: WebMedicine[];
 }) {
   const ui = useCopy();
-  const india = useIndia();
-
   return (
     <>
       <p className="text-secondary text-sm">
@@ -549,79 +572,143 @@ export function Medicines({
         </Card>
       ) : (
         <div
-          data-medicines=""
+          data-home-grid=""
           className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3"
         >
           {items.map((m, i) => (
-            <ExpandingCard
-              home
-              code={"medicine" + source.indexOf(m)}
-              previous={i > 0}
-              next={i + 1 < items.length}
-              label={m.name}
+            <HomeMedicineCard
               key={m.name + m.form + i}
-              className="p-5 flex flex-col gap-3"
-            >
-              <div className="flex gap-2 justify-between flex-wrap items-center">
-                <span className="text-xs font-semibold text-secondary">
-                  {m.category} · {m.form}
-                </span>
-                <span
-                  className={
-                    "rounded-full text-xs font-semibold py-1 px-3 " +
-                    (m.status === "IN_STOCK"
-                      ? "bg-emerald-100 text-emerald-900"
-                      : m.status === "LOW_STOCK"
-                        ? "bg-amber-100 text-amber-900"
-                        : "bg-muted")
-                  }
-                >
-                  {ui(m.status.replaceAll("_", " "))}
-                </span>
-              </div>
-              <div>
-                <h3 className="text-xl font-bold">{m.name}</h3>
-                <p>{m.generic}</p>
-              </div>
-              <details>
-                <summary className="font-semibold text-sm py-2">
-                  {ui("Details")}
-                </summary>
-                <p className="text-sm whitespace-pre-line">
-                  {m.composition
-                    .split("\n")
-                    .map((line) =>
-                      line
-                        .split("|")
-                        .map((v) => v.trim())
-                        .join(" "),
-                    )
-                    .join("\n")}
-                </p>
-                <p className="text-sm text-secondary">{m.manufacturer}</p>
-                <p className="text-sm">
-                  {[
-                    m.packaging,
-                    m.baseUnit,
-                    m.content,
-                    m.stripSize && m.stripSize + ui(" per strip"),
-                    m.boxSize &&
-                      m.boxSize * (m.stripSize ?? 1) + ui(" per box"),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-              </details>
-              <p className="pt-3 border-t mt-auto text-xs text-secondary">
-                {ui("Last stock update ·")}{" "}
-                {m.lastUpdate
-                  ? india.date(m.lastUpdate) + ui(" IST")
-                  : ui("Not recorded")}
-              </p>
-            </ExpandingCard>
+              m={m}
+              i={i}
+              items={items}
+              source={source}
+            />
           ))}
         </div>
       )}
     </>
+  );
+}
+
+function HomeMedicineCard({
+  m,
+  i,
+  items,
+  source,
+}: {
+  m: WebMedicine;
+  i: number;
+  items: WebMedicine[];
+  source: WebMedicine[];
+}) {
+  const ui = useCopy(),
+    india = useIndia();
+  const strength = m.composition
+    .split("\n")
+    .map((line) => line.split("|").slice(1).join(" ").trim())
+    .filter(Boolean)
+    .join(" + ");
+  const summary = (
+    <>
+      <div className="flex gap-2 justify-between flex-wrap items-center">
+        <span className="text-xs font-semibold text-secondary">
+          {m.category} · {m.form}
+        </span>
+        <span
+          className={
+            "rounded-full text-xs font-semibold py-1 px-3 " +
+            (m.status === "IN_STOCK"
+              ? "bg-emerald-100 text-emerald-900"
+              : m.status === "LOW_STOCK"
+                ? "bg-amber-100 text-amber-900"
+                : "bg-muted")
+          }
+        >
+          {ui(m.status.replaceAll("_", " "))}
+        </span>
+      </div>
+      <div>
+        <h3 className="text-xl font-bold">{m.name}</h3>
+        <p>
+          {m.generic || m.composition.replaceAll("|", " ")}
+          {m.generic && strength && " · " + strength}
+        </p>
+      </div>
+      {m.lastUpdate && (
+        <p className="pt-3 border-t mt-auto text-xs text-secondary">
+          {ui("Last stock update ·")}{" "}
+          {m.lastUpdate
+            ? india.date(m.lastUpdate) + ui(" IST")
+            : ui("Not recorded")}
+        </p>
+      )}
+    </>
+  );
+  return (
+    <ExpandingCard
+      home
+      code={"medicine" + source.indexOf(m)}
+      previous={i > 0}
+      next={i + 1 < items.length}
+      label={m.name}
+      summary={summary}
+      className="p-5 flex flex-col gap-3"
+    >
+      <div className="flex gap-2 justify-between flex-wrap items-center">
+        <span className="text-xs font-semibold text-secondary">
+          {m.category} · {m.form}
+        </span>
+        <span
+          className={
+            "rounded-full text-xs font-semibold py-1 px-3 " +
+            (m.status === "IN_STOCK"
+              ? "bg-emerald-100 text-emerald-900"
+              : m.status === "LOW_STOCK"
+                ? "bg-amber-100 text-amber-900"
+                : "bg-muted")
+          }
+        >
+          {ui(m.status.replaceAll("_", " "))}
+        </span>
+      </div>
+      <div>
+        <h3 className="text-xl font-bold">{m.name}</h3>
+        <p>{m.generic}</p>
+      </div>
+      <details>
+        <summary className="font-semibold text-sm py-2">
+          {ui("Details")}
+        </summary>
+        <p className="text-sm whitespace-pre-line">
+          {m.composition
+            .split("\n")
+            .map((line) =>
+              line
+                .split("|")
+                .map((v) => v.trim())
+                .join(" "),
+            )
+            .join("\n")}
+        </p>
+        <p className="text-sm text-secondary">{m.manufacturer}</p>
+        <p className="text-sm">
+          {[
+            m.packaging,
+            m.baseUnit,
+            m.content,
+            m.stripSize && m.stripSize + ui(" per strip"),
+            m.boxSize && m.boxSize * (m.stripSize ?? 1) + ui(" per box"),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      </details>
+      <p className="pt-3 border-t mt-auto text-xs text-secondary">
+        {ui("Last stock update ·")}{" "}
+        {m.lastUpdate
+          ? india.date(m.lastUpdate) + ui(" IST")
+          : ui("Not recorded")}
+      </p>
+    </ExpandingCard>
   );
 }

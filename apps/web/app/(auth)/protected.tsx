@@ -39,20 +39,16 @@ export function Protected() {
         }
       } catch {
         if (active && current === generation) {
-          set(undefined);
-          list([]);
           fail("Unable to access this page. Please sign in again.");
         }
       }
     }
     void load();
     function restore(e: PageTransitionEvent) {
-      if (e.persisted) location.reload();
+      if (e.persisted) recheck();
     }
     function recheck() {
       if (document.visibilityState === "visible") {
-        set(undefined);
-        list([]);
         void load();
       }
     }

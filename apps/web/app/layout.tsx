@@ -1,3 +1,5 @@
+import { SessionMonitor } from "./session-monitor";
+import { Suspense } from "react";
 import { CurtainTransition } from "./transitions";
 import { Feedback } from "./feedback";
 import { headers } from "next/headers";
@@ -53,6 +55,9 @@ export default async function Layout({
             <Feedback />
             <Interactions />
             <CurtainTransition />
+            <Suspense fallback={null}>
+              <SessionMonitor />
+            </Suspense>
             {children}
           </NextIntlClientProvider>
         </ThemeProvider>

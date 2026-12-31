@@ -1,6 +1,8 @@
 "use client";
+import { confirmAction } from "@/app/confirmation";
+import { message } from "../controls";
 import { useSearchParams } from "next/navigation";
-import { swashTab } from "@/app/transitions";
+import { CurtainLink as Link, swashTab } from "@/app/transitions";
 import { useCopy, useIndia } from "@/i18n/copy";
 
 import { useEffect, useState } from "react";
@@ -60,13 +62,46 @@ function Results({
   const ui = useCopy();
   const india = useIndia();
 
-  const { data } = useOwner();
+  const { data, request } = useOwner();
+  const [changing, lock] = useState(false),
+    [feedback, say] = useState("");
   const search = new URLSearchParams();
   for (const [k, v] of Object.entries(params))
     if (v !== "") search.set(k, String(v));
-  const { value, pending } = useResource<StockPage<Medicine | InventoryItem>>(
-    (catalogue ? "medicines" : "inventory") + "?" + search,
-  );
+  const { value, pending, reload } = useResource<
+    StockPage<Medicine | InventoryItem>
+  >((catalogue ? "medicines" : "inventory") + "?" + search);
+  async function visibility(item: InventoryItem) {
+    if (changing) return;
+    lock(true);
+    say("");
+    try {
+      if (
+        !item.visible &&
+        !(await confirmAction(
+          item.medicine.name +
+            " · " +
+            ui(
+              "Show medicine details and availability publicly? Exact quantities and costs stay private.",
+            ),
+          { label: ui("Show on website") },
+        ))
+      )
+        return;
+      await request("website/medicines", "PATCH", {
+        visible: !item.visible,
+        rows: [{ id: item.id, version: item.version }],
+      });
+      say(ui("Display preferences saved."));
+      notifyMedia(data.pharmacy.adminCode);
+      refreshDashboard();
+      reload();
+    } catch (e) {
+      say(message(e));
+    } finally {
+      lock(false);
+    }
+  }
   if (!value) return pending;
   if (!value.items.length)
     return (
@@ -82,6 +117,7 @@ function Results({
     );
   return (
     <>
+      {feedback && <p role="status">{feedback}</p>}
       <div className="min-w-0">
         <table
           aria-label={ui(catalogue ? "Catalogue" : "Inventory")}
@@ -180,6 +216,21 @@ function Results({
                       <Button variant="ghost" onClick={view}>
                         {ui("Details")}
                       </Button>
+                      {item &&
+                        !item.archivedAt &&
+                        data.role === "PHARMACY_OWNER" && (
+                          <Button
+                            variant="ghost"
+                            disabled={changing}
+                            onClick={() => void visibility(item)}
+                          >
+                            {ui(
+                              item.visible
+                                ? "Hide from website"
+                                : "Show on website",
+                            )}
+                          </Button>
+                        )}
                       {!data.permissions?.includes(
                         row.archivedAt || !item ? "manage" : "adjust",
                       ) ? null : row.archivedAt ? (
@@ -187,16 +238,32 @@ function Results({
                           {ui("Restore")}
                         </Button>
                       ) : item ? (
-                        <Button
-                          className="px-3"
-                          onClick={() =>
-                            item.tracked
-                              ? view()
-                              : open({ kind: "move", item, type: "STOCK_IN" })
-                          }
-                        >
-                          {ui("Add Stock")}
-                        </Button>
+                        <>
+                          <Button
+                            className="px-3"
+                            onClick={() =>
+                              item.tracked
+                                ? view()
+                                : open({ kind: "move", item, type: "STOCK_IN" })
+                            }
+                          >
+                            {ui("Add Stock")}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            onClick={() =>
+                              item.tracked
+                                ? view()
+                                : open({
+                                    kind: "move",
+                                    item,
+                                    type: "STOCK_OUT",
+                                  })
+                            }
+                          >
+                            {ui("Reduce stock")}
+                          </Button>
+                        </>
                       ) : !m.linked ? (
                         <Button
                           className="px-3"
@@ -227,7 +294,7 @@ function Results({
 export default function Inventory() {
   const ui = useCopy();
 
-  const { data } = useOwner();
+  const { data, base } = useOwner();
   const s = data.metrics.inventory;
   const manage = data.permissions?.includes("manage"),
     adjust = data.permissions?.includes("adjust");
@@ -264,7 +331,11 @@ export default function Inventory() {
       warningDays: q.get("warningDays") ?? "",
     }));
   const [search, type] = useState(q.get("q") ?? ""),
-    [notice, tell] = useState(""),
+    [notice, tell] = useState(
+      q.get("stock") === "add"
+        ? "Choose Add Stock on an item, then select a batch if tracked."
+        : "",
+    ),
     [revision, reload] = useState(0);
   useEffect(() => {
     const id = setTimeout(
@@ -292,9 +363,9 @@ export default function Inventory() {
   function change(k: keyof typeof defaults, v: string) {
     set({ ...params, page: 1, [k]: v });
   }
-  function saved(id: string) {
+  function saved(id: string, next?: Edit, partial = false) {
     notifyMedia(data.pharmacy.adminCode);
-    open(undefined);
+    open(next);
     reload((n) => n + 1);
     refreshDashboard();
     if (edit?.kind === "medicine") {
@@ -310,11 +381,13 @@ export default function Inventory() {
       set({ ...params, page: 1 });
     }
     tell(
-      edit?.kind === "move"
-        ? "Movement recorded."
-        : edit?.kind === "state"
-          ? "Record status updated."
-          : "Changes saved.",
+      partial
+        ? "Saved. Open the record to continue adding stock."
+        : edit?.kind === "move"
+          ? "Movement recorded."
+          : edit?.kind === "state"
+            ? "Record status updated."
+            : "Changes saved.",
     );
   }
   const metrics = [
@@ -329,7 +402,7 @@ export default function Inventory() {
   return (
     <div className="stock-workspace grid min-w-0 gap-5 wrap-anywhere">
       <Title
-        title={ui("Medicine Inventory")}
+        title={ui("Medicines & Inventory")}
         subtitle={ui("Manage your catalogue, stock and batch expiry.")}
       >
         <div className="flex gap-2 flex-wrap">
@@ -349,6 +422,14 @@ export default function Inventory() {
             <PackagePlus size={18} />
             {ui("Add Stock")}
           </Button>
+          {data.role === "PHARMACY_OWNER" && (
+            <Link
+              className="inline-flex items-center min-h-11 px-3 underline"
+              href={base + "/imports"}
+            >
+              {ui("Import medicines")}
+            </Link>
+          )}
           <Button disabled={!manage} onClick={() => open({ kind: "medicine" })}>
             <Plus size={18} />
             {ui("Add Medicine")}
@@ -450,6 +531,7 @@ export default function Inventory() {
                   </span>
                   <input
                     id="stock-search"
+                    autoFocus={q.get("stock") === "add"}
                     autoComplete="off"
                     type="search"
                     className={control}
@@ -553,6 +635,7 @@ export default function Inventory() {
       )}
       {edit && (edit.kind === "move" ? adjust : manage) && (
         <Editor
+          key={edit.kind}
           vault={vault}
           queued={() => {
             changed((n) => n + 1);

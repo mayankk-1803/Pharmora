@@ -75,38 +75,145 @@ export function Uploads({
 }) {
   const ui = useCopy();
 
+  const { hindi } = useIndia();
   const slots = path.startsWith("medicines")
     ? ["photo"]
     : path.startsWith("profile")
       ? ["logo"]
       : path.startsWith("licences")
-        ? ["certificate", "renewal", "support"]
-        : ["photo", "registration", "qualification", "renewal", "support"];
+        ? ["website", "certificate", "renewal", "support"]
+        : [
+            "website",
+            "photo",
+            "registration",
+            "qualification",
+            "renewal",
+            "support",
+          ];
   const [files, set] = useState(initial);
+  const [adding, add] = useState(false),
+    [selected, pick] = useState("");
+  const credentials = slots.includes("website");
+  const types: Record<string, string> = hindi
+    ? {
+        certificate: "लाइसेंस प्रमाणपत्र",
+        renewal: "नवीनीकरण दस्तावेज़",
+        support: "सहायक दस्तावेज़",
+        registration: "पंजीकरण प्रमाणपत्र",
+        qualification: "योग्यता प्रमाणपत्र",
+        photo: "निजी फ़ोटो",
+      }
+    : {
+        certificate: "Licence certificate",
+        renewal: "Renewal document",
+        support: "Supporting document",
+        registration: "Registration certificate",
+        qualification: "Qualification certificate",
+        photo: "Private photograph",
+      };
+  const unused = slots.filter(
+    (k) => k !== "website" && !files.some((f) => f.slot === k),
+  );
+  function picker(slot: string) {
+    const current = files.find((f) => f.slot === slot);
+    if (readonly && !current) return null;
+    return (
+      <Picker
+        key={slot}
+        privateLabel={credentials ? types[slot] : undefined}
+        legacy={
+          slot === "website" && !current
+            ? files.find(
+                (f) =>
+                  f.slot ===
+                  (path.startsWith("licences/") ? "certificate" : "photo"),
+              )?.id
+            : undefined
+        }
+        {...{ path, name, slot, current, readonly, recordVersion }}
+        update={(v) => {
+          set((old) => [
+            ...old.filter((x) => x.slot !== slot),
+            ...(v ? [v] : []),
+          ]);
+          if (slot !== "website") {
+            add(false);
+            pick("");
+          }
+          refreshDashboard();
+        }}
+      />
+    );
+  }
   return (
-    <section className="grid gap-3">
-      <p className="flex items-center gap-2 text-secondary">
-        <LockKeyhole size={16} />
-        {ui("Private files · changes save immediately")}
-      </p>
-      {slots.map((slot) => {
-        const current = files.find((f) => f.slot === slot);
-        if (readonly && !current) return null;
-        return (
-          <Picker
-            key={slot}
-            recordVersion={recordVersion}
-            {...{ path, name, slot, current, readonly }}
-            update={(v) => {
-              set((old) => [
-                ...old.filter((x) => x.slot !== slot),
-                ...(v ? [v] : []),
-              ]);
-              refreshDashboard();
-            }}
-          />
-        );
-      })}
+    <section className="grid gap-3 min-w-0">
+      {credentials ? (
+        <>
+          {picker("website")}
+          <details className="rounded-xl border p-4 min-w-0">
+            <summary className="cursor-pointer font-semibold">
+              <LockKeyhole size={16} className="inline mr-2" />
+              {hindi
+                ? "निजी दस्तावेज़ (वैकल्पिक)"
+                : "Private Documents (Optional)"}{" "}
+              · {files.filter((f) => f.slot !== "website").length}
+            </summary>
+            <p className="my-3 text-sm">
+              {hindi
+                ? "ये दस्तावेज़ सुरक्षित रखे जाते हैं और वेबसाइट पर नहीं दिखते। फ़ार्मेसी तैयारी में दस्तावेज़ों की जाँच होती है।"
+                : "These documents are stored securely and are not visible on your website. Pharmacy Readiness checks for supporting evidence."}
+            </p>
+            {slots
+              .filter((k) => k !== "website" && files.some((f) => f.slot === k))
+              .map(picker)}
+            {!readonly && unused.length > 0 && (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    add(!adding);
+                    pick("");
+                  }}
+                >
+                  {adding
+                    ? ui("Cancel")
+                    : hindi
+                      ? "दस्तावेज़ जोड़ें"
+                      : "Add Document"}
+                </Button>
+                {adding && (
+                  <>
+                    <select
+                      className="border rounded-xl p-3 bg-card w-full"
+                      aria-label={hindi ? "दस्तावेज़ का प्रकार" : "Document type"}
+                      value={selected}
+                      onChange={(e) => pick(e.target.value)}
+                    >
+                      <option value="">
+                        {hindi ? "दस्तावेज़ चुनें" : "Choose document type"}
+                      </option>
+                      {unused.map((k) => (
+                        <option key={k} value={k}>
+                          {types[k]}
+                        </option>
+                      ))}
+                    </select>
+                    {selected && picker(selected)}
+                  </>
+                )}
+              </>
+            )}
+          </details>
+        </>
+      ) : (
+        <>
+          <p className="text-secondary">
+            {ui("Private files · changes save immediately")}
+          </p>
+          {slots.map(picker)}
+        </>
+      )}
     </section>
   );
 }
@@ -114,14 +221,18 @@ function Picker({
   path,
   name,
   slot,
+  privateLabel,
+  legacy,
+  recordVersion,
   current,
   update,
-  recordVersion,
   readonly,
 }: {
   path: string;
   name: string;
   slot: string;
+  privateLabel?: string;
+  legacy?: string;
   current?: FileInfo;
   update: (v?: FileInfo) => void;
   readonly: boolean;
@@ -144,14 +255,23 @@ function Picker({
   const preview = usePreview(
     file?.type.startsWith("image/") ? file : undefined,
   );
-  const picture = slot === "logo" || slot === "photo";
+  const website = slot === "website";
+  const prepare = useRef(false);
+  const [editing, edit] = useState(false);
+  const [revision, refresh] = useState(0);
+  const picture = website || slot === "logo" || slot === "photo";
   const max = picture ? 5 : 10,
     src = current ? path + "/" + current.id : undefined;
-  function select(f?: File) {
+  function select(f?: File, immediate = false) {
     fail("");
     info("");
     choose(undefined);
+    edit(false);
     if (!f) return;
+    if (!f.size) {
+      fail("Empty file.");
+      return;
+    }
     if (f.size > max * 1024 * 1024) {
       shakeOnError(input.current);
       fail("File exceeds " + max + " MB.");
@@ -174,22 +294,32 @@ function Picker({
       return;
     }
     choose(f);
+    if (immediate) void act("upload", false, f);
   }
   async function act(
-    action: "download" | "upload" | "remove",
+    action: "download" | "upload" | "remove" | "hide" | "show",
     confirmed = false,
+    fileOverride?: File,
   ) {
     if (busy) return;
     if (action === "remove" && !confirmed) {
-      await confirmAction(ui("Remove") + ui(" this private file?"), {
-        hold: true,
-        label: ui("Remove"),
-        run: () => act("remove", true),
-      });
+      await confirmAction(
+        website
+          ? hindi
+            ? "वेबसाइट चित्र हटाएँ?"
+            : "Remove website image?"
+          : ui("Remove") + ui(" this private file?"),
+        {
+          hold: true,
+          label: ui("Remove"),
+          run: () => act("remove", true),
+        },
+      );
       return;
     }
     if (
       action === "upload" &&
+      !website &&
       current &&
       !(await confirmAction(ui("Replace") + ui(" this private file?")))
     )
@@ -209,27 +339,56 @@ function Picker({
         setTimeout(() => URL.revokeObjectURL(link.href), 10000);
         return;
       }
-      if (action === "upload" && file) {
+      if (action === "upload" && (fileOverride || file)) {
         const form = new FormData();
-        form.append("file", file);
+        form.append("file", fileOverride ?? file!);
         cancel.current = new AbortController();
         update(
           await request<FileInfo>(path + "/" + slot, "POST", form, {
             replace: current?.id,
             signal: cancel.current.signal,
-            onProgress: certificate || portrait ? progress : undefined,
+            onProgress:
+              website || certificate || portrait ? progress : undefined,
           }),
         );
         progress(undefined);
-        info(ui("Uploaded privately."));
+        info(
+          website
+            ? hindi
+              ? "चित्र अपडेट हुआ।"
+              : "Image updated successfully."
+            : ui("Uploaded privately."),
+        );
         tick.mark();
-        await new Promise((resolve) => setTimeout(resolve, 650));
+      } else if (action === "hide" && !src && legacy) {
+        await request("website/image-preview", "PATCH", {
+          asset: legacy,
+          kind: path.split("/")[0],
+          recordVersion,
+          boxes: [],
+          action: "revoke",
+        });
+        refresh((v) => v + 1);
+        refreshDashboard();
+      } else if ((action === "hide" || action === "show") && src) {
+        await request(src + "/" + action, "PATCH");
+        refresh((v) => v + 1);
+        refreshDashboard();
+        info(
+          action === "show"
+            ? hindi
+              ? "सेटिंग सहेजी गई।"
+              : "Visibility updated."
+            : hindi
+              ? "वेबसाइट से छिपाया गया।"
+              : "Hidden from website.",
+        );
       } else if (action === "remove" && src) {
         await request(src, "DELETE");
         update();
         info(ui("File removed."));
       }
-      if (certificate || portrait)
+      if (website || certificate || portrait)
         notifyMedia(data.pharmacy.adminCode, data.pharmacy.slug);
       choose(undefined);
       if (input.current) input.current.value = "";
@@ -237,7 +396,11 @@ function Picker({
       fail(
         cancel.current?.signal.aborted
           ? "Request cancelled. Reload to check whether the upload finished."
-          : message(e),
+          : website && action === "upload"
+            ? (hindi
+                ? "अपलोड विफल। फिर कोशिश करें। "
+                : "Upload failed. Try again. ") + message(e)
+            : message(e),
       );
       return false;
     } finally {
@@ -248,7 +411,11 @@ function Picker({
   }
   return (
     <div
-      className="rounded-2xl border p-4 min-w-0"
+      className={
+        privateLabel
+          ? "py-3 border-t min-w-0"
+          : "rounded-2xl border p-4 min-w-0"
+      }
       onDragOver={(e) => {
         e.preventDefault();
         if (!readonly && !busy) e.currentTarget.dataset.drop = "";
@@ -260,51 +427,62 @@ function Picker({
         if (!busy && !readonly) select(e.dataTransfer.files[0]);
       }}
     >
-      {(portrait || certificate) && (
+      {privateLabel && (
+        <strong className="flex gap-2">
+          <LockKeyhole size={16} />
+          {privateLabel}
+        </strong>
+      )}
+      {website && (
         <div className="grid gap-2">
-          <h3 className="font-bold text-lg">
-            {ui(certificate ? "Licence image" : "Profile photo")}
+          <h3 className="font-bold">
+            {hindi ? "वेबसाइट चित्र" : "Website image"}
           </h3>
-          {!current ? (
-            <p>{hindi ? "कोई चित्र अपलोड नहीं किया गया" : "No image uploaded"}</p>
-          ) : (
-            !readonly && <CredentialState key={current.id} asset={current.id} />
+          <p className="text-sm">
+            {hindi
+              ? "सार्वजनिक रिकॉर्ड पर यह चित्र सभी को दिखेगा। केवल अनुमति प्राप्त चित्र अपलोड करें। निजी विवरण पहले हटा दें।"
+              : "This image will be visible to visitors on your pharmacy website. Upload only with permission. Remove private details first."}
+          </p>
+          {(current || legacy) && !readonly && (
+            <CredentialState
+              key={(current?.id ?? legacy!) + revision}
+              asset={current?.id ?? legacy!}
+              toggle={(show) => act(show ? "show" : "hide")}
+              path={src}
+              busy={busy}
+            />
           )}
         </div>
-      )}
-      {current && !readonly && (certificate || portrait) && !file && (
-        <ImageReview
-          key={current.id}
-          asset={current.id}
-          recordVersion={recordVersion}
-          busy={busy}
-          kind={portrait ? "pharmacists" : "licences"}
-        />
       )}
       {current && !readonly && path.startsWith("medicines/") && (
         <ImageReview key={current.id} asset={current.id} kind="medicines" />
       )}
       <div className="flex items-center flex-wrap gap-3">
-        {(picture || (certificate && current?.mime !== "application/pdf")) && (
+        {!website && !privateLabel && picture && (
           <Avatar name={name} path={src} />
         )}
-        <strong className="capitalize">
-          {slot === "support" ? ui("Supporting document") : slot}
-        </strong>
+        {!website && !privateLabel && (
+          <strong className="capitalize">{slot}</strong>
+        )}
         {current && (
           <>
-            <span>
-              {current.filename} · {Math.ceil(current.bytes / 1024)} {ui("KB")}
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => act("download")}
-            >
-              <Download size={16} />
-              {ui("Download")}
-            </Button>
+            {(!website || readonly) && (
+              <>
+                <span>
+                  {current.filename} · {Math.ceil(current.bytes / 1024)}{" "}
+                  {ui("KB")}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => act("download")}
+                >
+                  <Download size={16} />
+                  {ui("Download")}
+                </Button>
+              </>
+            )}
             {!readonly && (
               <Button
                 type="button"
@@ -313,7 +491,11 @@ function Picker({
                 onClick={() => act("remove")}
               >
                 <Trash2 size={16} />
-                {ui("Remove")}
+                {website
+                  ? hindi
+                    ? "चित्र हटाएँ"
+                    : "Remove Image"
+                  : ui("Remove")}
               </Button>
             )}
           </>
@@ -321,45 +503,84 @@ function Picker({
       </div>
       {!readonly && (
         <>
-          <label className="mt-3 block p-3 text-xs text-secondary rounded-xl bg-background border border-dashed cursor-pointer">
-            {(certificate || portrait) && (
-              <strong className="block mb-1 text-sm text-primary">
-                {current
-                  ? hindi
-                    ? "चित्र बदलें"
-                    : "Replace image"
-                  : portrait
+          {!file && (
+            <div className="flex flex-wrap gap-2 items-center">
+              <Button
+                type="button"
+                variant={website ? "default" : "ghost"}
+                disabled={busy}
+                onClick={() => {
+                  prepare.current = false;
+                  input.current?.click();
+                }}
+              >
+                {website
+                  ? current
                     ? hindi
-                      ? "फ़ोटो अपलोड करें"
-                      : "Upload photograph"
+                      ? "चित्र बदलें"
+                      : "Change Image"
                     : hindi
-                      ? "प्रमाणपत्र अपलोड करें"
-                      : "Upload certificate"}
-              </strong>
-            )}
-            {ui("Choose or drop")}{" "}
-            {picture
-              ? ui("JPEG, PNG or WebP")
-              : certificate
-                ? "PDF, JPEG, PNG, WebP"
-                : ui("PDF, JPEG or PNG")}{" "}
-            {ui("· up to")} {max} {ui("MB")}
-            <input
-              ref={input}
-              aria-label={ui("Choose ") + slot}
-              type="file"
-              disabled={busy}
-              accept={
-                picture
-                  ? ".jpg,.jpeg,.webp,.png"
-                  : certificate
-                    ? ".pdf,.jpg,.jpeg,.png,.webp"
-                    : ".pdf,.jpg,.jpeg,.png"
-              }
-              className="block max-w-full mt-2 file:bg-muted file:text-foreground file:rounded-lg file:p-2 file:mr-2"
-              onChange={(e) => select(e.target.files?.[0])}
-            />
-          </label>
+                      ? "चित्र अपलोड करें"
+                      : "Upload Image"
+                  : current
+                    ? ui("Replace")
+                    : ui("Choose or drop")}
+              </Button>
+              {website && (
+                <button
+                  className="underline text-sm min-h-11"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    prepare.current = true;
+                    input.current?.click();
+                  }}
+                >
+                  {path.startsWith("licences/")
+                    ? hindi
+                      ? "अपलोड से पहले छिपाएँ"
+                      : "Redact before upload"
+                    : hindi
+                      ? "अपलोड से पहले काटें"
+                      : "Crop before upload"}
+                </button>
+              )}
+              {!current && (
+                <small>
+                  {picture
+                    ? "JPEG, PNG, WebP"
+                    : certificate
+                      ? "PDF, JPEG, PNG, WebP"
+                      : "PDF, JPEG, PNG"}{" "}
+                  · {max} MB
+                </small>
+              )}
+            </div>
+          )}
+          <input
+            ref={input}
+            aria-label={
+              website
+                ? hindi
+                  ? "वेबसाइट चित्र चुनें"
+                  : "Choose website image"
+                : ui("Choose ") + slot
+            }
+            type="file"
+            disabled={busy}
+            accept={
+              picture
+                ? ".jpg,.jpeg,.webp,.png"
+                : certificate
+                  ? ".pdf,.jpg,.jpeg,.png,.webp"
+                  : ".pdf,.jpg,.jpeg,.png"
+            }
+            hidden
+            onChange={(e) => {
+              select(e.target.files?.[0], website && !prepare.current);
+              e.target.value = "";
+            }}
+          />
           {portrait && current && !file && src && (
             <button
               className="underline my-2"
@@ -384,17 +605,25 @@ function Picker({
               {hindi ? "मौजूदा फ़ोटो काटें" : "Crop current photograph"}
             </button>
           )}
-          {preview && (portrait || certificate) && (
+          {!busy && preview && (website || portrait || certificate) && (
             <div className="max-w-xs mt-3">
               <Zoom src={preview} label={ui("Selected preview")} />
-              {portrait && !busy && (
-                <PortraitCrop src={preview} apply={select} />
+              {website && path.startsWith("licences/") && !busy ? (
+                <LicenceMask
+                  src={preview}
+                  open={editing}
+                  toggle={edit}
+                  apply={select}
+                />
+              ) : (
+                (website || portrait) &&
+                !busy && <PortraitCrop src={preview} apply={select} />
               )}
             </div>
           )}
-          {file && (
+          {file && (!website || !busy) && (
             <div className="flex gap-2 mt-3 items-center flex-wrap">
-              {preview && !portrait && !certificate && (
+              {preview && !website && !portrait && !certificate && (
                 <Image
                   unoptimized
                   src={preview}
@@ -409,11 +638,17 @@ function Picker({
                 busy={busy && percent == null && !tick.success}
                 success={tick.success}
                 type="button"
-                disabled={busy}
+                disabled={busy || editing || (website && !preview)}
                 onClick={() => act("upload")}
               >
                 <Upload size={16} />
-                {current ? ui("Replace") : ui("Upload")}
+                {website
+                  ? hindi
+                    ? "वेबसाइट चित्र अपलोड करें"
+                    : "Upload Website Image"
+                  : current
+                    ? ui("Replace")
+                    : ui("Upload")}
               </AnimatedButton>
               <Button
                 type="button"
@@ -440,9 +675,13 @@ function Picker({
       {percent != null && (
         <label className="grid gap-1">
           {percent === 100
-            ? hindi
-              ? "निजी फ़ाइल संसाधित हो रही है…"
-              : "Processing private upload…"
+            ? website
+              ? hindi
+                ? "वेबसाइट चित्र तैयार हो रहा है…"
+                : "Preparing website image…"
+              : hindi
+                ? "निजी फ़ाइल संसाधित हो रही है…"
+                : "Processing private upload…"
             : ui("Upload") + " · " + percent + "%"}
           <progress
             className="w-full accent-primary"
@@ -458,82 +697,208 @@ function Picker({
   );
 }
 
-function CredentialState({ asset }: { asset: string }) {
-  const { base } = useOwner(),
+function CredentialState({
+  asset,
+  toggle,
+  path,
+  busy,
+}: {
+  asset: string;
+  toggle: (visible: boolean) => void;
+  path?: string;
+  busy: boolean;
+}) {
+  const { request } = useOwner(),
     { hindi } = useIndia();
   const t = (en: string, hi: string) => (hindi ? hi : en);
   const labels = {
     private: t("Uploaded — Private", "अपलोड किया गया — निजी"),
-    awaiting: t("Approved — Awaiting publication", "स्वीकृत — प्रकाशन लंबित"),
+    awaiting: t(
+      "Image saved — publish your website to make it visible",
+      "स्वीकृत — प्रकाशन लंबित",
+    ),
     published: t(
-      "Published — Publicly visible",
+      "Visible on your website",
       "प्रकाशित — सार्वजनिक रूप से दिखाई देता है",
     ),
     hidden: t("Hidden from website", "वेबसाइट से छिपा हुआ"),
   };
-  const { value, pending, reload } = useResource<{
+  const { value, pending } = useResource<{
     status: keyof typeof labels;
-    approved: boolean;
-    eligible: boolean;
     src?: string;
+    eligible: boolean;
   }>("website/credential-status/" + asset);
+  const [hidden, setHidden] = useState<Blob>();
+  const preview = usePreview(hidden);
   useEffect(() => {
-    window.addEventListener("focus", reload);
-    return () => window.removeEventListener("focus", reload);
-  }, [reload]);
+    if (!value || value.src || !path) return;
+    let live = true;
+    request<Blob>(path, "GET", undefined, { binary: true })
+      .then((blob) => {
+        if (live) setHidden(blob);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [value, path, request]);
   if (!value) return pending;
+  if (!path && !value.src) return null;
+  const image = value.src || preview;
   return (
-    <div className="rounded-xl bg-muted p-4 grid gap-3 text-sm">
-      <strong role="status">{labels[value.status]}</strong>
-      {value.src && (
-        <div className="max-w-48">
-          <Zoom
-            src={value.src}
-            label={t("Approved image preview", "स्वीकृत चित्र का पूर्वावलोकन")}
-          />
+    <div className="flex items-center gap-4 flex-wrap">
+      {image && (
+        <div className="w-28">
+          <Zoom src={image} label={t("Preview image", "चित्र देखें")} />
         </div>
       )}
-      {!value.eligible ? (
-        <a
-          className="underline"
-          href={
-            base + "/website-preview?display=credentials#display-credentials"
-          }
-        >
-          {value.approved
-            ? t(
-                "Check active status and validity dates before sharing.",
-                "साझा करने से पहले सक्रिय स्थिति और वैधता जाँचें।",
-              )
-            : t(
-                "Approve the record in Display preferences first.",
-                "पहले प्रदर्शन प्राथमिकताओं में रिकॉर्ड स्वीकृत करें।",
-              )}
-        </a>
-      ) : value.status === "awaiting" ? (
-        <a className="underline" href={base + "/publishing"}>
-          {t(
-            "Review and publish this update",
-            "बदलाव की समीक्षा करें और प्रकाशित करें",
-          )}
-        </a>
-      ) : (
-        value.status !== "published" && (
+      <div className="grid gap-1 text-sm">
+        <strong role="status">{labels[value.status]}</strong>
+        <label className="flex gap-2 items-center min-h-11">
+          <input
+            type="checkbox"
+            role="switch"
+            className="size-5 accent-primary"
+            checked={!!value.src}
+            disabled={busy}
+            onChange={(e) => toggle(e.target.checked)}
+          />
+          {t("Show on Website", "वेबसाइट पर दिखाएँ")}
+        </label>
+        {!value.eligible && value.src && (
           <p>
             {t(
-              "Review the private preview below, confirm permission and approve the image separately. Then publish the website update.",
-              "नीचे निजी पूर्वावलोकन देखें, अनुमति की पुष्टि करें और चित्र अलग से स्वीकृत करें। फिर वेबसाइट अपडेट प्रकाशित करें।",
+              "The record must be active, valid and public.",
+              "रिकॉर्ड सक्रिय, मान्य और सार्वजनिक होना चाहिए।",
             )}
           </p>
-        )
-      )}
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Flatten the selected mask locally. Repeating the action adds another mask.
+// The upload remains disabled while a rectangle is being positioned.
+function LicenceMask({
+  src,
+  open,
+  toggle,
+  apply,
+}: {
+  src: string;
+  open: boolean;
+  toggle: (v: boolean) => void;
+  apply: (file: File) => void;
+}) {
+  const { hindi } = useIndia();
+  const [box, set] = useState([10, 10, 45, 10]),
+    [failed, fail] = useState(false);
+  const image = useRef<HTMLImageElement>(null);
+  const [x, y, w, h] = box;
+  function mask() {
+    const img = image.current;
+    if (!img?.naturalWidth) {
+      fail(true);
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    const factor = Math.min(
+      1,
+      1440 / Math.max(img.naturalWidth, img.naturalHeight),
+    );
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * factor));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * factor));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      fail(true);
+      return;
+    }
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#111";
+    ctx.fillRect(
+      (canvas.width * x) / 100 - 2,
+      (canvas.height * y) / 100 - 2,
+      (canvas.width * w) / 100 + 4,
+      (canvas.height * h) / 100 + 4,
+    );
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        fail(true);
+        return;
+      }
+      if (image.current === img)
+        apply(new File([blob], "redacted.png", { type: "image/png" }));
+    }, "image/png");
+  }
+  return (
+    <div className="grid gap-3">
       <button
         type="button"
-        className="justify-self-start underline"
-        onClick={reload}
+        className="underline min-h-11"
+        onClick={() => toggle(!open)}
       >
-        {t("Refresh status", "स्थिति रीफ़्रेश करें")}
+        {open
+          ? hindi
+            ? "बदलाव रद्द करें"
+            : "Discard rectangle"
+          : hindi
+            ? "निजी विवरण छिपाएँ"
+            : "Redact private details"}
       </button>
+      {open && (
+        <>
+          <div className="relative">
+            <Image
+              unoptimized
+              ref={image}
+              src={src}
+              alt={hindi ? "चित्र का पूर्वावलोकन" : "Mask preview"}
+              width={1440}
+              height={1440}
+              className="block w-full h-auto"
+            />
+            <span
+              className="absolute bg-black"
+              style={{
+                left: x + "%",
+                top: y + "%",
+                width: Math.min(100 - x, w) + "%",
+                height: Math.min(100 - y, h) + "%",
+              }}
+            />
+          </div>
+          {(hindi
+            ? ["बायाँ", "ऊपर", "चौड़ाई", "ऊँचाई"]
+            : ["Left", "Top", "Width", "Height"]
+          ).map((label, i) => (
+            <label key={i} className="grid gap-1">
+              {label}
+              <input
+                type="range"
+                min={i < 2 ? 0 : 1}
+                max={i < 2 ? 99 : 100}
+                value={box[i]}
+                onChange={(e) =>
+                  set(box.map((v, j) => (i === j ? e.target.valueAsNumber : v)))
+                }
+              />
+            </label>
+          ))}
+          <button
+            type="button"
+            className="border rounded-lg min-h-11"
+            onClick={mask}
+          >
+            {hindi ? "मास्क लागू करें" : "Apply opaque mask"}
+          </button>
+          {failed && (
+            <p role="alert">
+              {hindi ? "चित्र दोबारा चुनें।" : "Select the image again."}
+            </p>
+          )}
+        </>
+      )}
     </div>
   );
 }

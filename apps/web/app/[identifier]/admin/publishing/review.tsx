@@ -75,8 +75,7 @@ function Panel({
   const india = useIndia();
 
   const modal = useRef<HTMLDialogElement>(null);
-  const [opened, show] = useState(false),
-    [reviewed, accept] = useState(false);
+  const [opened, show] = useState(false);
   const [page, select] = useState<SitePage>("home"),
     [search, filter] = useState<Search>({});
   const params = query(page, search);
@@ -89,9 +88,9 @@ function Panel({
   const live = summary.status === "PUBLISHED",
     history = !!source;
   const action = history
-    ? "Restore version " + a.version
+    ? "Restore saved design"
     : live
-      ? "Publish updates"
+      ? "Update website"
       : "Publish website";
   const route = history
     ? "versions/" + source + "/rollback"
@@ -144,8 +143,8 @@ function Panel({
       <div className="flex gap-3 flex-wrap items-center justify-between">
         <h2 className="font-bold text-lg">
           {history
-            ? ui("Version ") + a.version + (a.current ? ui(" · Live") : "")
-            : ui("Publication readiness")}
+            ? ui("Saved design") + (a.current ? ui(" · Live") : "")
+            : ui("Website checklist")}
         </h2>
         {history && (
           <Button variant="ghost" onClick={clear}>
@@ -156,8 +155,7 @@ function Panel({
       {history && (
         <p className="text-sm text-secondary">
           {ui("Published")} {india.date(a.publishedAt!)}{" "}
-          {ui("· Studio revision")} {draft?.revision}
-          {ui(". Restoring creates a new version and keeps the saved draft.")}
+          {ui(". Restoring keeps your saved draft.")}
         </p>
       )}
       {draft && (
@@ -186,7 +184,7 @@ function Panel({
             }}
           >
             <Eye size={16} />
-            {ui("Review website")}
+            {ui("Preview website")}
           </Button>
         </div>
       )}
@@ -198,12 +196,16 @@ function Panel({
       {!data.value && data.pending}
       <p className="font-semibold" role="status">
         {a.ready
-          ? ui("Ready for owner review")
+          ? ui("Ready to publish")
           : blockers.length + ui(" blocking issues")}
       </p>
-      <ul className="text-sm">
-        {[...blockers, ...a.checks.filter((c) => c.required && c.ok)].map(item)}
-      </ul>
+      <ul className="text-sm">{blockers.map(item)}</ul>
+      <details>
+        <summary className="cursor-pointer text-sm font-semibold">
+          {ui("Complete")} · {a.checks.filter((c) => c.required && c.ok).length}
+        </summary>
+        <ul>{a.checks.filter((c) => c.required && c.ok).map(item)}</ul>
+      </details>
       <details>
         <summary className="cursor-pointer text-sm font-semibold">
           {ui("Recommendations (")}
@@ -239,7 +241,7 @@ function Panel({
                     "versions/" + source + "/revoke-image",
                     ui("Withdraw image approval?"),
                     ui(
-                      "This removes the image from every version that uses it. Upload a replacement in Studio to use it again.",
+                      "This removes the image from all saved designs. Upload a replacement in Studio to use it again.",
                     ),
                     { slot },
                   )
@@ -255,30 +257,9 @@ function Panel({
               </button>
             ),
         )}
-      {!a.current && (
-        <Button
-          disabled={!a.ready || !available || !reviewed || busy}
-          onClick={() =>
-            ask(
-              route,
-              ui(action) + "?",
-              ui("Make this design, text and selected images public at /") +
-                summary.slug +
-                ui(
-                  ". Current approved pharmacy information will appear across all four pages.",
-                ),
-              { review: a.review },
-            )
-          }
-        >
-          {ui(action)}
-        </Button>
-      )}
-      {!reviewed && !a.current && (
-        <p className="text-xs text-secondary">
-          {ui(
-            "Open the preview and confirm your review to enable publication.",
-          )}
+      {!a.current && a.ready && (
+        <p className="text-sm">
+          {ui("Open the preview to publish your changes.")}
         </p>
       )}
       <dialog
@@ -290,7 +271,7 @@ function Panel({
         <div className="flex gap-3 items-center p-3 flex-wrap border-b">
           <strong className="mr-auto">
             {ui("Private preview ·")}{" "}
-            {history ? ui("Version ") + a.version : ui("Saved draft")}
+            {history ? ui("Saved design") : ui("Saved draft")}
           </strong>
           <label className="sr-only" htmlFor="preview-page">
             {ui("Preview page")}
@@ -334,13 +315,22 @@ function Panel({
         {!a.current && (
           <div className="p-3 border-t flex justify-end">
             <Button
-              disabled={!available}
+              disabled={!a.ready || !available || busy}
               onClick={() => {
-                accept(true);
                 modal.current?.close();
+                ask(
+                  route,
+                  ui(action) + "?",
+                  ui("Make this design, text and selected images public at /") +
+                    summary.slug +
+                    ui(
+                      ". Current approved pharmacy information will appear across all four pages.",
+                    ),
+                  { review: a.review },
+                );
               }}
             >
-              {ui("I reviewed this website")}
+              {ui(action)}
             </Button>
           </div>
         )}

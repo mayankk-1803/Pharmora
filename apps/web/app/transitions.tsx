@@ -7,7 +7,7 @@ import {
   type TouchEvent,
   type MouseEvent,
 } from "react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import type { ComponentProps } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
@@ -105,6 +105,21 @@ export function curtain(
   go?: () => void,
   point = go ? origin(source) : { x: innerWidth / 2, y: innerHeight / 2 },
 ) {
+  if (
+    internal(path) ||
+    internal(location.pathname) ||
+    source.closest(".workspace") ||
+    path.startsWith("preview:") ||
+    path.startsWith("tab:") ||
+    (go && path === location.pathname)
+  ) {
+    stopSweep();
+    return false;
+  }
+  const pharmacy =
+    !!source.closest("[data-site][data-public]") ||
+    (!go && !!document.querySelector("[data-site][data-public]"));
+  const duration = pharmacy ? 0.15 : 0.19;
   if (go && sweep?.path === path) return true;
   const covered = sweep?.covered;
   stopSweep();
@@ -117,6 +132,13 @@ export function curtain(
   const exit = exitVector(source, point);
   const layer = document.createElement("div");
   layer.className = "navigation-curtain";
+  const site = source.closest("[data-site][data-public]");
+  if (site) {
+    const brand = getComputedStyle(site).getPropertyValue("--brand").trim();
+    if (CSS.supports("color", brand))
+      layer.style.backgroundColor =
+        "color-mix(in srgb," + brand + " 85%, var(--curtain))";
+  }
   layer.setAttribute("aria-hidden", "true");
   if (typeof layer.showPopover === "function") layer.popover = "manual";
   document.body.append(layer);
@@ -130,14 +152,14 @@ export function curtain(
   }
   let timer: number | undefined;
   let frame: number | undefined;
-  let observer: MutationObserver | undefined;
+
   let dispatched = false;
   function finish() {
     if (sweep !== swap) return;
     sweep = undefined;
     clearTimeout(timer);
     if (frame !== undefined) cancelAnimationFrame(frame);
-    observer?.disconnect();
+
     gsap.killTweensOf(layer);
     layer.remove();
   }
@@ -147,38 +169,12 @@ export function curtain(
     frame = requestAnimationFrame(() => {
       frame = undefined;
       if (sweep !== swap) return;
-      if (
-        Array.from(document.querySelectorAll("[data-route-loading]")).some(
-          (el) =>
-            !el.closest("dialog:not([open]),[hidden],[inert]") &&
-            el.getClientRects().length > 0,
-        )
-      ) {
-        if (!observer) {
-          observer = new MutationObserver(commit);
-          observer.observe(document.body, {
-            childList: true,
-            subtree: true,
-            attributes: true,
-            attributeFilter: [
-              "data-route-loading",
-              "hidden",
-              "open",
-              "inert",
-              "style",
-              "class",
-            ],
-          });
-        }
-        return;
-      }
-      observer?.disconnect();
       clearTimeout(timer);
       swap.ready = true;
       swap.covered = false;
       gsap.to(layer, {
         ...exit,
-        duration: timing.curtainExit / 1000,
+        duration: duration,
         ease: "power2.inOut",
         onComplete: finish,
       });
@@ -224,7 +220,7 @@ export function curtain(
       { clipPath: "circle(0" + at },
       {
         clipPath: "circle(" + radius + at,
-        duration: timing.curtainExpand / 1000,
+        duration: duration,
         ease: "power2.inOut",
         onComplete: navigate,
       },
@@ -233,35 +229,22 @@ export function curtain(
   return true;
 }
 
-// Capture before asynchronous step validation or saving moves the control.
-export function captureTab(
-  source: Element = activation?.target ??
-    document.activeElement ??
-    document.body,
-) {
-  const point = origin(source);
-  return (id: string, change: () => void) =>
-    swashTab(source, id, change, point);
+// Tabs update synchronously. The shared underline follows the selected tab.
+export function captureTab() {
+  return (_id: string, change: () => void) => change();
 }
-export function swashTab(
-  source: Element,
-  id: string,
-  change: () => void,
-  point = origin(source),
-) {
-  const target = "tab:" + id;
-  if (
-    !curtain(
-      source,
-      target,
-      () => {
-        flushSync(change);
-        ready(target);
-      },
-      point,
-    )
-  )
-    change();
+export function swashTab(_source: Element, _id: string, change: () => void) {
+  change();
+}
+
+function internal(path: string) {
+  return /^\/(?:[^/]+\/(?:admin|super-admin)|account|onboarding|super-admin)(?:\/|$)/.test(
+    path,
+  );
+}
+function PendingLink() {
+  const { pending } = useLinkStatus();
+  return pending ? <span hidden aria-hidden data-pending-link="" /> : null;
 }
 export function CurtainLink({
   onClick,
@@ -294,7 +277,12 @@ export function CurtainLink({
           return;
         const drawer = a.closest<HTMLDialogElement>("dialog[data-drawer]");
         const { pathname, hash, search } = a;
-        if (pathname === location.pathname) {
+        if (
+          pathname === location.pathname ||
+          hash ||
+          internal(pathname) ||
+          internal(location.pathname)
+        ) {
           drawer?.close();
           if (!hash && search === location.search && sweep?.path === pathname)
             event.preventDefault();
@@ -315,7 +303,12 @@ export function CurtainLink({
           drawer?.close();
         }
       }}
-    />
+    >
+      {props.children}
+      {props["aria-current"] !== undefined || props["aria-label"] ? (
+        <PendingLink />
+      ) : null}
+    </Link>
   );
 }
 export function themeWipe(button: HTMLElement, change: () => void) {
@@ -379,7 +372,7 @@ export function CurtainTransition() {
     motion.addEventListener("change", changeMotion);
     let invalid = false;
     function pop() {
-      if (route.current === location.pathname) {
+      if (internal(route.current) || route.current === location.pathname) {
         stopSweep();
         return;
       }

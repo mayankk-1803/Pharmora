@@ -65,6 +65,7 @@ export async function inspect(
   file: Upload,
   document: boolean,
   allowWebp = false,
+  imageSize = 640,
 ) {
   if (!file?.buffer?.length) throw invalid();
   const { buffer: data, originalname, mimetype: mime } = file;
@@ -107,8 +108,8 @@ export async function inspect(
       .timeout({ seconds: 10 })
       .rotate()
       .resize({
-        width: document ? 4096 : 640,
-        height: document ? 4096 : 640,
+        width: document ? 4096 : imageSize,
+        height: document ? 4096 : imageSize,
         fit: "inside",
         withoutEnlargement: true,
       })

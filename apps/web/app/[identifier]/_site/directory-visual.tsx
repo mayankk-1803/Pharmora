@@ -1,5 +1,6 @@
 "use client";
 
+import { ImagePlaceholder } from "@/app/loading-layout";
 import Image from "next/image";
 import { useState } from "react";
 import { Pill, FileText, Users } from "lucide-react";
@@ -33,13 +34,16 @@ export function DirectoryVisual({
   const [missing, setMissing] = useState(false);
   const fallback = defaults[page];
   const custom = approved && approved !== failed ? approved : undefined;
+  const [loaded, ready] = useState<string>();
   const Icon = fallback.icon;
   if (!custom && missing)
     return <Icon aria-hidden size={hero ? 96 : 70} strokeWidth={1.25} />;
   const label = hindi ? "केवल उदाहरण" : "Illustration";
   return (
     <>
+      {loaded !== (custom || fallback.src) && <ImagePlaceholder />}
       <Image
+        onLoad={() => ready(custom || fallback.src)}
         key={custom ? "approved" : fallback.src}
         unoptimized={!!custom}
         src={custom || fallback.src}

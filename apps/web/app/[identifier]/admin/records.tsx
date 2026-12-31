@@ -3,6 +3,7 @@ import { confirmAction } from "@/app/confirmation";
 import { useCopy, useIndia } from "@/i18n/copy";
 
 import { Pencil, Save } from "lucide-react";
+import { RecordVisibility } from "./website-preview/display";
 import { useEditor } from "./use-editor";
 import { useState } from "react";
 import { Button, Card } from "@pharmora/ui";
@@ -521,6 +522,7 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
           {!row && (
             <div className="my-4 grid gap-3">
               <label>
+                {hindi ? "निजी दस्तावेज़" : "Private document"} ·{" "}
                 {ui(k === "licences" ? "Licence image" : "Profile photo")} ·
                 JPEG, PNG, WebP · 5 MB
                 <input
@@ -641,14 +643,13 @@ function Detail({
   if (edit) return <Editor k={k} open={open} row={r} />;
   const action = async (act: string) => {
     if (
+      act !== "restore" &&
       !(await confirmAction(
         act === "set-primary"
           ? ui(
               "Set this person as primary and replace any previous designation?",
             )
-          : act === "restore"
-            ? ui("Restore this record?")
-            : ui("Archive this record and retain its documents?") +
+          : ui("Archive this record and retain its documents?") +
               (r.primary ? ui(" This clears the primary designation.") : ""),
       ))
     )
@@ -658,7 +659,7 @@ function Detail({
     try {
       await request(k + "/" + id + "/" + act, "POST", { version: r.version });
       refreshDashboard();
-      if (act === "set-primary") reload();
+      if (act === "set-primary" || act === "archive") reload();
       else
         open(
           "list",
@@ -696,10 +697,11 @@ function Detail({
           disabled={busy}
           onClick={() => action(r.archivedAt ? "restore" : "archive")}
         >
-          {r.archivedAt ? ui("Restore") : ui("Archive")}
+          {r.archivedAt ? ui("Restore record") : ui("Archive")}
         </Button>
       </div>
       {error && <p role="alert">{ui(error)}</p>}
+      {!r.archivedAt && <RecordVisibility kind={k} id={id} />}
       <div className="grid gap-5 xl:grid-cols-2 items-start">
         <Block title={r.fields.name}>
           <Indicator row={r} />

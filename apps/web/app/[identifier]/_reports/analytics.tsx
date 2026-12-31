@@ -1,6 +1,10 @@
 "use client";
+import { LoadingLayout } from "@/app/loading-layout";
 import dynamic from "next/dynamic";
-const Chart = dynamic(() => import("./charts"), { ssr: false });
+const Chart = dynamic(() => import("./charts"), {
+  ssr: false,
+  loading: () => <LoadingLayout path="analytics" />,
+});
 import { useEffect, useState } from "react";
 import { useCopy, useIndia } from "@/i18n/copy";
 import { useNow } from "next-intl";
@@ -290,7 +294,7 @@ export function Analytics({
           reduce={reduce}
         />
       ) : (
-        <p role="status">{ui("Loading records")}</p>
+        <LoadingLayout path="analytics" />
       )}
     </section>
   );

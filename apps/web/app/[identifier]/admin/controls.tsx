@@ -1,7 +1,7 @@
 "use client";
 import { confirmAction } from "@/app/confirmation";
 import { shakeOnError } from "@/app/action-motion";
-import { RevealText } from "../../motion";
+
 import { useCopy, useIndia } from "@/i18n/copy";
 
 import { motion } from "motion/react";
@@ -15,7 +15,8 @@ import {
 } from "react";
 import { CurtainLink as Link } from "@/app/transitions";
 import { ArrowLeft, RefreshCw } from "lucide-react";
-import { Button, Card, Skeleton } from "@pharmora/ui";
+import { LoadingLayout } from "@/app/loading-layout";
+import { Button, Card } from "@pharmora/ui";
 import { Workspace } from "./welcome";
 import { api, FieldError } from "../../(auth)/client";
 
@@ -108,7 +109,11 @@ export function useResource<T>(path: string) {
   const reload = useCallback(() => bump((v) => v + 1), []);
   const current = res?.path === path && res.n === n ? res : undefined;
   return {
-    value: current?.value,
+    value:
+      current?.value ??
+      (!current && res?.path === path && path.startsWith("dashboard/")
+        ? res.value
+        : undefined),
     reload,
     pending: current?.error ? (
       <div role="alert">
@@ -119,10 +124,7 @@ export function useResource<T>(path: string) {
         </Button>
       </div>
     ) : (
-      <div role="status">
-        <span className="sr-only">{ui("Loading records")}</span>
-        <Skeleton className="h-64" />
-      </div>
+      <LoadingLayout path={path} />
     ),
   };
 }
@@ -132,6 +134,7 @@ export function useDirty(dirty: boolean) {
   useEffect(() => {
     if (!dirty) return;
     function unload(e: BeforeUnloadEvent) {
+      if (document.documentElement.hasAttribute("data-signed-out")) return;
       e.preventDefault();
       e.returnValue = true;
     }
@@ -195,9 +198,7 @@ export function Title({
       </Link>
       <div className="flex flex-wrap justify-between items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            <RevealText>{ui(title)}</RevealText>
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight">{ui(title)}</h1>
           <p className="mt-2 text-secondary">{ui(subtitle)}</p>
         </div>
         {children}
@@ -266,6 +267,7 @@ export function Fields({
         '[aria-invalid="true"]',
       );
       if (field?.getAttribute("aria-invalid") === "true") {
+        field.closest("details")?.setAttribute("open", "");
         field.focus();
         shakeOnError(field);
       }
@@ -304,6 +306,8 @@ export function Fields({
                     {ui(
                       (
                         {
+                          Show: "Show on website",
+                          Hidden: "Hide from website",
                           EXPIRY: "Fixed expiry",
                           RENEWAL: "Retention / renewal",
                           NONE: "No specified expiry",
@@ -317,6 +321,11 @@ export function Fields({
             ) : type === "textarea" ? (
               <textarea
                 {...props}
+                placeholder={
+                  key === "composition"
+                    ? ui("Example: Paracetamol | 500 | mg")
+                    : undefined
+                }
                 rows={3}
                 onChange={(e) => change(key, e.target.value)}
               />

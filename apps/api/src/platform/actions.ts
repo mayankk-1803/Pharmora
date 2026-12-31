@@ -1,3 +1,4 @@
+import { recentActivity } from "../auth/idle";
 import { notifyEvent } from "../activity/events";
 import {
   Injectable,
@@ -29,6 +30,7 @@ export class Actions {
       !locked.matchedCount ||
       !(await this.db.sessions.exists({
         _id: actor.sessionId,
+        ...recentActivity(),
         userId: actor.id,
         revokedAt: null,
         expiresAt: { $gt: new Date() },

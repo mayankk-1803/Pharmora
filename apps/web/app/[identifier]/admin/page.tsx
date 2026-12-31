@@ -20,6 +20,7 @@ import { Widgets } from "./widgets";
 import { Counter } from "../../motion";
 import { Avatar } from "./uploads";
 import { ViewSite } from "./welcome";
+import { websiteState } from "./sections";
 import { useOwner, useResource } from "./controls";
 import { sections } from "./sections";
 const Chart = dynamic(() => import("../_reports/charts"), { ssr: false });
@@ -190,7 +191,7 @@ function Overview() {
       "staff?invitations=1",
     ],
     [
-      t("Publishing blockers", "प्रकाशन में बाधाएँ"),
+      ui("Website information needed"),
       publish.value?.checks?.filter((x) => x.required && !x.ok).length,
       "publishing",
     ],
@@ -240,12 +241,49 @@ function Overview() {
           </p>
           <h1>{p.name}</h1>
         </div>
-        <span className="badge">
-          {ui(data.website?.status ?? "Unavailable")}
-        </span>
-        <ViewSite />
-        {add}
+        <span className="badge">{ui(websiteState(data.website?.status))}</span>
       </div>
+      <section className="surface">
+        <h2>{ui("Quick actions")}</h2>
+        <div className="cluster">
+          {data.permissions?.includes("manage") && add}
+          {data.permissions?.includes("adjust") && (
+            <Link className="primary" href={inv + "?stock=add"}>
+              {ui("Add Stock")}
+            </Link>
+          )}
+          {[
+            ["imports", "Import medicines"],
+            ["profile", "Edit pharmacy"],
+            [
+              "publishing",
+              data.website?.status === "PUBLISHED"
+                ? "Update website"
+                : "Publish website",
+            ],
+          ].map(([path, title]) => (
+            <Link
+              className="min-h-11 inline-flex items-center underline underline-offset-4"
+              key={path}
+              href={base + "/" + path}
+            >
+              {ui(title)}
+            </Link>
+          ))}
+          {data.website?.status === "PUBLISHED" ? (
+            <a
+              className="min-h-11 inline-flex items-center underline"
+              target="_blank"
+              rel="noopener noreferrer"
+              href={data.website.publicPath}
+            >
+              {ui("View live website")}
+            </a>
+          ) : (
+            <ViewSite />
+          )}
+        </div>
+      </section>
       <div className="cluster">
         <div className="segments">
           {[
@@ -301,13 +339,12 @@ function Overview() {
         </Link>
       </div>
       <Widgets key={base + profile.id} scope={base + profile.id}>
-        {(a.count
-          ? [
-              [ui("Medicines"), a.count, inv],
-              [t("Available now", "अभी उपलब्ध"), a.inStock + a.low, inv],
-            ]
-          : []
-        )
+        {[
+          [ui("Medicines"), a.count, inv],
+          [t("Available now", "अभी उपलब्ध"), a.inStock + a.low, inv],
+          [ui("Low stock"), a.low, inv + "?filter=LOW_STOCK"],
+          [ui("Expiring soon"), a.soon, inv + "?filter=soon"],
+        ]
           .concat([
             [
               t("Website visits", "वेबसाइट विज़िट"),
@@ -315,7 +352,7 @@ function Overview() {
               base + "/analytics",
             ],
             [
-              ui("Compliance readiness"),
+              ui("Pharmacy Readiness"),
               score == null ? "—" : score + "%",
               base + "/compliance",
             ],

@@ -97,7 +97,15 @@ export function Overview({
               {s.overallScore ?? "—"}
             </strong>
             <span className="text-secondary">/ 100</span>
-            <h2 className="font-bold text-xl">{ui(s.readinessStatus)}</h2>
+            <h2 className="font-bold text-xl">
+              {ui(
+                s.unassessed
+                  ? "Missing information"
+                  : s.outstanding
+                    ? "Needs attention"
+                    : "Complete",
+              )}
+            </h2>
           </div>
           {s.overallScore !== null && (
             <progress
@@ -107,22 +115,28 @@ export function Overview({
               value={s.overallScore}
             />
           )}
-          <p>
-            {ui("Assessment coverage")}{" "}
-            <strong>{percent(s.assessmentCoverage)}</strong>
-          </p>
-          <p>
-            {india.number(s.satisfied)} {ui("of")} {india.number(s.applicable)}{" "}
-            {ui("applicable rules satisfied ·")} {s.excluded} {ui("excluded")}
-          </p>
-          {s.unassessed > 0 && (
-            <p className="font-semibold">
-              {s.unassessed}{" "}
-              {ui(
-                "rules could not be fully assessed. Review the missing evidence.",
-              )}
+          <details>
+            <summary className="cursor-pointer">
+              {ui("How readiness is calculated")}
+            </summary>
+            <p>
+              {ui("Assessment coverage")}{" "}
+              <strong>{percent(s.assessmentCoverage)}</strong>
             </p>
-          )}
+            <p>
+              {india.number(s.satisfied)} {ui("of")}{" "}
+              {india.number(s.applicable)} {ui("applicable rules satisfied ·")}{" "}
+              {s.excluded} {ui("excluded")}
+            </p>
+            {s.unassessed > 0 && (
+              <p className="font-semibold">
+                {s.unassessed}{" "}
+                {ui(
+                  "rules could not be fully assessed. Review the missing evidence.",
+                )}
+              </p>
+            )}
+          </details>
           {filter && (
             <p className="text-secondary">
               {ui("Last saved assessment ·")}{" "}
@@ -133,10 +147,10 @@ export function Overview({
         <div className="grid gap-3">
           <Stats
             items={[
-              ["Critical findings", s.critical],
+              ["Urgent", s.critical],
               ["Recommendations", s.outstanding],
               ["Upcoming dates", s.upcoming],
-              ["Unassessed rules", s.unassessed],
+              ["Missing information", s.unassessed],
             ]}
           />
           <p className="text-sm text-secondary">
@@ -202,45 +216,71 @@ export function Overview({
     </>
   );
 }
+const nextSteps: Record<string, string> = {
+  ADDRESS: "Complete your pharmacy address",
+  CONTACT: "Check your business contact number",
+  LICENCE_ACTIVE: "Add or activate a drug licence",
+  STAFF_ACTIVE: "Add or activate a pharmacist",
+  LICENCE_SOON: "Your licence needs renewal soon",
+  STAFF_SOON: "Your pharmacist registration needs renewal soon",
+  LICENCE_PAST: "Update your overdue licence",
+  STAFF_PAST: "Update the overdue pharmacist registration",
+  EXPIRED: "Check expired stock",
+  EXPIRING: "Check stock expiring soon",
+  PRIMARY: "Choose your primary pharmacist",
+};
 export function Issue({ row: r }: { row: Finding }) {
+  const state =
+    r.ruleCode === "EXPIRED"
+      ? "Expired"
+      : r.ruleCode === "EXPIRING" || r.ruleCode.endsWith("_SOON")
+        ? "Expiring soon"
+        : r.status === "UNABLE_TO_ASSESS"
+          ? "Missing information"
+          : "Needs attention";
+  const destination =
+    r.path === "website-preview"
+      ? "website-preview?display=credentials"
+      : r.path === "inventory" && r.ruleCode === "EXPIRED"
+        ? "inventory?filter=expired"
+        : r.path === "inventory" && r.ruleCode === "EXPIRING"
+          ? "inventory?filter=soon"
+          : r.path;
   const india = useIndia();
   const ui = useCopy();
 
   const { base } = useOwner();
   return (
-    <details
-      className="border rounded-2xl bg-card px-4 py-4"
-      open={r.severity === "CRITICAL"}
-    >
-      <summary className="cursor-pointer">
+    <article className="border rounded-2xl bg-card px-4 py-4">
+      <div>
         <Badge risk={r.severity} />{" "}
-        <strong className="ml-1">{ui(r.title)}</strong>
+        <strong className="ml-1">{ui(nextSteps[r.ruleCode] ?? r.title)}</strong>{" "}
+        · {ui(state)}
         <span className="block mt-2 text-secondary text-sm">
           {ui(labels[r.category])} · {r.record}{" "}
           {r.date && " · " + india.day(r.date)}
         </span>
-      </summary>
-      <div className="grid gap-3 mt-4 border-t pt-4">
-        <p>{ui(r.description)}</p>
-        <p>
-          <strong>{ui("Suggested action")}</strong> · {ui(r.action)}
-        </p>
-        <p className="text-xs text-secondary">
-          {r.ruleCode} {ui("v")}
-          {r.version} · {ui(readable(r.status))} {ui("· Weight")} {r.weight}
-        </p>
+      </div>
+      <div className="grid gap-2 mt-3">
+        <details>
+          <summary className="cursor-pointer">{ui("Details")}</summary>
+          <p>{ui(r.description)}</p>
+          <p>
+            <strong>{ui("Suggested action")}</strong> · {ui(r.action)}
+          </p>
+        </details>
         <Link
-          className="font-semibold flex gap-2 items-center underline underline-offset-4"
-          href={base + "/" + r.path}
+          className="font-semibold min-h-11 flex gap-2 items-center underline underline-offset-4"
+          href={base + "/" + destination}
         >
           {ui("Open")}{" "}
           {r.path === "website-preview"
             ? ui("website preview")
-            : labels[r.category]}
+            : ui(labels[r.category])}
           <ArrowUpRight size={16} />
         </Link>
       </div>
-    </details>
+    </article>
   );
 }
 export type RuleRow = ReadinessRule & { status: RuleStatus; affected: number };
@@ -257,9 +297,7 @@ export function Rule({ row: r }: { row: RuleRow }) {
         <p>{ui(r.description)}</p>
         <p>{ui(r.remediation)}</p>
         <p>
-          {r.ruleCode} {ui("v")}
-          {r.version} · {ui(labels[r.category])} {ui("· Weight")} {r.weight} ·{" "}
-          {r.affected} {ui("findings")}
+          {ui(labels[r.category])} · {r.affected} {ui("findings")}
         </p>
         <p>
           {r.applicablePharmacyTypes.join(" / ")}
@@ -302,7 +340,8 @@ export function Saved({ id }: { id: string }) {
           )}
         </div>
       </Block>
-      <Block title={ui("Rule versions at assessment")}>
+      <details className="rounded-xl bg-card p-4">
+        <summary className="cursor-pointer">{ui("Report details")}</summary>
         <ul className="divide-y">
           {r.ruleVersions.map((v) => (
             <li key={v.code} className="py-3">
@@ -316,7 +355,7 @@ export function Saved({ id }: { id: string }) {
             </li>
           ))}
         </ul>
-      </Block>
+      </details>
     </>
   );
 }

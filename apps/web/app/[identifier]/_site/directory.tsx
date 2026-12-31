@@ -1,11 +1,12 @@
 "use client";
+import { LoadingLayout } from "@/app/loading-layout";
 import { CopyButton } from "@/app/action-motion";
 import { ExpandingCard, InDetail } from "./expand";
 import { useContext } from "react";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Zoom } from "./gallery";
-import Image from "next/image";
+
 import { DirectoryVisual } from "./directory-visual";
 import { gsap } from "gsap";
 import {
@@ -61,6 +62,8 @@ type Linker = (
   params?: Query,
 ) => ReactNode;
 type Props = {
+  pending: boolean;
+  category?: string;
   page: Page;
   site: PharmacySite;
   image: string;
@@ -493,7 +496,9 @@ function Catalogue({
   site: s,
   link,
   search,
-}: Pick<Props, "site" | "link" | "search">) {
+  pending,
+  category,
+}: Pick<Props, "site" | "link" | "search" | "pending" | "category">) {
   const ui = useCopy(),
     t = useLabels(),
     { number } = useIndia(),
@@ -509,10 +514,18 @@ function Catalogue({
   return (
     <>
       {!!categories.length && (
-        <nav className={styles.chips} aria-label={ui("Category")}>
+        <nav
+          data-categories=""
+          className={styles.chips}
+          aria-label={ui("Category")}
+        >
           {categories.map((c) => {
             return (
-              <span key={c} data-selected={search.category === c}>
+              <span
+                key={c}
+                data-selected={category === c}
+                aria-current={category === c ? "true" : undefined}
+              >
                 {link(
                   "medicines",
                   <>
@@ -523,7 +536,7 @@ function Catalogue({
                   {
                     ...search,
                     page: undefined,
-                    category: search.category === c ? undefined : c,
+                    category: category === c ? undefined : c,
                   },
                 )}
               </span>
@@ -556,7 +569,9 @@ function Catalogue({
           ))}
         </div>
       )}
-      {!result ? (
+      {pending ? (
+        <LoadingLayout path="medicine-rows" />
+      ) : !result ? (
         <p>{ui("Medicine availability is temporarily unavailable.")}</p>
       ) : result.items.length ? (
         <>
@@ -659,7 +674,7 @@ function Credential({ record: r, team }: { record: WebRecord; team: boolean }) {
         : ui("Validity");
   const issued = day(r.issued),
     end = day(r.due);
-  const [failed, fail] = useState(false);
+
   const facts: [string, ReactNode][] = [
     [ui("Authority"), r.authority],
     [t("State", "राज्य"), r.state],
@@ -676,21 +691,10 @@ function Credential({ record: r, team }: { record: WebRecord; team: boolean }) {
     return (
       <article className={styles.person}>
         <div className={styles.portrait}>
-          {r.photo && !failed ? (
-            <Image
-              unoptimized
-              src={r.photo}
-              alt={r.name ?? ""}
-              width={160}
-              height={160}
-              onError={() => fail(true)}
-            />
+          {r.photo ? (
+            <Zoom src={r.photo} label={r.name || ui("Pharmacists")} />
           ) : (
-            <div className={styles.sample}>
-              <span aria-hidden className="text-3xl font-bold">
-                {r.name?.trim().slice(0, 1) || "•"}
-              </span>
-            </div>
+            <DirectoryVisual page="pharmacist" />
           )}
         </div>
         <div className={styles.bio}>
@@ -728,20 +732,13 @@ function Credential({ record: r, team }: { record: WebRecord; team: boolean }) {
           </span>
         )}
       </div>
-      {r.photo ? (
-        <Zoom
-          small={r.small}
-          src={r.photo}
-          label={r.category || ui("Drug licences")}
-        />
-      ) : (
-        <div className={styles.sample}>
-          <span className="flex gap-2 items-center">
-            <Shield aria-hidden />
-            {t("No public licence image", "कोई सार्वजनिक लाइसेंस चित्र नहीं")}
-          </span>
-        </div>
-      )}
+      <div className={styles.document}>
+        {r.photo ? (
+          <Zoom src={r.photo} label={r.category || ui("Drug licences")} />
+        ) : (
+          <DirectoryVisual page="licence" />
+        )}
+      </div>
       <h3>{r.category || ui("Drug licences")}</h3>
       {r.holder && (
         <p>
@@ -795,6 +792,8 @@ function Credential({ record: r, team }: { record: WebRecord; team: boolean }) {
 }
 export function DirectoryPage({
   page,
+  pending,
+  category,
   site: s,
   link,
   image,
@@ -810,17 +809,6 @@ export function DirectoryPage({
   const meds = page === "medicines",
     team = page === "pharmacist";
   const records = s.records?.items ?? [];
-  const [loading, wait] = useState(false);
-  useEffect(() => {
-    if (!loading) return;
-    const reset = () => wait(false);
-    window.addEventListener("pageshow", reset);
-    const timer = setTimeout(reset, 12000);
-    return () => {
-      window.removeEventListener("pageshow", reset);
-      clearTimeout(timer);
-    };
-  }, [loading]);
   const Icon = meds ? Pill : team ? Stethoscope : BookOpen;
   const title = meds
     ? ui("Medicines")
@@ -902,14 +890,7 @@ export function DirectoryPage({
     };
   });
   return (
-    <div
-      ref={root}
-      className={styles.directory}
-      data-kind={page}
-      onSubmit={(e) => {
-        if (meds && !e.defaultPrevented) wait(true);
-      }}
-    >
+    <div ref={root} className={styles.directory} data-kind={page}>
       <section className={styles.hero}>
         <div className={styles.copy}>
           <nav aria-label={ui("Breadcrumb")} data-caption="">
@@ -947,18 +928,7 @@ export function DirectoryPage({
         </div>
       </section>
       {meds ? (
-        loading ? (
-          <div className={styles.skeleton} role="status">
-            <span className="sr-only">
-              {t("Searching medicines", "खोज जारी है")}
-            </span>
-            <i />
-            <i />
-            <i />
-          </div>
-        ) : (
-          <Catalogue {...{ site: s, link, search }} />
-        )
+        <Catalogue {...{ site: s, link, search, pending, category }} />
       ) : (
         <>
           <h2>
@@ -1075,7 +1045,10 @@ export function Professionals({
               actionLabel={action}
               summary={
                 <>
-                  <div className={styles.cover}>
+                  <div
+                    className={styles.cover}
+                    data-custom={!!(cover?.small || cover?.photo)}
+                  >
                     <DirectoryVisual
                       page={group}
                       approved={cover?.small ?? cover?.photo}
@@ -1097,7 +1070,6 @@ export function Professionals({
                           )}
                     </p>
                   </div>
-                  <ArrowRight className={styles.forward} aria-hidden />
                 </>
               }
             >

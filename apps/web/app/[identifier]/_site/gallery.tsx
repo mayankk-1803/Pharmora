@@ -1,4 +1,5 @@
 "use client";
+import { enabled } from "@/app/effects";
 import Image from "next/image";
 import { useIndia } from "@/i18n/copy";
 import { useRef, useState } from "react";
@@ -15,6 +16,19 @@ export function Zoom({
   const { hindi } = useIndia();
   const [scale, set] = useState(1);
   const ref = useRef<HTMLDialogElement>(null);
+  const motion = useRef<Animation | null>(null);
+  function close() {
+    const el = ref.current;
+    if (!el?.open || el.hasAttribute("data-closing")) return;
+    el.setAttribute("data-closing", "");
+    const anim = motion.current;
+    if (!anim || !enabled(el)) {
+      el.close();
+      return;
+    }
+    anim.onfinish = () => el.close();
+    anim.reverse();
+  }
   return (
     <>
       <button
@@ -23,7 +37,18 @@ export function Zoom({
         className="relative group block w-full"
         onClick={(e) => {
           e.stopPropagation();
-          ref.current?.showModal();
+          const el = ref.current;
+          if (!el || el.open) return;
+          el.removeAttribute("data-closing");
+          el.showModal();
+          if (enabled(el))
+            motion.current = el.animate(
+              [
+                { opacity: 0, transform: "scale(.93)" },
+                { opacity: 1, transform: "none" },
+              ],
+              { duration: 245, easing: "ease-in-out" },
+            );
         }}
       >
         <picture>
@@ -44,12 +69,22 @@ export function Zoom({
       </button>
       <dialog
         ref={ref}
-        onClose={() => set(1)}
+        data-zoom=""
+        onCancel={(e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          close();
+        }}
+        onClose={() => {
+          motion.current?.cancel();
+          motion.current = null;
+          set(1);
+        }}
         aria-label={label}
         className="m-auto rounded-2xl bg-card text-foreground p-3 max-w-[96vw] backdrop:bg-black/70"
         onClick={(e) => {
           e.stopPropagation();
-          if (e.target === e.currentTarget) ref.current?.close();
+          if (e.target === e.currentTarget) close();
         }}
       >
         <div className="sticky top-0 z-10 flex gap-3 items-center justify-end bg-card">
@@ -83,7 +118,7 @@ export function Zoom({
             type="button"
             className="flex p-3 bg-card rounded-full"
             aria-label={hindi ? "बंद करें" : "Close"}
-            onClick={() => ref.current?.close()}
+            onClick={() => close()}
           >
             <X />
           </button>
@@ -99,6 +134,8 @@ export function Zoom({
               width: scale * 100 + "%",
               maxWidth: "none",
               height: "auto",
+              objectFit: "contain",
+              maxHeight: scale === 1 ? "76dvh" : "none",
             }}
           />
         </div>

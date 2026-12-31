@@ -1,3 +1,4 @@
+import { clock, idleMs } from "../../auth/idle";
 import { permissions } from "../../workspace/schema";
 import {
   Injectable,
@@ -88,12 +89,15 @@ export class JwtAuthGuard {
     )
       throw new UnauthorizedException();
     const [session, user] = await Promise.all([
-      this.store.sessions.exists({
-        _id: claims.sid,
-        userId: claims.sub,
-        revokedAt: null,
-        expiresAt: { $gt: new Date() },
-      }),
+      this.store.sessions
+        .findOne({
+          _id: claims.sid,
+          userId: claims.sub,
+          revokedAt: null,
+          expiresAt: { $gt: new Date() },
+        })
+        .select("sessionFamilyId lastActivityAt createdAt expiresAt")
+        .lean(),
       this.store.users
         .findOne({
           _id: claims.sub,
@@ -102,10 +106,36 @@ export class JwtAuthGuard {
         })
         .select("platformRole"),
     ]);
-    if (r.headers["x-profile"] && r.headers["x-profile"] !== user?.id)
-      throw new ForbiddenException();
     if (!session || !user) throw new UnauthorizedException();
+    const idle = clock(session);
+    if (
+      r.headers["x-session-scope"] &&
+      r.headers["x-session-scope"] !== idle.scope
+    ) {
+      c.switchToHttp().getResponse().setHeader("X-Session-Changed", "1");
+      throw new HttpException("Session changed", 409);
+    }
+    if (idle.deadline <= idle.now) {
+      await this.store.sessions.updateOne(
+        {
+          _id: session._id,
+          revokedAt: null,
+          $expr: {
+            $lte: [
+              { $ifNull: ["$lastActivityAt", "$createdAt"] },
+              new Date(idle.now - idleMs),
+            ],
+          },
+        },
+        { $set: { revokedAt: new Date() } },
+      );
+      c.switchToHttp().getResponse().setHeader("X-Pharmora-Idle", "expired");
+      throw new UnauthorizedException();
+    }
+    if (r.headers["x-profile"] && r.headers["x-profile"] !== user.id)
+      throw new ForbiddenException();
     r.identity = {
+      idle,
       id: user.id,
       platformRole: user.platformRole,
       sessionId: claims.sid,

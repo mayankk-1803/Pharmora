@@ -63,8 +63,8 @@ export function Medicines({ updated }: { updated: () => void }) {
       lock(false);
     }
   }
-  const show = t("Approve & show on website", "स्वीकृत करें और वेबसाइट पर दिखाएँ"),
-    hide = ui("Hide record");
+  const show = ui("Show on website"),
+    hide = ui("Hide from website");
   async function change(rows: Row[], visible: boolean) {
     const targets = rows.filter((r) => r.visible !== visible);
     if (!targets.length || busy) return;
@@ -72,6 +72,26 @@ export function Medicines({ updated }: { updated: () => void }) {
       reason = "";
     lock(true);
     tell("");
+    if (!visible && targets.length === 1) {
+      const { id, version } = targets[0];
+      try {
+        await request("website/medicines", "PATCH", {
+          visible: false,
+          rows: [{ id, version }],
+        });
+        tell(ui("Display preferences saved."));
+        set([]);
+        reload();
+        updated();
+        refreshDashboard();
+        notifyMedia(data.pharmacy.adminCode);
+      } catch (e) {
+        tell(message(e));
+      } finally {
+        lock(false);
+      }
+      return;
+    }
     const ok = await confirmAction(
       (visible ? show : hide) +
         " · " +

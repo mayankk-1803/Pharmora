@@ -26,7 +26,11 @@ const load = cache(
         slug +
         endpoint(page) +
         (qr ? "?source=qr" : params ? "?" + params : ""),
-      { cache: "no-store", redirect: "error" },
+      {
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.timeout(20000),
+      },
     );
     if ([400, 404].includes(response.status)) notFound();
     if (!response.ok) throw Error("Pharmacy unavailable");

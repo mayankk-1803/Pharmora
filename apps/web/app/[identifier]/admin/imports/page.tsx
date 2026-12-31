@@ -1,4 +1,6 @@
 "use client";
+import { LoadingLayout } from "@/app/loading-layout";
+
 import { confirmAction } from "@/app/confirmation";
 import { useCopy, useIndia } from "@/i18n/copy";
 
@@ -29,11 +31,16 @@ import {
 import dynamic from "next/dynamic";
 import { useImportFeedback } from "../../../feedback";
 const Review = dynamic(() => import("./review").then((m) => m.Review), {
-  loading: () => <progress aria-label="Loading / लोड हो रहा है" />,
+  loading: () => <LoadingLayout path="import" />,
 });
 import { modes, ModeGuide } from "./guidance";
 const ongoing = ["UPLOADED", "PROCESSING", "APPLYING"];
-const label = (s: string) => s.replaceAll("_", " ").toLowerCase();
+const label = (s: string) =>
+  s === "APPROVED"
+    ? "Ready to import"
+    : s === "REVIEW_REQUIRED"
+      ? "Review medicines"
+      : s.replaceAll("_", " ").toLowerCase();
 function DownloadFile({
   path,
   name,
@@ -122,7 +129,7 @@ function Guide() {
         </li>
         <li>
           {ui(
-            "Add increases stock. Reconcile uses the submitted physical count as the target and posts the difference. No rows apply until you approve and then apply.",
+            "Add stock increases the current quantity. Correct stock sets it to your physical count and can reduce stock. Check all rows before importing.",
           )}
         </li>
       </ul>
@@ -173,7 +180,7 @@ export default function SmartImport() {
         <Title
           title={ui("Smart Import")}
           subtitle={ui(
-            "Private inventory workspace · Review every change before posting.",
+            "1. Upload a file · 2. Review medicines · 3. Import medicines",
           )}
         >
           {id && (
@@ -204,9 +211,7 @@ export default function SmartImport() {
           <>
             <Card className="grid gap-5 p-5 sm:p-7 min-w-0">
               <div className="flex flex-wrap items-center gap-4">
-                <h2 className="font-bold text-lg mr-auto">
-                  {ui("Start an import")}
-                </h2>
+                <h2 className="font-bold text-lg mr-auto">{ui("1. Upload")}</h2>
                 <DownloadFile
                   path={"template/xlsx?mode=" + mode}
                   name={"sample-" + mode + ".xlsx"}
@@ -386,7 +391,9 @@ function Detail({ id, retry }: { id: string; retry: (mode: Mode) => void }) {
     id,
     job?.status,
     !!job && ongoing.includes(job.status),
-    job ? ui(label(job.status)) : "",
+    job
+      ? ui(job.status === "COMPLETED" ? "Import complete" : label(job.status))
+      : "",
   );
   useEffect(() => {
     if (busy) return;
@@ -414,15 +421,29 @@ function Detail({ id, retry }: { id: string; retry: (mode: Mode) => void }) {
     work(true);
     fail("");
     try {
-      await request(
-        path + "/" + action,
-        action === "mapping" || action.startsWith("rows/") ? "PATCH" : "POST",
-        { revision: job.revision, ...data },
-      );
+      if (action === "import") {
+        let revision = job.revision;
+        if (job.status === "REVIEW_REQUIRED") {
+          await request(path + "/approve", "POST", {
+            revision,
+            confirm: true,
+            reconcile: job.importMode === "RECONCILE",
+          });
+          // Only the immediately following revision belongs to this reviewed selection.
+          revision++;
+        } else if (job.status !== "APPROVED") return false;
+        await request(path + "/apply", "POST", { revision });
+      } else
+        await request(
+          path + "/" + action,
+          action === "mapping" || action.startsWith("rows/") ? "PATCH" : "POST",
+          { revision: job.revision, ...data },
+        );
       set(undefined);
       refresh((n) => n + 1);
       return true;
     } catch (e) {
+      if (action === "import") refresh((n) => n + 1);
       fail(message(e));
       return false;
     } finally {
@@ -451,7 +472,7 @@ function Detail({ id, retry }: { id: string; retry: (mode: Mode) => void }) {
           </button>
         </div>
       )}
-      {!job && !error && <p role="status">{ui("Loading import…")}</p>}
+      {!job && !error && <LoadingLayout path="import/detail" />}
       {job && (
         <>
           <Card className="p-5 grid gap-4">
@@ -464,10 +485,7 @@ function Detail({ id, retry }: { id: string; retry: (mode: Mode) => void }) {
                 {ui(label(job.status))}
               </span>
             </div>
-            <p className="text-sm wrap-anywhere">
-              {ui("Import reference")} <code>{job.id}</code> ·{" "}
-              {ui(job.phase || label(job.status))}
-            </p>
+
             {ongoing.includes(job.status) && (
               <>
                 <div
@@ -561,7 +579,7 @@ function Detail({ id, retry }: { id: string; retry: (mode: Mode) => void }) {
               <p role="alert">
                 {job.validRows - job.applied}{" "}
                 {ui(
-                  "approved rows were not applied. Review the report and stock history before importing only outstanding rows.",
+                  "rows were not imported. Check the report and stock history before retrying those rows.",
                 )}
               </p>
             )}

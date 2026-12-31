@@ -1,4 +1,6 @@
 "use client";
+import { LoadingLayout } from "@/app/loading-layout";
+
 import { confirmAction } from "@/app/confirmation";
 import { toast } from "react-toastify";
 import { AnimatedButton, useSuccess } from "@/app/action-motion";
@@ -27,13 +29,13 @@ import dynamic from "next/dynamic";
 import type { Navigate } from "../../_site/renderer";
 const Renderer = dynamic(
   () => import("../../_site/renderer").then((m) => m.Renderer),
-  { loading: () => <progress aria-label="Preview / पूर्वावलोकन" /> },
+  { loading: () => <LoadingLayout path="preview" /> },
 );
 import { query, keys, pages, type Search } from "../../_site/routes";
 import { names } from "./presets";
 const Customize = dynamic(
   () => import("./customize").then((m) => m.Customize),
-  { loading: () => <progress aria-label="Loading / लोड हो रहा है" /> },
+  { loading: () => <LoadingLayout path="preview" /> },
 );
 import { contrast } from "../../_site/colors";
 
@@ -315,7 +317,7 @@ function Editor({
                 ? ui("Working…")
                 : dirty
                   ? ui("Unsaved changes")
-                  : ui("Revision ") + saved.revision}
+                  : ui("Saved design")}
             </span>
             <Button
               variant="ghost"

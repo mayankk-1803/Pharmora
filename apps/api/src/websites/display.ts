@@ -55,7 +55,10 @@ const entry = z.strictObject({
     .regex(/^[a-f0-9]{24}$/)
     .optional(),
 });
-const choice = paging.extend({ kind: z.enum(["licences", "pharmacists"]) });
+const choice = paging.extend({
+  id: entry.shape.id.optional(),
+  kind: z.enum(["licences", "pharmacists"]),
+});
 const mediaVersion = (n: number) =>
   n
     ? { mediaRevision: n }
@@ -189,12 +192,13 @@ export class DisplayService {
     });
   }
   async choices(o: Owner, input: unknown): Promise<StockPage<DisplayChoice>> {
-    const { kind, page, limit } = parse(choice, input);
+    const { kind, page, limit, id } = parse(choice, input);
     const staff = kind === "pharmacists";
     const filter = {
       ...o.scope,
       archivedAt: null,
       ...(staff ? { status: "ACTIVE" } : {}),
+      ...(id ? { _id: id } : {}),
     };
     const model = this.db[kind];
     const rows = await model
@@ -210,10 +214,11 @@ export class DisplayService {
       .find({
         ...o.scope,
         kind,
-        slot: staff ? "photo" : "certificate",
+        slot: { $in: ["website", staff ? "photo" : "certificate"] },
         owner: { $in: rows.map((r) => r._id) },
         phase: "ATTACHED",
       })
+      .sort({ slot: -1 })
       .select("owner credentialApproval +publicThumbnail")
       .lean();
     const site = await this.db.websites
@@ -260,7 +265,8 @@ export class DisplayService {
             !eligible.some((id) => String(id) === String(r._id))
               ? "hidden"
               : live &&
-                  (image.credentialApproval === undefined ||
+                  (image.credentialApproval === "website" ||
+                    image.credentialApproval === undefined ||
                     (image.credentialApproval &&
                       live.credentialApprovals?.includes(
                         image.credentialApproval,
@@ -279,6 +285,7 @@ export class DisplayService {
         _id: id,
         phase: "ATTACHED",
         $or: [
+          { kind: { $in: ["licences", "pharmacists"] }, slot: "website" },
           { kind: "licences", slot: "certificate" },
           { kind: "pharmacists", slot: "photo" },
         ],
@@ -318,7 +325,8 @@ export class DisplayService {
       : null;
     const live =
       version &&
-      (image.credentialApproval === undefined ||
+      (image.credentialApproval === "website" ||
+        image.credentialApproval === undefined ||
         (!!image.credentialApproval &&
           version.credentialApprovals?.includes(image.credentialApproval)));
     const status = derivative
@@ -355,7 +363,14 @@ export class DisplayService {
       ...o.scope,
       _id: d.asset,
       kind: d.kind,
-      slot: d.kind === "licences" ? "certificate" : "photo",
+      slot:
+        d.thumbnail && d.action === "preview" && d.kind !== "medicines"
+          ? {
+              $in: ["website", d.kind === "licences" ? "certificate" : "photo"],
+            }
+          : d.kind === "licences"
+            ? "certificate"
+            : "photo",
       phase: "ATTACHED" as const,
     };
     const image = await this.db.assets
@@ -476,14 +491,15 @@ export class DisplayService {
       slot:
         d.kind === "profile"
           ? "logo"
-          : d.kind === "licences"
-            ? "certificate"
-            : "photo",
+          : {
+              $in: ["website", d.kind === "licences" ? "certificate" : "photo"],
+            },
       phase: "ATTACHED" as const,
     };
     const image = await this.db.assets
       .findOne(query)
-      .select("key bytes mime credentialApproval +publicThumbnail")
+      .sort({ slot: -1 })
+      .select("key bytes mime slot credentialApproval +publicThumbnail")
       .lean();
     if (include && !image) throw stale();
     if (d.kind !== "profile" && d.asset && d.asset !== String(image?._id))
@@ -496,7 +512,13 @@ export class DisplayService {
       d.asset !== String(image._id)
     )
       throw stale();
-    if (include && image && (!thumbnail || d.kind === "licences")) {
+    if (include && image?.slot === "website" && !thumbnail) throw stale();
+    if (
+      include &&
+      image &&
+      image.slot !== "website" &&
+      (!thumbnail || d.kind === "licences")
+    ) {
       thumbnail = await derivative(
         await this.cloud.get(image.key, image.bytes),
         image.mime === "application/pdf",
@@ -546,6 +568,19 @@ export class DisplayService {
         )
         .select("_id");
       if (!website) throw stale();
+      // First enabling record details also enables the owner's dedicated upload.
+      // A later "hide photo" on an already public record must clear it.
+      const keepWebsiteImage =
+        image?.slot === "website" &&
+        image.credentialApproval === "website" &&
+        d.kind !== "profile" &&
+        d.approved &&
+        !include &&
+        !(await this.db[d.kind].exists({
+          ...o.scope,
+          _id: owner,
+          publicVersion: d.version,
+        }));
       if (d.kind === "profile") {
         if (
           !(await this.db.pharmacies.exists({
@@ -586,6 +621,7 @@ export class DisplayService {
       }
       if (
         image &&
+        !keepWebsiteImage &&
         !(
           await this.db.assets.updateOne(
             {
@@ -608,7 +644,7 @@ export class DisplayService {
         throw stale();
       await audit(this.db, o, "WEBSITE_DISPLAY_UPDATED", d.kind, owner, [
         d.kind === "profile" ? "business" : d.approved ? "approved" : "hidden",
-        include ? "image-approved" : "image-hidden",
+        include || keepWebsiteImage ? "image-approved" : "image-hidden",
       ]);
       return { saved: true };
     });

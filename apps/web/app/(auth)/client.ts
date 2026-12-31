@@ -1,3 +1,12 @@
+import {
+  acceptClock,
+  announce,
+  endSession,
+  expired,
+  session,
+  type Clock,
+} from "./session";
+export class AccessDenied extends Error {}
 import { withFeedback } from "../feedback";
 import { accountChanged } from "@/pwa/drafts";
 export type Profile = {
@@ -60,6 +69,9 @@ function request(
         : { "Content-Type": "application/json" }),
       ...(options.replace ? { "X-Replace": options.replace } : {}),
       "X-Pharmora": "1",
+      ...(session.clock && path !== "login"
+        ? { "X-Session-Scope": session.clock.scope }
+        : {}),
       ...(options.platformCode
         ? { "X-Platform-Code": options.platformCode }
         : {}),
@@ -68,8 +80,15 @@ function request(
     body:
       body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
     signal: options.signal
-      ? AbortSignal.any([options.signal, AbortSignal.timeout(45000)])
-      : AbortSignal.timeout(25000),
+      ? AbortSignal.any([
+          session.controller.signal,
+          options.signal,
+          AbortSignal.timeout(45000),
+        ])
+      : AbortSignal.any([
+          session.controller.signal,
+          AbortSignal.timeout(25000),
+        ]),
   };
   if (!(body instanceof FormData) || !options.onProgress)
     return fetch(url, init);
@@ -126,9 +145,21 @@ async function state(): Promise<{ access: boolean; refresh: boolean }> {
 function refresh(rejected = false) {
   async function rotate() {
     const hints = await state();
-    if (hints.access && (!rejected || (await request("me")).ok)) return true;
+    if (hints.access) {
+      if (!rejected) return true;
+      const probe = await request("idle");
+      if (probe.ok) return true;
+      if (probe.status === 409) endSession("changed", false);
+      if (probe.status !== 401) throw Error("Session check unavailable.");
+    }
     if (!hints.refresh) return false;
-    return (await request("refresh", "POST")).ok;
+    const result = await request("refresh", "POST");
+    if (result.headers.get("X-Pharmora-Idle") && rejected && session.clock)
+      endSession("idle");
+    if (result.status === 409) endSession("changed", false);
+    if (!result.ok && result.status !== 401)
+      throw Error("Session check unavailable.");
+    return result.ok;
   }
   return (pending ??= (
     navigator.locks
@@ -177,19 +208,23 @@ async function perform(
   options: Options = {},
   acknowledge?: () => void,
 ) {
-  if (privateRoute && path === "me" && !(await refresh())) {
-    location.replace("/login");
-    throw Error("Session expired.");
-  }
   let response = await request(path, method, body, profile, options);
   if (privateRoute && response.status === 401) {
     if (await refresh(true))
       response = await request(path, method, body, profile, options);
     if (response.status === 401) {
-      location.replace("/login");
+      endSession(response.headers.get("X-Pharmora-Idle") ? "idle" : expired());
       throw Error("Session expired.");
     }
   }
+  if (
+    privateRoute &&
+    response.status === 409 &&
+    response.headers.get("X-Session-Changed")
+  )
+    endSession("changed", false);
+  if (privateRoute && response.status === 403)
+    throw new AccessDenied("Access denied.");
   if (response.status === 409 && path.startsWith("onboarding/"))
     throw Error(
       "This draft or website address has changed. Reload to review the latest version.",
@@ -233,13 +268,35 @@ async function perform(
     throw Error("Email verification could not be confirmed. Please try again.");
   if (
     ["logout", "logout-all", "change-password", "reset-password"].includes(path)
-  )
+  ) {
+    if (path !== "reset-password") {
+      announce("logout");
+      document.documentElement.dataset.signedOut = "";
+      session.controller.abort();
+    }
     await accountChanged();
+  }
   if (path === "me" || path === "login") {
-    const p: Profile = await response.json();
+    const p: Profile & { idle?: Clock } = await response.json();
+    if (path === "me" && p.idle) {
+      acceptClock(p.idle);
+      if (session.ending) throw Error("Session changed.");
+    }
     await accountChanged(p.id);
     return p;
   }
+  if (path === "idle" || path === "activity") {
+    const clock: Clock = await response.json();
+    acceptClock(clock);
+    if (path === "activity") announce("updated");
+    return clock;
+  }
+  if (
+    method === "DELETE" &&
+    path.startsWith("sessions/") &&
+    response.headers.get("X-Session-Ended")
+  )
+    endSession("");
   if (response.status === 202) acknowledge?.();
   return response.status === 204 || response.status === 202
     ? null

@@ -32,6 +32,7 @@ import { Button, Tooltip, useTheme } from "@pharmora/ui";
 import type { Dashboard } from "@pharmora/types";
 import { Private } from "../../private";
 import { api, type Profile } from "../../(auth)/client";
+import { websiteState } from "./sections";
 import { sections } from "./sections";
 export const Workspace = createContext<{
   data: Dashboard;
@@ -316,7 +317,7 @@ function Frame({
               {owner && <Inbox compact />}{" "}
               {owner && path !== base && (
                 <span className="hidden sm:inline bg-muted rounded-full px-2 py-1 text-xs font-semibold capitalize">
-                  {ui(data.website?.status.toLowerCase() ?? "No site")}
+                  {ui(websiteState(data.website?.status))}
                 </span>
               )}
               {owner && path !== base && (
@@ -382,7 +383,11 @@ function Frame({
                 {ui("Could not sign out. Try again.")}
               </p>
             )}
-            <main className="max-w-[1480px] mx-auto p-4 sm:p-7 xl:p-9">
+            <main
+              data-workspace-page=""
+              key={path}
+              className="max-w-[1480px] mx-auto p-4 sm:p-7 xl:p-9"
+            >
               {allowed(path.slice(base.length + 1).split("/")[0]) ? (
                 children
               ) : (

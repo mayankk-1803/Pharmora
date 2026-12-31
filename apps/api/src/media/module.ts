@@ -12,6 +12,7 @@ import {
   Get,
   Post,
   Delete,
+  Patch,
   Param,
   UploadedFile,
   UseInterceptors,
@@ -82,6 +83,26 @@ class MediaController {
     @Headers("x-replace") replace?: string,
   ) {
     return this.media.save(o, parent(k), id, slot, file, replace);
+  }
+  @Patch(":mediaId/show")
+  @HttpCode(204)
+  show(
+    @CurrentOwner() o: Owner,
+    @Param("kind") k: string,
+    @Param("id") id: string,
+    @Param("mediaId") mediaId: string,
+  ) {
+    return this.media.visibility(o, parent(k), id, mediaId, true);
+  }
+  @Patch(":mediaId/hide")
+  @HttpCode(204)
+  hide(
+    @CurrentOwner() o: Owner,
+    @Param("kind") k: string,
+    @Param("id") id: string,
+    @Param("mediaId") mediaId: string,
+  ) {
+    return this.media.visibility(o, parent(k), id, mediaId, false);
   }
   @Delete(":mediaId")
   @HttpCode(204)

@@ -1,9 +1,11 @@
 "use client";
+import { LoadingLayout } from "@/app/loading-layout";
+
 import { swashTab } from "@/app/transitions";
 import { SuccessTick } from "../../action-motion";
 import { Category } from "../_reports/category";
 import { useState, useEffect, type FormEvent } from "react";
-import { Card, Skeleton } from "@pharmora/ui";
+import { Card } from "@pharmora/ui";
 import { useCopy, useIndia } from "@/i18n/copy";
 import {
   action,
@@ -352,7 +354,7 @@ export function Records({
           {ui("Request failed. Check the filters and retry.")}
         </button>
       ) : !result ? (
-        <Skeleton className="h-52" />
+        <LoadingLayout path="admin/records" />
       ) : (
         <Card className="overflow-hidden">
           <div className="flex flex-wrap justify-between gap-2 px-4 py-2 items-center text-sm border-b">

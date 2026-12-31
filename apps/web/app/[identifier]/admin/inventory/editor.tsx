@@ -6,7 +6,12 @@ import { useCopy } from "@/i18n/copy";
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@pharmora/ui";
-import type { Medicine, InventoryItem, StockBatch } from "@pharmora/types";
+import type {
+  Medicine,
+  InventoryItem,
+  StockBatch,
+  StockPage,
+} from "@pharmora/types";
 import {
   Fields,
   type Spec,
@@ -88,7 +93,7 @@ const settings: Spec[] = [
   ["threshold", "Low-stock threshold *", "number"],
   ["warningDays", "Expiry warning in days *", ["30", "60", "90"]],
   ["location", "Storage location"],
-  ["visible", "Public visibility", ["Hidden", "Show"]],
+  ["visible", "Website visibility", ["Hidden", "Show"]],
   ...prices,
   ["hospital", "Hospital price (₹)"],
 ];
@@ -163,7 +168,7 @@ function describe(
       note:
         e.med.name +
         ui(
-          " · Tracking mode is permanent. Start at zero and record opening stock separately.",
+          " · Tracking mode is permanent. Choose Continue below to enter opening stock.",
         ),
       extra: { medicineId: e.med.id },
     };
@@ -187,11 +192,13 @@ function describe(
   const m = e.item.medicine;
   return {
     title:
-      e.type === "STOCK_IN"
-        ? "Add Stock"
-        : e.type === "STOCK_OUT"
-          ? "Deduct stock"
-          : "Record movement",
+      e.type === "OPENING_STOCK"
+        ? "Opening stock"
+        : e.type === "STOCK_IN"
+          ? "Add Stock"
+          : e.type === "STOCK_OUT"
+            ? "Reduce stock"
+            : "Record movement",
     path: path + "/movements",
     spec: [
       ["type", "Movement *", moves],
@@ -224,6 +231,13 @@ function initial(spec: Spec[], record: object = {}, type?: string): Values {
     spec.map(([key, , options]) => {
       const v = source.get(key);
       if (key === "visible") return [key, v ? "Show" : "Hidden"];
+      if (key === "received" && !v)
+        return [
+          key,
+          new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(
+            new Date(),
+          ),
+        ];
       if (key === "type") return [key, type ?? "STOCK_IN"];
       if (money.includes(key) && typeof v === "number")
         return [key, (v / 100).toFixed(2)];
@@ -280,7 +294,7 @@ export function Editor({
   queued: () => void;
   edit: Edit;
   close: () => void;
-  saved: (id: string) => void;
+  saved: (id: string, next?: Edit, partial?: boolean) => void;
 }) {
   const ui = useCopy();
 
@@ -306,6 +320,11 @@ export function Editor({
       edit.kind === "move" ? edit.type : undefined,
     ),
   );
+  const canContinue =
+    (edit.kind === "medicine" && !edit.med) ||
+    (workspace.permissions?.includes("adjust") &&
+      (edit.kind === "attach" || (edit.kind === "batch" && !edit.batch)));
+  const [follow, continueWithStock] = useState(false);
   const [dirty, mark] = useState(false),
     [busy, lock] = useState(false),
     [error, fail] = useState<unknown>();
@@ -340,29 +359,32 @@ export function Editor({
   }
   async function submit(localCreatedAt?: number) {
     if (
-      record &&
-      "visible" in record &&
-      record.visible &&
-      values.visible === "Hidden" &&
-      !(await confirmAction(ui("Hide record"), { hold: true }))
-    )
-      return;
-    if (
-      edit.kind === "state" &&
-      !edit.row.archivedAt &&
-      !(await confirmAction(ui("Archive record?"), {
-        hold: true,
-        label: ui("Archive"),
-      }))
+      values.visible === "Show" &&
+      workspace.role === "PHARMACY_OWNER" &&
+      !(record && "visible" in record && record.visible) &&
+      !(await confirmAction(
+        ui(
+          "Show medicine details and availability publicly? Exact quantities and costs stay private.",
+        ),
+        { label: ui("Show on website") },
+      ))
     )
       return;
     const local = localCreatedAt !== undefined;
     if (
       !local &&
       edit.kind === "move" &&
-      prefs?.confirm &&
+      (prefs?.confirm || values.type.startsWith("ADJUSTMENT_")) &&
       !(await confirmAction(
-        ui("Confirm") + " · " + values.quantity + " · " + values.type,
+        ui("Confirm") +
+          " · " +
+          edit.item.medicine.name +
+          " · " +
+          values.quantity +
+          " " +
+          ui(values.unit) +
+          " · " +
+          ui(values.type),
       ))
     )
       return;
@@ -417,14 +439,95 @@ export function Editor({
         record ? "PATCH" : "POST",
         data,
       );
+      mark(false);
       tick.mark();
-      await new Promise((resolve) => setTimeout(resolve, 650));
+      if (follow && canContinue) {
+        // Re-read committed versions. A failed follow-up read must never resubmit a write.
+        try {
+          if (edit.kind === "medicine") {
+            const med = await request<Medicine>("medicines/" + r.id);
+            return saved(r.id, { kind: "attach", med });
+          }
+          if (edit.kind === "attach" || edit.kind === "batch") {
+            const id = edit.kind === "attach" ? r.id : edit.item.id;
+            const item = await request<InventoryItem>("inventory/" + id);
+            if (edit.kind === "attach" && item.tracked)
+              return saved(r.id, { kind: "batch", item });
+            if (edit.kind === "batch") {
+              const batches = await request<StockPage<StockBatch>>(
+                "inventory/" + id + "/batches?page=1",
+              );
+              const batch = batches.items.find((b) => b.id === r.id);
+              if (!batch) return saved(r.id, undefined, true);
+              return saved(r.id, {
+                kind: "move",
+                item,
+                batch,
+                type: "OPENING_STOCK",
+              });
+            }
+            return saved(r.id, { kind: "move", item, type: "OPENING_STOCK" });
+          }
+        } catch {
+          return saved(r.id, undefined, true);
+        }
+      }
       saved(r.id);
     } catch (e) {
       fail(e);
       lock(false);
     }
   }
+  const shown = spec.filter(
+    ([key]) =>
+      (key !== "visible" || workspace.role === "PHARMACY_OWNER") &&
+      !(
+        edit.kind === "medicine" &&
+        edit.med?.linked &&
+        [
+          "name",
+          "composition",
+          "manufacturer",
+          "form",
+          "baseUnit",
+          "stripSize",
+          "boxSize",
+          "content",
+        ].includes(key)
+      ),
+  );
+  const optional = ["medicine", "batch", "attach", "settings"].includes(
+    edit.kind,
+  )
+    ? shown.filter(([key, label]) => key !== "visible" && !label.endsWith("*"))
+    : [];
+  const essential = shown.filter((field) => !optional.includes(field));
+  const renderFields = (items: Spec[]) =>
+    items.length ? (
+      <Fields
+        spec={items}
+        values={values}
+        error={error}
+        change={(key, v) => {
+          mark(true);
+          const defaults: Record<string, string> = {
+            Tablet: "TABLET",
+            Capsule: "CAPSULE",
+            Syrup: "BOTTLE",
+            Injection: "VIAL",
+            Cream: "TUBE",
+            Ointment: "TUBE",
+            Drops: "BOTTLE",
+            Inhaler: "INHALER",
+          };
+          set({
+            ...values,
+            [key]: v,
+            ...(key === "form" && defaults[v] ? { baseUnit: defaults[v] } : {}),
+          });
+        }}
+      />
+    ) : null;
   const m = edit.kind === "move" ? edit.item.medicine : null;
   const factor =
     values.unit === "BOX"
@@ -465,32 +568,36 @@ export function Editor({
         <p className="text-secondary">
           {edit.kind === "batch" || edit.kind === "medicine" ? ui(note) : note}
         </p>
-        <Fields
-          spec={spec.filter(
-            ([key]) =>
-              (key !== "visible" || workspace.role === "PHARMACY_OWNER") &&
-              !(
-                edit.kind === "medicine" &&
-                edit.med?.linked &&
-                [
-                  "name",
-                  "composition",
-                  "manufacturer",
-                  "form",
-                  "baseUnit",
-                  "stripSize",
-                  "boxSize",
-                  "content",
-                ].includes(key)
-              ),
-          )}
-          values={values}
-          error={error}
-          change={(key, v) => {
-            mark(true);
-            set({ ...values, [key]: v });
-          }}
-        />
+        {renderFields(essential)}
+        {optional.length > 0 && (
+          <details className="rounded-xl bg-muted p-3">
+            <summary className="cursor-pointer font-semibold py-2">
+              {ui("Advanced details (optional)")}
+            </summary>
+            {renderFields(optional)}
+          </details>
+        )}
+        {edit.kind === "medicine" && Number(values.boxSize) > 0 && (
+          <p aria-live="polite">
+            {ui("Units per box")} ·{" "}
+            {Number(values.boxSize) * (Number(values.stripSize) || 1)}{" "}
+            {ui(values.baseUnit)}
+          </p>
+        )}
+        {canContinue && (
+          <label className="flex items-center gap-3 min-h-11">
+            <input
+              type="checkbox"
+              checked={follow}
+              onChange={(e) => continueWithStock(e.target.checked)}
+            />
+            {ui(
+              edit.kind === "medicine"
+                ? "Continue to inventory after saving"
+                : "Continue to opening stock after saving",
+            )}
+          </label>
+        )}
         {m && (
           <div className="rounded-xl p-3 bg-muted" aria-live="polite">
             {Number(values.quantity) * factor} {m.baseUnit}{" "}
@@ -532,10 +639,12 @@ export function Editor({
             disabled={busy || offline}
           >
             {edit.kind === "state"
-              ? ui("Confirm")
+              ? ui(edit.row.archivedAt ? "Restore" : "Archive")
               : edit.kind === "move"
-                ? ui("Confirm movement")
-                : ui("Save")}
+                ? ui("Update stock")
+                : follow
+                  ? ui("Save and continue")
+                  : ui("Save")}
           </AnimatedButton>
         </div>
       </form>

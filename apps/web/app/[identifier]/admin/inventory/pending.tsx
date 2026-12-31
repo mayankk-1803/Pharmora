@@ -97,17 +97,16 @@ export function Pending({
     resume();
     const stop = watchAccount(() => {
       reset();
-      location.reload();
+      window.dispatchEvent(new Event("workspace-update"));
     });
     window.addEventListener("online", resume);
     window.addEventListener("offline", hide);
-    document.addEventListener("visibilitychange", hide);
+
     return () => {
       live = false;
       stop();
       window.removeEventListener("online", resume);
       window.removeEventListener("offline", hide);
-      document.removeEventListener("visibilitychange", hide);
     };
   }, [check, enable, changed, profile.id]);
   async function act(d: Draft, apply: boolean) {
@@ -218,8 +217,7 @@ export function Pending({
             {d.name} {d.batch && " · " + d.batch}
           </strong>
           <p>
-            {ui("Local draft only")} · {india.date(new Date(d.created))} ·{" "}
-            {ui("Version")} {d.body.expectedVersion}
+            {ui("Local draft only")} · {india.date(new Date(d.created))}
           </p>
           <p>
             {ui(d.body.type)} · {india.number(d.body.quantity)} {d.body.unit} ·{" "}

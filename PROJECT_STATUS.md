@@ -4,6 +4,28 @@
 
 18 of 19 main modules implemented (94.7%). Including Module 02.1, 19 stages are implemented.
 
+## Image presentation, browser restoration and idle sessions
+
+Implemented locally on the existing modules. Saved records now group website image controls separately from a collapsible private file list. The main picker immediately submits the selected website image. Editing first remains available. The public renderer and Studio share compact frames, reversible detail transitions and image enlargement. [Owner guide](docs/ADMIN_UX.md) · [Motion notes](docs/UI_ANIMATION_SYSTEM.md)
+
+Source inspection identified explicit workspace concealment, clearing account state and forced persisted-page reloads. Ordinary tab restoration now revalidates with the mounted shell intact. The API enforces 30 minutes of inactivity on protected calls and refresh. The client warns at 28 minutes, tracks interaction on authenticated screens and coordinates tabs using a session-family digest. [Session policy and rollout checks](docs/AUTHENTICATION.md)
+
+- Backend changes in apps/api/src cover auth/{auth.module,auth.service,idle,store}.ts, common/{guards,types}/auth.ts, platform/actions.ts, media/{module,service}.ts and websites/service.ts.
+- Frontend changes in apps/web cover proxy.ts and app/{layout,private,session-monitor,feedback}.tsx, app/{effects,globals}.css, app/effects.ts, app/(auth)/{client,session}.ts and app/(auth)/protected.tsx. Under app/[identifier] they cover _site/{components,directory,expand,gallery}.tsx, _site/{directory,website}.module.css, admin/{controls,uploads,inventory/pending,website-preview/display}.tsx and super-admin/console.tsx.
+- Optional refresh-session lastActivityAt uses createdAt for older rows. No data rewrite, new dependency, environment change or infrastructure change. Deploy the API to Lightsail first, then promptly rebuild Amplify. Older clients do not report interaction. Existing sessions older than the limit may need a fresh login.
+- Project lint, typecheck and API/web builds passed during implementation. Verification excludes tests, live services, browser interaction, elapsed timeout observation and devices. Confirm idle expiry, revocation, cross-tab behavior, recovery, uploads and visual layouts before release. No database access, publication, commit, push or deployment.
+
+## Final UI and website image refinement
+
+Implemented locally within the existing modules. Public pharmacies use underline selections, up to eight homepage medicine cards, a row-based Medicines page and paired credential summaries. Shared skeletons cover route boundaries and asynchronous panels. Admin navigation keeps the workspace shell. Major public and authentication curtains release on route commit.
+
+Owners can upload a dedicated visitor-facing image from a saved licence or pharmacist record. The private attachment remains separate. Eligible published records use the current website derivative without a new design publication. Licence redaction is manual. [Image handling and release checklist](docs/ADMIN_UX.md) · [Navigation and loading](docs/UI_ANIMATION_SYSTEM.md).
+
+- Frontend files under apps/web/app include loading-layout.tsx, loading.tsx, private.tsx, interactions.tsx, transitions.tsx, effects.ts, effects.css, feedback.tsx and globals.css.
+- Under [identifier], changes cover [page]/loading.tsx, _site/{components,directory,directory-visual,renderer,public}.tsx, _site/website.module.css, _reports/analytics.tsx, admin/{controls,loading,records,uploads,widgets}.tsx, admin/website-preview/display.tsx, admin/notifications/inbox.tsx, admin/{analytics,appearance,imports}/page.tsx and super-admin/{console,records}.tsx.
+- API files under apps/api/src include media/{files,module,service}.ts, websites/{directory,display,service}.ts and publishing/service.ts. Existing asset fields store the new website slot and consent marker. No migration, environment change, dependency or database operation was required.
+- pnpm lint, pnpm typecheck and pnpm build passed for this refinement. No tests, browser or physical-device checks, live Cloudinary uploads, database verification, publication or deployment. Verify role isolation, failed replacement, visibility changes, rollback and cross-device freshness before release. Deploy the Lightsail API before the Amplify frontend. No Module 19 work.
+
 **Frontend motion upgrade** · Refined the existing system with one shared loading indicator per animated button, confirmed sign-in feedback, reversible landing spreads, an opaque navigation curtain, pharmacy directory flips and circular theme changes. [Implementation report and release checklist](docs/UI_ANIMATION_SYSTEM.md).
 
 Frontend typecheck, changed-file lint, production build and whitespace checks passed. Earlier full frontend lint reported three errors in unchanged Inventory and Staff pages. Manual review confirmed a single 20 px sign-in spinner and error recovery using a delayed local failure, mobile English and Hindi layouts, preview scroll response, opaque curtain, both theme wipe directions, and three card flips and hover feedback on a fictional local pharmacy. Successful authentication, live tenant workflows, reduced motion on devices and AWS remain unverified. No automated suites, live database access, deployment or Module 19 work.
@@ -522,3 +544,7 @@ The development site was published before both approved uploads. The owner previ
 ## Mobile responsiveness upgrade
 
 Updated the frontend directory cards, navigation drawers, mobile controls, record sheets, workspace layouts, Smart Import review and Website Preview. See [the implementation report](docs/MOBILE_RESPONSIVENESS.md) for file inventory, manual release commands and coverage. TypeScript, changed-source ESLint and production build passed. Browser inspection sampled all 13 requested widths with fictional data. Physical devices, full role workflows, approved tenant media and all theme combinations remain unverified. No automated suites, backend changes, deployment or Module 19 work in this task.
+
+## Admin UX and animation refinement
+
+Owner and Super Admin navigation now use persistent shells and local motion. Owner workflows simplify medicine and batch entry, record visibility, imports, readiness and publishing. See [the implementation report](docs/ADMIN_UX.md) for click comparisons, safeguards and limitations. Both builds, type checks and changed-file lint passed. Tests and live verification remain pending. Deploy the scoped website choices API on Lightsail before the Amplify frontend. No migration or environment changes are required. Local changes remain undeployed.

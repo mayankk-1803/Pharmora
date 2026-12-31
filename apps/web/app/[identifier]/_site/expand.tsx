@@ -3,6 +3,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -163,14 +164,17 @@ export function ExpandingCard({
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [mounted, mount] = useState(false);
+  const progress = useRef(0);
   if (open && !mounted) mount(true);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = dialog.current,
       button = trigger.current;
 
     if (!el || !button) return;
     if (!mounted) return;
+    el.toggleAttribute("data-closing", !open);
     if (open && !el.open) {
+      progress.current = 0;
       if (typeof el.showModal !== "function") {
         el.setAttribute("open", "");
         el.querySelector("button")?.focus();
@@ -226,18 +230,29 @@ export function ExpandingCard({
         },
       ],
       {
-        duration: timing.expand,
-        easing: timing.ease,
-        direction: open ? "normal" : "reverse",
-        fill: "backwards",
+        duration: !home && code.startsWith("medicine") ? 280 : timing.expand,
+        easing: "cubic-bezier(.33,0,.2,1)",
+        fill: "both",
       },
     );
-    if (!open) anim.onfinish = finish;
+    if (!open && progress.current === 0) {
+      anim.cancel();
+      const id = requestAnimationFrame(finish);
+      return () => cancelAnimationFrame(id);
+    }
+    anim.currentTime = progress.current;
+    anim.playbackRate = open ? 1 : -1.12;
+    anim.play();
+    anim.onfinish = () => {
+      if (!open) finish();
+      else anim.effect?.updateTiming({ fill: "none" });
+    };
     return () => {
+      progress.current = Number(anim.currentTime ?? 0);
       anim.onfinish = null;
       anim.cancel();
     };
-  }, [open, mounted, switching]);
+  }, [open, mounted, switching, home, code]);
   const Root = home ? Card : "article";
   const swipe = useSwipe({ down: () => select("") });
   function step(forward: boolean) {

@@ -6,6 +6,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from "@nestjs/common";
+import { derivative, smallImage } from "../websites/preview";
 import { Store } from "../auth/store";
 import { Cloud } from "./cloud";
 import { inspect, type Upload } from "./files";
@@ -22,8 +23,15 @@ export type Parent = Kind | "profile" | "medicines";
 const slots = {
   profile: ["logo"],
   medicines: ["photo"],
-  licences: ["certificate", "renewal", "support"],
-  pharmacists: ["photo", "registration", "qualification", "renewal", "support"],
+  licences: ["website", "certificate", "renewal", "support"],
+  pharmacists: [
+    "website",
+    "photo",
+    "registration",
+    "qualification",
+    "renewal",
+    "support",
+  ],
 };
 export function parent(kind: string): Parent {
   if (
@@ -167,9 +175,23 @@ export class Media implements OnModuleInit, OnModuleDestroy {
     if (previous?.id !== replace) throw stale();
     const { data, filename, mime, ext } = await inspect(
       file,
-      !["logo", "photo"].includes(slot),
+      !["website", "logo", "photo"].includes(slot),
       kind === "licences" && slot === "certificate",
+      kind === "licences" && slot === "website" ? 1440 : 640,
     );
+    // Only the dedicated owner-only website route gives publication consent.
+    // Eligibility is evaluated on every public read, including after record edits.
+    const thumbnail =
+      slot === "website"
+        ? await derivative(data, false, kind === "licences" ? 1440 : 600)
+        : null;
+    const variants = thumbnail
+      ? {
+          publicThumbnail: thumbnail,
+          publicSmall: await smallImage(thumbnail),
+          credentialApproval: "website",
+        }
+      : {};
     const key = this.cloud.key(o.scope, ext);
     const fresh = await this.db.assets.create({
       ...scope,
@@ -190,6 +212,23 @@ export class Media implements OnModuleInit, OnModuleDestroy {
           .findOne({ ...scope, slot, phase: "ATTACHED" })
           .select("_id");
         if (current?.id !== replace) throw stale();
+        if (thumbnail) {
+          // Retire any old reviewed copy, never its private source.
+          await this.db.assets.updateMany(
+            {
+              ...scope,
+              phase: "ATTACHED",
+              slot: kind === "licences" ? "certificate" : "photo",
+            },
+            {
+              $set: {
+                publicThumbnail: null,
+                publicSmall: null,
+                credentialApproval: null,
+              },
+            },
+          );
+        }
         if (current)
           await this.db.assets.updateOne(
             { ...scope, _id: current._id, phase: "ATTACHED" },
@@ -199,7 +238,7 @@ export class Media implements OnModuleInit, OnModuleDestroy {
           !(
             await this.db.assets.updateOne(
               { ...scope, _id: fresh._id, phase: "STAGING" },
-              { phase: "ATTACHED", providerId, retryAt: null },
+              { ...variants, phase: "ATTACHED", providerId, retryAt: null },
             )
           ).matchedCount
         )
@@ -226,6 +265,58 @@ export class Media implements OnModuleInit, OnModuleDestroy {
     }
     if (replace) void this.cleanup(o.scope, replace).catch(() => undefined);
     return { id: fresh.id, slot, filename, mime, bytes: data.length };
+  }
+  async visibility(
+    o: Owner,
+    kind: Parent,
+    id: string,
+    mediaId: string,
+    show: boolean,
+  ) {
+    if (kind !== "licences" && kind !== "pharmacists")
+      throw new NotFoundException();
+    const query = {
+      ...(await this.linked(o, kind, id)),
+      _id: objectId(mediaId),
+      slot: "website",
+      phase: "ATTACHED" as const,
+    };
+    const image = await this.db.assets
+      .findOne(query)
+      .select("key bytes")
+      .lean();
+    if (!image) throw new NotFoundException();
+    const thumbnail = show
+      ? await derivative(
+          await this.cloud.get(image.key, image.bytes),
+          false,
+          kind === "licences" ? 1440 : 600,
+        )
+      : null;
+    const small = await smallImage(thumbnail);
+    await this.db.connection.transaction(async () => {
+      const scope = await this.linked(o, kind, id, true);
+      const result = await this.db.assets.updateOne(
+        {
+          ...scope,
+          _id: objectId(mediaId),
+          slot: "website",
+          phase: "ATTACHED",
+        },
+        {
+          $set: {
+            publicThumbnail: thumbnail,
+            publicSmall: small,
+            credentialApproval: show ? "website" : null,
+          },
+        },
+      );
+      if (!result.matchedCount) throw stale();
+      await audit(this.db, o, "MEDIA_REPLACED", kind, scope.owner, [
+        "website",
+        show ? "image-approved" : "image-hidden",
+      ]);
+    });
   }
   async remove(o: Owner, kind: Parent, id: string, mediaId: string) {
     await this.db.connection.transaction(async () => {

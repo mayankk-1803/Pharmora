@@ -3,7 +3,7 @@ import { Medicines } from "./medicines";
 import Image from "next/image";
 import { BadgeCheck, EyeOff } from "lucide-react";
 import { confirmAction } from "@/app/confirmation";
-import { ImageReview } from "../image-review";
+
 import { useIndia, useCopy } from "@/i18n/copy";
 
 import { useState, useEffect } from "react";
@@ -16,6 +16,7 @@ import type {
 } from "@pharmora/types";
 import {
   control,
+  useDirty,
   useResource,
   useOwner,
   message,
@@ -66,6 +67,17 @@ function Business({
     [facilitiesHi, provideHi] = useState(
       initial.facilitiesHi?.join("\n") ?? "",
     );
+  const editedLists =
+    services !== initial.services.join("\n") ||
+    facilities !== initial.facilities.join("\n") ||
+    servicesHi !== (initial.servicesHi?.join("\n") ?? "") ||
+    facilitiesHi !== (initial.facilitiesHi?.join("\n") ?? "");
+  const dirty =
+    editedLists ||
+    about !== initial.about ||
+    logo !== initial.logo ||
+    whatsapp !== initial.whatsapp;
+  useDirty(dirty);
   const lines = (s: string) =>
     s
       .split("\n")
@@ -77,22 +89,30 @@ function Business({
       className="grid gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        void confirmAction(ui("Save business display"), {
-          run: () =>
-            save({
-              kind: "profile",
-              version,
-              profileVersion,
-              mediaRevision,
-              about,
-              logo,
-              whatsapp,
-              services: lines(services),
-              servicesHi: servicesHi.split("\n"),
-              facilitiesHi: facilitiesHi.split("\n"),
-              facilities: lines(facilities),
-            }),
-        });
+        const persist = () =>
+          save({
+            kind: "profile",
+            version,
+            profileVersion,
+            mediaRevision,
+            about,
+            logo,
+            whatsapp,
+            services: lines(services),
+            servicesHi: servicesHi.split("\n"),
+            facilitiesHi: facilitiesHi.split("\n"),
+            facilities: lines(facilities),
+          });
+        if (
+          (about && !initial.about) ||
+          (logo && !initial.logo) ||
+          (whatsapp && !initial.whatsapp)
+        )
+          void confirmAction(
+            ui("Share the selected business information publicly?"),
+            { run: persist },
+          );
+        else void persist();
       }}
     >
       <h3 className="font-bold">{ui("Business details")}</h3>
@@ -115,7 +135,7 @@ function Business({
       )}
       {initial.hasLogo && (
         <Switch
-          label={ui("Approve a public thumbnail of the current logo")}
+          label={ui("Show my logo on the website")}
           checked={logo}
           set={showLogo}
         />
@@ -170,8 +190,8 @@ function Business({
           />
         </label>
       </div>
-      <Button disabled={busy} className="justify-self-start">
-        {ui("Save business display")}
+      <Button disabled={busy || !dirty} className="justify-self-start">
+        {ui("Save public information")}
       </Button>
     </form>
   );
@@ -240,10 +260,12 @@ function ImagePublication({ status }: { status: DisplayChoice["photoState"] }) {
   );
 }
 function Choices({
+  recordId,
   kind,
   save,
   busy,
 }: {
+  recordId?: string;
   kind: Kind;
   save: (body: object) => Promise<boolean>;
   busy: boolean;
@@ -254,7 +276,12 @@ function Choices({
   const [holders, selectHolder] = useState<Record<string, boolean>>({});
   const [page, go] = useState(1);
   const { value, pending } = useResource<StockPage<DisplayChoice>>(
-    "website/choices?kind=" + kind + "&page=" + page + "&limit=8",
+    "website/choices?kind=" +
+      kind +
+      "&page=" +
+      page +
+      "&limit=8" +
+      (recordId ? "&id=" + encodeURIComponent(recordId) : ""),
   );
   return (
     <section className="grid gap-3">
@@ -266,136 +293,147 @@ function Choices({
       ) : (
         <>
           {!value.items.length && <p>{ui("No eligible records.")}</p>}
-          {value.items.map((r) => {
-            const update = (
-              approved: boolean,
-              photo: boolean,
-              boxes?: object[],
-            ) =>
-              save({
-                kind,
-                id: r.id,
-                version: r.version,
-                mediaRevision: r.mediaRevision,
-                approved,
-                photo,
-                consent: photo,
-                boxes,
-                asset: r.asset,
-                intro: r.approved ? r.intro : bios[r.id],
-                holder: r.approved ? r.holder : holders[r.id],
-              });
-            return (
-              <div key={r.id} className="border-t py-3 grid gap-2">
-                {r.asset && r.photo && (
-                  <ImagePublication status={r.photoState} />
-                )}
-                {r.asset && (
-                  <CredentialThumbnail
-                    key={r.asset + String(r.photo)}
-                    asset={r.asset}
-                    kind={kind}
-                    label={r.label}
-                  />
-                )}
-                <small>
-                  {ui(kind === "licences" ? "Licence image" : "Profile photo")}{" "}
-                  · {r.photo ? ui("Approved") : ui("Private")}
-                  {kind === "licences" && (
-                    <>
-                      {" "}
-                      · {ui("Holder name")} ·{" "}
-                      {r.holder ? ui("Public") : ui("Private")}
-                    </>
+          {value.items
+            .filter((r) => !recordId || r.id === recordId)
+            .map((r) => {
+              const update = (
+                approved: boolean,
+                photo: boolean,
+                boxes?: object[],
+              ) =>
+                save({
+                  kind,
+                  id: r.id,
+                  version: r.version,
+                  mediaRevision: r.mediaRevision,
+                  approved,
+                  photo,
+                  consent: photo,
+                  boxes,
+                  asset: r.asset,
+                  intro: r.approved ? r.intro : bios[r.id],
+                  holder: r.approved ? r.holder : holders[r.id],
+                });
+              return (
+                <div key={r.id} className="border-t py-3 grid gap-2">
+                  {r.asset && r.photo && (
+                    <ImagePublication status={r.photoState} />
                   )}
-                </small>
-                <p>
-                  {r.label} · {r.approved ? ui("Approved") : ui("Private")}
-                </p>
-                {kind === "pharmacists" && !r.approved && (
-                  <label>
-                    {ui("Optional public introduction")}
-                    <textarea
-                      className="block w-full border rounded-xl bg-card p-3"
-                      maxLength={500}
-                      value={bios[r.id] ?? ""}
-                      onChange={(e) =>
-                        setBio({ ...bios, [r.id]: e.target.value })
-                      }
+                  {!recordId && r.asset && (
+                    <CredentialThumbnail
+                      key={r.asset + String(r.photo)}
+                      asset={r.asset}
+                      kind={kind}
+                      label={r.label}
                     />
-                  </label>
-                )}
-                {r.intro && <p>{r.intro}</p>}
-                {kind === "licences" && !r.approved && (
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={!!holders[r.id]}
-                      onChange={(e) =>
-                        selectHolder({ ...holders, [r.id]: e.target.checked })
-                      }
-                    />{" "}
-                    {ui("Include licence holder name publicly")}
-                  </label>
-                )}
-                {r.holder && (
+                  )}
                   <small>
-                    {ui("Holder name public · Hide record to withdraw")}
-                  </small>
-                )}
-                <div className="flex gap-2 flex-wrap">
-                  <Button
-                    disabled={busy}
-                    className="border"
-                    variant={r.approved ? "ghost" : "default"}
-                    onClick={() =>
-                      confirmAction(r.label, {
-                        hold: r.approved,
-                        label: ui(
-                          r.approved ? "Hide record" : "Approve public details",
-                        ),
-                        run: () => update(!r.approved, false),
-                      })
-                    }
-                  >
-                    {r.approved ? (
-                      <EyeOff size={16} />
-                    ) : (
-                      <BadgeCheck size={16} />
+                    {ui(
+                      kind === "licences" ? "Licence image" : "Profile photo",
+                    )}{" "}
+                    · {r.photo ? ui("Public") : ui("Private")}
+                    {kind === "licences" && (
+                      <>
+                        {" "}
+                        · {ui("Holder name")} ·{" "}
+                        {r.holder ? ui("Public") : ui("Private")}
+                      </>
                     )}
-                    {ui(r.approved ? "Hide record" : "Approve public details")}
-                  </Button>
-                  {r.approved && r.photo && (
+                  </small>
+                  <p>
+                    {r.label} · {r.approved ? ui("Public") : ui("Private")}
+                  </p>
+                  {kind === "pharmacists" && !r.approved && (
+                    <label>
+                      {ui("Optional public introduction")}
+                      <textarea
+                        className="block w-full border rounded-xl bg-card p-3"
+                        maxLength={500}
+                        value={bios[r.id] ?? ""}
+                        onChange={(e) =>
+                          setBio({ ...bios, [r.id]: e.target.value })
+                        }
+                      />
+                    </label>
+                  )}
+                  {r.intro && <p>{r.intro}</p>}
+                  {kind === "licences" && !r.approved && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={!!holders[r.id]}
+                        onChange={(e) =>
+                          selectHolder({ ...holders, [r.id]: e.target.checked })
+                        }
+                      />{" "}
+                      {ui("Include licence holder name publicly")}
+                    </label>
+                  )}
+                  {r.holder && (
+                    <small>
+                      {ui("Holder name public · Hide record to withdraw")}
+                    </small>
+                  )}
+                  <div className="flex gap-2 flex-wrap">
                     <Button
-                      className="border"
                       disabled={busy}
-                      variant="ghost"
+                      className="border"
+                      variant={r.approved ? "ghost" : "default"}
                       onClick={() =>
-                        confirmAction(r.label, {
-                          hold: true,
-                          label: ui("Hide photo"),
-                          run: () => update(true, false),
-                        })
+                        r.approved
+                          ? r.photo
+                            ? confirmAction(
+                                ui(
+                                  "Hide this record and its website image? You can show it again after reviewing the image.",
+                                ),
+                                {
+                                  label: ui("Hide from website"),
+                                  run: () => update(false, false),
+                                },
+                              )
+                            : update(false, false)
+                          : confirmAction(
+                              r.label +
+                                " · " +
+                                ui(
+                                  "Share the details shown here on your website? Original files stay private.",
+                                ),
+                              {
+                                label: ui("Show on website"),
+                                run: () => update(!r.approved, false),
+                              },
+                            )
                       }
                     >
-                      <EyeOff size={16} />
-                      {ui("Hide photo")}
+                      {r.approved ? (
+                        <EyeOff size={16} />
+                      ) : (
+                        <BadgeCheck size={16} />
+                      )}
+                      {ui(r.approved ? "Hide from website" : "Show on website")}
                     </Button>
-                  )}
+                    {!recordId && r.approved && r.photo && (
+                      <Button
+                        className="border"
+                        disabled={busy}
+                        variant="ghost"
+                        onClick={() =>
+                          confirmAction(r.label, {
+                            hold: true,
+                            label: ui("Hide photo"),
+                            run: () => update(true, false),
+                          })
+                        }
+                      >
+                        <EyeOff size={16} />
+                        {ui("Hide photo")}
+                      </Button>
+                    )}
+                  </div>
                 </div>
-                {r.approved && r.asset && !r.photo && (
-                  <ImageReview
-                    key={r.asset}
-                    asset={r.asset}
-                    kind={kind}
-                    busy={busy}
-                    approve={(boxes) => update(true, true, boxes)}
-                  />
-                )}
-              </div>
-            );
-          })}
-          {value.total > value.limit && (
+              );
+            })}
+          {!recordId && value.total > value.limit && (
             <div className="flex gap-2">
               <Button
                 disabled={page <= 1}
@@ -416,6 +454,51 @@ function Choices({
         </>
       )}
     </section>
+  );
+}
+export function RecordVisibility({ kind, id }: { kind: Kind; id: string }) {
+  const { request, data } = useOwner();
+  const ui = useCopy();
+  const [busy, lock] = useState(false),
+    [note, tell] = useState(""),
+    [revision, bump] = useState(0);
+  if (data.role !== "PHARMACY_OWNER") return null;
+  async function save(body: object) {
+    if (busy) return false;
+    lock(true);
+    try {
+      await request("website/display", "PATCH", body);
+      notifyMedia(data.pharmacy.adminCode, data.pharmacy.slug);
+      refreshDashboard();
+      bump((n) => n + 1);
+      tell(ui("Display preferences saved."));
+      return true;
+    } catch (e) {
+      tell(message(e));
+      return false;
+    } finally {
+      lock(false);
+    }
+  }
+  return (
+    <details className="rounded-xl p-4 bg-card border space-y-3">
+      <summary className="font-semibold cursor-pointer">
+        {ui("Website visibility")}
+      </summary>
+      <p>
+        {ui(
+          "Public details include numbers, issuing authority and dates. Pharmacist profiles also include name, qualifications and designation. Images require separate permission.",
+        )}
+      </p>
+      <Choices
+        key={revision}
+        kind={kind}
+        recordId={id}
+        save={save}
+        busy={busy}
+      />
+      {note && <p role="status">{note}</p>}
+    </details>
   );
 }
 export function Display({ updated }: { updated: Saved }) {
@@ -451,7 +534,7 @@ export function Display({ updated }: { updated: Saved }) {
       <h2 className="text-xl font-bold">{ui("Public display preferences")}</h2>
       <p>
         {ui(
-          "Approve only details you have permission to display. Record approvals include licence or registration numbers, issuing authority and dates. Pharmacist profiles also include names, qualifications and designation. Edits require renewed approval. Original files stay private.",
+          "Public details include numbers, issuing authority and dates. Pharmacist profiles also include name, qualifications and designation. Images require separate permission.",
         )}
       </p>
       <Medicines updated={updated} />

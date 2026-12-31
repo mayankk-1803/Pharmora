@@ -55,8 +55,14 @@ class AuthController {
   ) {
     return this.auth.refresh(r, res);
   }
-  @Get("me") me(@CurrentUser() i: Identity) {
-    return this.auth.profile(i.id);
+  @Post("activity") @HttpCode(200) activity(@CurrentUser() i: Identity) {
+    return this.auth.activity(i);
+  }
+  @Get("idle") idle(@CurrentUser() i: Identity) {
+    return i.idle;
+  }
+  @Get("me") async me(@CurrentUser() i: Identity) {
+    return { ...(await this.auth.profile(i.id)), idle: i.idle };
   }
   @PlatformRoles("SUPER_ADMIN") @Get("super-admin") admin() {
     return { authorized: true };
@@ -70,7 +76,10 @@ class AuthController {
     @Reply() res: Response,
   ) {
     await this.auth.revoke(i, id);
-    if (i.sessionId === id) this.auth.clear(res);
+    if (i.sessionId === id) {
+      this.auth.clear(res);
+      res.setHeader("X-Session-Ended", "1");
+    }
   }
   @Post("logout") @HttpCode(204) async logout(
     @CurrentUser() i: Identity,

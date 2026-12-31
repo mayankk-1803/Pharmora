@@ -205,7 +205,7 @@
   padding: clamp(1rem, 3vw, 2rem);
 }
 .desk .staff-drawer[open] {
-  animation: team-enter 0.25s ease-out;
+  animation: team-enter 0.18s ease-out;
 }
 .desk .staff-drawer::backdrop {
   background: #24172e66;
@@ -225,7 +225,7 @@
 }
 .preferences form,
 .desk .recharts-wrapper {
-  animation: panel-enter 0.23s ease-out;
+  animation: panel-enter 0.17s ease-out;
 }
 .preferences fieldset > * {
   margin-block: 0.65rem;

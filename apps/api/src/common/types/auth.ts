@@ -4,6 +4,7 @@ export type Tenant = "PHARMACY_OWNER" | "PHARMACIST" | "STAFF";
 export interface Identity {
   id: string;
   sessionId: string;
+  idle?: ReturnType<typeof import("../../auth/idle").clock>;
   platformRole: Platform;
 }
 export interface AuthRequest extends Request {

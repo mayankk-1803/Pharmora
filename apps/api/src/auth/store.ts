@@ -42,6 +42,7 @@ oneTime.index(
 const session = new Schema(
   {
     ...base,
+    lastActivityAt: Date,
     sessionFamilyId: { type: String, index: true, required: true },
     revokedAt: Date,
     replacedBySessionId: Schema.Types.ObjectId,

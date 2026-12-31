@@ -252,7 +252,7 @@ function Actions({
     <div className="flex flex-wrap gap-1">
       {[
         ["STOCK_IN", "Add Stock"],
-        ["STOCK_OUT", "Deduct stock"],
+        ["STOCK_OUT", "Reduce stock"],
         ["ADJUSTMENT_IN", "Adjust or transfer"],
       ].map(([type, label]) => (
         <Button
@@ -416,7 +416,7 @@ export function Details({ id, open }: { id: string; open: Open }) {
                 variant="ghost"
                 onClick={() => open({ kind: "settings", item })}
               >
-                {ui("Edit settings")}
+                {ui("Stock and website settings")}
               </Button>
             )}
             <Button

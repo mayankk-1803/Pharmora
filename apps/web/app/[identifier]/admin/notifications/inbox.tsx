@@ -1,4 +1,5 @@
 "use client";
+import { LoadingLayout } from "@/app/loading-layout";
 import { useState, useEffect, useRef } from "react";
 import { CurtainLink as Link } from "@/app/transitions";
 import { Bell, Settings2, CheckCheck } from "lucide-react";
@@ -25,7 +26,7 @@ const text: Record<string, string> = {
   WEBSITE_PUBLISHED: "Website published",
   WEBSITE_UNPUBLISHED: "Website unpublished",
   WEBSITE_UPDATED: "Website publication updated",
-  WEBSITE_ROLLED_BACK: "Previous website version published",
+  WEBSITE_ROLLED_BACK: "Previous website design restored",
   ADMIN_WEBSITES_SUSPEND: "Website suspended",
   ADMIN_WEBSITES_RESTORE: "Website restored to unpublished status",
 };
@@ -173,7 +174,7 @@ export function Inbox({ compact = false }: { compact?: boolean }) {
           {ui("Retry")}
         </button>
       )}
-      {!data && !error && <p>{ui("Loading records")}</p>}
+      {!data && !error && <LoadingLayout path="notifications" />}
       {data && !data.items.length && (
         <p className="text-secondary">{ui("No notifications here")}</p>
       )}
@@ -297,7 +298,7 @@ export function Inbox({ compact = false }: { compact?: boolean }) {
               {ui("Notification preferences")}
             </h2>
             <p className="text-sm text-secondary my-3">
-              {ui("Choose future in-app alerts for this tenant.")}
+              {ui("Choose alerts for this pharmacy.")}
             </p>
             {data.topics.map((t) => (
               <label

@@ -1,10 +1,12 @@
 "use client";
+import { LoadingLayout } from "@/app/loading-layout";
+
 import { themeWipe, useSwipe } from "@/app/transitions";
-import { RevealText } from "../../motion";
+
 import dynamic from "next/dynamic";
 const Analytics = dynamic(
   () => import("../_reports/analytics").then((m) => m.Analytics),
-  { loading: () => <progress aria-label="Loading / लोड हो रहा है" /> },
+  { loading: () => <LoadingLayout path="analytics" /> },
 );
 import { useRef, useEffect, useState, useCallback } from "react";
 import { CurtainLink as Link } from "@/app/transitions";
@@ -27,7 +29,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { Counter } from "../../motion";
-import { Card, Skeleton, useTheme } from "@pharmora/ui";
+import { Card, useTheme } from "@pharmora/ui";
 import { useCopy, useIndia } from "@/i18n/copy";
 import { api, destination, type Profile } from "../../(auth)/client";
 import {
@@ -62,6 +64,7 @@ export function Console({ code, section }: { code: string; section: Section }) {
     desktop.addEventListener("change", close);
     return () => desktop.removeEventListener("change", close);
   }, []);
+  const [verified, verify] = useState<Section>();
   const [user, set] = useState<Profile>(),
     [failed, fail] = useState(false),
     [small, toggle] = useState(false),
@@ -70,7 +73,6 @@ export function Console({ code, section }: { code: string; section: Section }) {
     let generation = 0;
     const load = async () => {
       const seq = ++generation;
-      set(undefined);
       fail(false);
       if (document.hidden) return;
       try {
@@ -80,9 +82,12 @@ export function Console({ code, section }: { code: string; section: Section }) {
           location.replace(destination(p));
           return;
         }
-        set(p);
+        set((prev) => (prev?.id === p.id ? prev : p));
+        verify(section);
       } catch {
-        if (generation === seq) fail(true);
+        if (generation === seq) {
+          fail(true);
+        }
       }
     };
     const restore = (event: PageTransitionEvent) => {
@@ -96,7 +101,7 @@ export function Console({ code, section }: { code: string; section: Section }) {
       document.removeEventListener("visibilitychange", load);
       window.removeEventListener("pageshow", restore);
     };
-  }, [base, refresh]);
+  }, [base, refresh, section]);
   const call = useCallback(
     async <T,>(path: string, body?: unknown): Promise<T> => {
       if (!user) throw Error();
@@ -114,7 +119,7 @@ export function Console({ code, section }: { code: string; section: Section }) {
             {ui("Retry")}
           </button>
         ) : (
-          <Skeleton className="h-36" />
+          <LoadingLayout path={section ? "admin/" + section : "dashboard"} />
         )}
       </main>
     );
@@ -209,9 +214,7 @@ export function Console({ code, section }: { code: string; section: Section }) {
               {ui(pages.find((p) => p.path === section)!.label)}
             </p>
             <h1 className="mt-2 text-2xl md:text-3xl font-bold tracking-tight">
-              <RevealText>
-                {ui(pages.find((p) => p.path === section)!.label)}
-              </RevealText>
+              {ui(pages.find((p) => p.path === section)!.label)}
             </h1>
           </div>
           <Link
@@ -240,11 +243,15 @@ export function Console({ code, section }: { code: string; section: Section }) {
             <RefreshCw size={17} />
           </button>
         </header>
-        {section === "" || section === "settings" ? (
-          <Overview call={call} settings={section === "settings"} />
-        ) : (
-          <Records call={call} user={user.id} section={section} />
-        )}
+        <div key={section} data-workspace-page="" className="space-y-6">
+          {verified !== section ? (
+            <LoadingLayout path={section ? "admin/" + section : "dashboard"} />
+          ) : section === "" || section === "settings" ? (
+            <Overview call={call} settings={section === "settings"} />
+          ) : (
+            <Records call={call} user={user.id} section={section} />
+          )}
+        </div>
       </main>
     </div>
   );
@@ -276,7 +283,7 @@ function Overview({ call, settings }: { call: Call; settings: boolean }) {
   }, [call, settings]);
   if (failed)
     return <p role="alert">{ui("Service unavailable. Please try again.")}</p>;
-  if (!summary) return <Skeleton className="h-56" />;
+  if (!summary) return <LoadingLayout path="dashboard" />;
   return (
     <>
       <section className="rounded-3xl p-6 bg-gradient-to-br from-plum-950 to-plum-700 text-white flex flex-wrap items-center gap-5">

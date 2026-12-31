@@ -20,7 +20,15 @@ import { DirectoryVisual, directories } from "./directory-visual";
 import { ContactActions } from "./contact-actions";
 import Image from "next/image";
 import type { Draft, Block } from "../../../../../packages/types/studio";
-import { Fragment, useRef, type CSSProperties, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import {
+  useTransition,
+  useOptimistic,
+  Fragment,
+  useRef,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { motion, MotionConfig } from "motion/react";
 import {
   Menu,
@@ -183,6 +191,19 @@ export function Renderer({
   const ui = useCopy();
 
   const { hindi } = useIndia();
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [category, selectCategory] = useOptimistic(search.category);
+  function filter(params: Search) {
+    const qs = query("medicines", params);
+    if (!pending && qs === query("medicines", search)) return;
+    start(() => {
+      selectCategory(params.category);
+      router.push(sitePath(s.slug, "medicines") + (qs ? "?" + qs : ""), {
+        scroll: false,
+      });
+    });
+  }
   const s = hindi
     ? {
         ...original,
@@ -258,7 +279,19 @@ export function Renderer({
         {typeof label === "string" ? ui(label) : label}
       </button>
     ) : (
-      <Link prefetch={false} className={css} href={href}>
+      <Link
+        prefetch={false}
+        className={css}
+        href={href}
+        onNavigate={
+          page === "medicines" && to === page
+            ? (e) => {
+                e.preventDefault();
+                filter(params);
+              }
+            : undefined
+        }
+      >
         {typeof label === "string" ? ui(label) : label}
       </Link>
     );
@@ -268,8 +301,8 @@ export function Renderer({
       {link(
         k,
         ui(pages[k]),
-        "block rounded-xl text-left text-sm py-3 px-3 hover:bg-muted " +
-          (page === k ? "bg-muted font-bold" : "font-medium"),
+        "block text-left text-sm py-3 px-3 " +
+          (page === k ? "font-semibold" : "font-medium"),
       )}
     </span>
   ));
@@ -304,13 +337,14 @@ export function Renderer({
         method="get"
         action={navigate ? undefined : sitePath(s.slug, "medicines")}
         onSubmit={(e) => {
-          if (navigate) {
+          if (navigate || page === "medicines") {
             e.preventDefault();
             const params: Search = {};
             new FormData(e.currentTarget).forEach((v, k) => {
               if (typeof v === "string" && v) params[k] = v;
             });
-            navigate("medicines", params);
+            if (navigate) navigate("medicines", params);
+            else filter(params);
           }
         }}
         className="grid min-w-0 grid-cols-1 gap-3 text-foreground"
@@ -406,7 +440,11 @@ export function Renderer({
     medicines: d?.showMedicines !== false && !!s.medicines?.items.length && (
       <Section
         title={ui("Available medicines")}
-        link={link("medicines", hindi ? "सभी दवाएँ देखें" : "View all medicines")}
+        link={link(
+          "medicines",
+          hindi ? "सभी दवाएँ देखें" : "View all medicines",
+          action,
+        )}
       >
         <Featured items={s.medicines.items} />
       </Section>
@@ -428,7 +466,7 @@ export function Renderer({
             title={ui("Drug licences")}
             link={link("licence", ui("View licences"))}
           >
-            {s.records.items.map((r, i) => (
+            {s.records.items.slice(0, 1).map((r, i) => (
               <Credential record={r} index={i} key={i} />
             ))}
             <small className="text-secondary">{ui(disclaimer)}</small>
@@ -522,12 +560,14 @@ export function Renderer({
                 <X />
               </button>
               <div className="flex gap-3 items-center my-6">{identity}</div>
-              <nav className="grid gap-2">{navigation}</nav>
+              <nav data-menu-links="" className="grid gap-2">
+                {navigation}
+              </nav>
             </dialog>
           </div>
         </header>
         <CardGroup
-          key={page + query(page, search)}
+          key={page === "medicines" ? page : page + query(page, search)}
           initial={
             navigate && page === "about" && search.group
               ? "detail-" + search.group
@@ -538,7 +578,9 @@ export function Renderer({
           preview={!!navigate}
         >
           <motion.div
-            initial={{ y: 12, opacity: 0.7 }}
+            initial={
+              navigate && page !== "medicines" ? { y: 8, opacity: 0.8 } : false
+            }
             animate={{ y: 0, opacity: 1 }}
             transition={{ duration: 0.18 }}
             className="max-w-7xl mx-auto grid gap-8 @2xl:gap-12 py-6 px-4 @2xl:px-8 @2xl:py-10"
@@ -599,6 +641,8 @@ export function Renderer({
               <DirectoryPage
                 key={page}
                 page={directory}
+                pending={pending}
+                category={category}
                 image={photo(s, page, publicImages) || ""}
                 site={s}
                 link={link}

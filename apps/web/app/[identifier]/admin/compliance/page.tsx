@@ -218,9 +218,9 @@ export default function Compliance() {
   return (
     <div className="grid min-w-0 gap-5 wrap-anywhere">
       <Title
-        title={ui("Compliance Readiness")}
+        title={ui("Pharmacy Readiness")}
         subtitle={ui(
-          "For internal review only. These assessments do not establish legal or regulatory compliance.",
+          "Readiness updates when you open this page. It is not government certification.",
         )}
       >
         <Button
@@ -228,7 +228,7 @@ export default function Compliance() {
           disabled={busy || data.role !== "PHARMACY_OWNER"}
         >
           <ClipboardCheck size={18} />
-          {busy ? ui("Assessing…") : ui("Run Assessment")}
+          {busy ? ui("Assessing…") : ui("Save readiness report")}
         </Button>
       </Title>
       {error && <p role="alert">{ui(error)}</p>}
@@ -304,14 +304,14 @@ export default function Compliance() {
                 />
               )}
               <h2 className="text-xl font-bold">
-                {tab === "overview" ? ui("Current recommendations") : tabs[tab]}{" "}
-                · {india.number(value.total)}
+                {tab === "overview" ? ui("Needs attention") : tabs[tab]} ·{" "}
+                {india.number(value.total)}
               </h2>
               {!value.items.length && (
                 <Card className="p-5">
                   {tab === "reports"
                     ? ui(
-                        "No saved assessments match this view. Run Assessment to save a snapshot.",
+                        "No saved reports yet. Choose Save readiness report to keep a copy.",
                       )
                     : tab === "rules"
                       ? ui("No matching rules.")

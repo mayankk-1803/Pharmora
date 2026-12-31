@@ -171,7 +171,7 @@ export class Publishing {
       ).length,
       changed:
         !current ||
-        hash(current.credentialApprovals ?? []) !== hash(approvals) ||
+        approvals.some((id) => !current.credentialApprovals?.includes(id)) ||
         hash(checked(current.publishedConfiguration, current.draftRevision)) !==
           hash(draft),
     };

@@ -545,8 +545,6 @@ body:has([data-site][data-public])
   display: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .workspace main > header,
-  .workspace .metrics,
   form[data-setup] {
     animation: appear 0.3s ease-out;
   }
@@ -658,8 +656,8 @@ body:has([data-site][data-public])
     border-radius: 4px;
     transform: translate(var(--tab-x), var(--tab-y));
     transition:
-      width 0.3s,
-      transform 0.32s cubic-bezier(0.2, 0.8, 0.25, 1);
+      width 0.18s,
+      transform 0.18s cubic-bezier(0.2, 0.8, 0.25, 1);
   }
   [data-lit]::before {
     content: "";
@@ -880,4 +878,78 @@ dialog[data-drawer] {
     scroll-padding-inline: 1rem;
     overscroll-behavior-inline: contain;
   }
+}
+
+.loading-layout {
+  overflow: hidden;
+  animation: loading-in 0.14s ease-out 0.09s backwards;
+}
+@keyframes loading-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+[data-route-loading].animate-pulse {
+  background: color-mix(in srgb, var(--foreground) 9%, var(--card));
+  animation-duration: 2.2s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-layout,
+  [data-route-loading].animate-pulse {
+    animation: none !important;
+  }
+}
+[data-reduce="true"] :is(.loading-layout, [data-route-loading]) {
+  animation: none !important;
+}
+:where(.workspace, .platform, main, dialog)
+  :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+:where(main, dialog)
+  :is(fieldset, form, label, [role="status"], [role="alert"]) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:where(main, dialog) :is(input, select, textarea) {
+  max-width: 100%;
+}
+:where(.workspace, .platform) :is(th, td) {
+  vertical-align: middle;
+}
+:where(main, dialog) button:disabled {
+  cursor: not-allowed;
+}
+:where(main, dialog) button[aria-busy="true"] {
+  cursor: progress;
+}
+
+.workspace :is(aside, dialog) nav:has([data-pending-link]) a[aria-current] {
+  background: transparent !important;
+  color: var(--secondary) !important;
+  box-shadow: none !important;
+}
+.workspace :is(aside, dialog) nav a:has([data-pending-link]) {
+  background: var(--primary) !important;
+  color: white !important;
+}
+[data-site] [data-slider]::after {
+  height: 2px;
+  transition-duration: 180ms;
+  background: currentColor;
+}
+[data-site] [data-menu-links] [aria-current] :is(a, button)::after {
+  display: none;
+}
+
+html:is([data-signed-out], [data-session-checking]) body {
+  visibility: hidden;
+}
+html:has(dialog[open]:modal) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
 }

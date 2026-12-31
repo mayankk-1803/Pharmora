@@ -63,6 +63,8 @@ export function proxy(request: NextRequest) {
   headers.set("x-nonce", nonce);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", policy);
+  if (/^\/(?:account|onboarding)(?:\/|$)/.test(path))
+    response.headers.set("Cache-Control", "private, no-store");
   if (
     !/^\/(?:[^/]+\/(?:admin|super-admin)|super-admin)(?:\/|$)/.test(
       request.nextUrl.pathname,

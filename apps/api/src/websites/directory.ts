@@ -77,7 +77,7 @@ export async function directory(
 ) {
   const ids = scopeIds(scope);
   const page = featured ? 1 : q.page,
-    limit = featured ? 3 : q.limit;
+    limit = featured ? 8 : q.limit;
   const search = normalize(q.q).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const filter = {
     ...(q.form ? { "medicine.form": q.form } : {}),

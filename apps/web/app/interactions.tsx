@@ -6,7 +6,7 @@ import { Flip } from "gsap/Flip";
 import { enabled } from "./effects";
 gsap.registerPlugin(Flip);
 const selected =
-  '[aria-pressed="true"],[aria-current="page"],[role=tab][aria-selected=true]';
+  '[data-selected="true"],[aria-pressed="true"],[aria-current="page"],[role=tab][aria-selected=true]';
 const cards =
   ".tools article,[data-benefits] article,[data-story],.studio-canvas,.desk .surface,[data-site] [data-related] a";
 export function Interactions() {
@@ -94,7 +94,10 @@ export function Interactions() {
         for (const [group, el] of groups)
           if (!el.isConnected || !el.matches(selected)) {
             size.unobserve(group);
-            if (!group.querySelector(":scope > :is(" + selected + ")")) {
+            if (
+              !group.isConnected ||
+              !group.querySelector(":scope > :is(" + selected + ")")
+            ) {
               groups.delete(group);
               group.removeAttribute("data-slider");
             }
@@ -105,13 +108,15 @@ export function Interactions() {
             !group ||
             group.closest("aside,[data-sidebar]") ||
             (group.closest(".workspace,.platform") &&
+              !group.closest("[data-site]") &&
               !el.matches(
                 "[data-subnav],.segments button,.preferences nav button",
               )) ||
             !enabled(el) ||
             group.children.length < 2 ||
-            group.querySelectorAll(":scope > :is([aria-pressed],[role=tab],a)")
-              .length < 2 ||
+            group.querySelectorAll(
+              ":scope > :is([aria-pressed],[role=tab],a,[data-selected],[data-links]>span)",
+            ).length < 2 ||
             group.querySelectorAll(":scope > :is(" + selected + ")").length !==
               1
           )
@@ -121,7 +126,13 @@ export function Interactions() {
           place(group, el);
           groups.set(group, el);
           size.observe(group);
-          if (prev && prev !== el && prev.isConnected && !el.matches("a")) {
+          if (
+            !group.closest("[data-site]") &&
+            prev &&
+            prev !== el &&
+            prev.isConnected &&
+            !el.matches("a")
+          ) {
             const direction = prev.compareDocumentPosition(el) & 4 ? 1 : -1;
             const panel = group.nextElementSibling;
             if (
@@ -138,7 +149,7 @@ export function Interactions() {
                   {
                     x: 0,
                     opacity: 1,
-                    duration: 0.24,
+                    duration: 0.17,
                     overwrite: "auto",
                     clearProps: "transform,opacity",
                   },
@@ -147,6 +158,29 @@ export function Interactions() {
           }
         });
       }
+      document.addEventListener(
+        "click",
+        (e) => {
+          if (
+            e.button ||
+            e.metaKey ||
+            e.altKey ||
+            e.ctrlKey ||
+            e.shiftKey ||
+            !(e.target instanceof Element)
+          )
+            return;
+          const target = e.target.closest<HTMLElement>("[data-links] > span");
+          const nav = target?.parentElement;
+          if (!target || !nav || !groups.has(nav) || !enabled(target)) return;
+          place(nav, target);
+          window.setTimeout(() => {
+            const current = groups.get(nav);
+            if (current && nav.isConnected) place(nav, current);
+          }, 450);
+        },
+        options,
+      );
       tabs();
       const observer = new MutationObserver((changes) => {
         let order = false,
@@ -177,7 +211,7 @@ export function Interactions() {
                   scale: 0.6,
                   rotation: -50,
                   opacity: 0.25,
-                  duration: 0.28,
+                  duration: node.closest(".workspace,.access") ? 0.16 : 0.28,
                   ease: "back.out(1.5)",
                   clearProps: "transform,opacity",
                 }),
@@ -196,7 +230,9 @@ export function Interactions() {
               document.body,
               Flip.from(state, {
                 targets,
-                duration: 0.38,
+                duration: targets.some((el) => el.closest(".workspace"))
+                  ? 0.18
+                  : 0.38,
                 ease: "power3.out",
                 simple: true,
                 prune: true,
@@ -210,7 +246,12 @@ export function Interactions() {
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ["aria-pressed", "aria-current", "aria-selected"],
+        attributeFilter: [
+          "aria-pressed",
+          "aria-current",
+          "aria-selected",
+          "data-selected",
+        ],
       });
       return () => {
         observer.disconnect();

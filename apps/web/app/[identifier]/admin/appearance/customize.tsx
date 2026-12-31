@@ -228,7 +228,7 @@ export function Customize({
           {ui("Description")}
           <textarea
             rows={4}
-            placeholder={ui("Approved pharmacy description")}
+            placeholder={ui("Describe your pharmacy")}
             className={control}
             maxLength={400}
             value={d.description}

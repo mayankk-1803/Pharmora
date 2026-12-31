@@ -71,6 +71,8 @@ export async function withFeedback<T>(
   if (
     typeof document === "undefined" ||
     method === "GET" ||
+    path === "activity" ||
+    /\/(licences|pharmacists)\/[^/]+\/media\//.test(path) ||
     path.endsWith("/website/image-preview") ||
     /slug-availability|qr\/preview|notifications\/|logout|\/search/.test(path)
   )

@@ -1,12 +1,12 @@
 "use client";
-import { confirmAction } from "@/app/confirmation";
+import { websiteState } from "../sections";
 import { AnimatedButton, useSuccess } from "@/app/action-motion";
 import { CopyButton, SuccessTick } from "@/app/action-motion";
 import { useCopy, useIndia } from "@/i18n/copy";
 
 import { CurtainLink as Link } from "@/app/transitions";
 import { useState, useRef } from "react";
-import { Button, Card } from "@pharmora/ui";
+import { Button } from "@pharmora/ui";
 import {
   Copy,
   ExternalLink,
@@ -45,7 +45,7 @@ export default function Publishing() {
     <MotionConfig reducedMotion="user">
       <div className="grid gap-5 min-w-0">
         <Title
-          title={ui("Website publishing")}
+          title={ui("My Website")}
           subtitle={ui("Review your saved design and manage public access.")}
         >
           <Button
@@ -118,6 +118,7 @@ function Dashboard({
     suspended = s.status === "SUSPENDED";
   const url = new URL("/" + s.slug, process.env.NEXT_PUBLIC_APP_URL).href;
   const ask: Ask = (path, title, detail, body = {}) => {
+    tick.mark(false);
     setPrompt({ path, title, detail, body });
     fail("");
     modal.current?.showModal();
@@ -134,8 +135,7 @@ function Dashboard({
         { ...prompt.body, confirm: true, revision: s.revision },
       );
       tick.mark();
-      await new Promise((resolve) => setTimeout(resolve, 650));
-      tick.mark(false);
+
       modal.current?.close();
       notifyMedia(data.pharmacy.adminCode, data.pharmacy.slug);
       done(
@@ -147,7 +147,7 @@ function Dashboard({
             ? ui("Website unpublished. Public access is off.")
             : prompt.path.endsWith("revoke-image")
               ? ui("Image approval withdrawn.")
-              : ui("Website published. The new version is live."),
+              : ui("Your website is live."),
       );
     } catch (e) {
       fail(message(e));
@@ -185,7 +185,9 @@ function Dashboard({
         <div className="flex flex-wrap gap-3 items-center">
           <Globe size={21} />
           <span className="text-xs px-3 py-1.5 border border-white/30 rounded-full tracking-wider font-semibold">
-            {ui(s.status)}
+            {ui(
+              websiteState(s.status, s.changed || !!s.pendingCredentialImages),
+            )}
           </span>
           <span className="text-sm text-plum-100 ml-auto">
             {s.version
@@ -223,7 +225,7 @@ function Dashboard({
                 className="flex items-center gap-2 p-2 text-sm"
               >
                 <ExternalLink size={16} />
-                {ui("Visit website")}
+                {ui("View live website")}
               </a>
               <button
                 disabled={busy}
@@ -249,15 +251,11 @@ function Dashboard({
         <p className="border-t border-white/20 pt-4 text-sm">
           {suspended
             ? ui("Public access and publishing are suspended.")
-            : (live
-                ? ui("Live version ") + s.version
-                : ui("Public access is off")) +
-              ui(" · Draft revision ") +
-              s.draftRevision +
-              " · " +
-              (s.changed
-                ? ui("Unpublished website changes")
-                : ui("Matches last publication"))}
+            : live
+              ? ui(
+                  "Business contacts, address, hours and public medicine availability update automatically.",
+                )
+              : ui("Public access is off")}
         </p>
         {!!s.pendingCredentialImages && (
           <p
@@ -270,7 +268,7 @@ function Dashboard({
             · {s.pendingCredentialImages}.{" "}
             {hindi
               ? "इन चित्रों को दिखाने के लिए नया संस्करण प्रकाशित करें। दोबारा अपलोड या अनुमोदन की ज़रूरत नहीं है।"
-              : "Publish a new version to show these images. No new upload or approval is needed."}
+              : "Update your website to show these images."}
           </p>
         )}
       </motion.section>
@@ -279,7 +277,8 @@ function Dashboard({
           <div className="flex gap-4 text-sm flex-wrap">
             {[
               ["appearance", "Website Studio"],
-              ["website-preview", "Display preferences"],
+              ["website-preview?display=credentials", "Website information"],
+              ["website-preview?display=medicines", "Medicine visibility"],
               ["compliance", "Readiness details"],
             ].map(([path, name]) => (
               <Link
@@ -301,15 +300,13 @@ function Dashboard({
           />
         </div>
         <div className="min-w-0 grid gap-5">
-          <Card className="p-5 grid gap-3">
-            <h2 className="text-lg font-bold flex items-center gap-2">
+          <details className="rounded-2xl bg-card p-5 space-y-3">
+            <summary className="font-bold cursor-pointer">
               <History size={18} />
               {ui("Publication history")}
-            </h2>
+            </summary>
             <p className="text-sm text-secondary">
-              {ui(
-                "Select a version to review the design, withdraw image approval or restore an earlier publication.",
-              )}
+              {ui("Choose a date to view or restore a saved design.")}
             </p>
             {versions.value ? (
               versions.value.length ? (
@@ -324,9 +321,7 @@ function Dashboard({
                       panel.current?.scrollIntoView({ block: "start" });
                     }}
                   >
-                    <strong>
-                      {ui("Version")} {v.version}
-                    </strong>
+                    <strong>{ui("Saved design")}</strong>
                     {v.current && (
                       <span className="float-right text-xs font-semibold">
                         {ui("LIVE")}
@@ -368,9 +363,11 @@ function Dashboard({
                 </Button>
               </div>
             )}
-          </Card>
-          <Card className="grid gap-3 p-5 min-w-0">
-            <h2 className="font-bold text-lg">{ui("Website address")}</h2>
+          </details>
+          <details className="rounded-2xl bg-card p-5 space-y-3 min-w-0">
+            <summary className="font-bold cursor-pointer">
+              {ui("Website address")}
+            </summary>
             <p className="text-sm text-secondary">
               {ui(
                 "Use lowercase letters, numbers and hyphens. Previous addresses stay reserved. Your six-digit admin code stays the same.",
@@ -434,7 +431,7 @@ function Dashboard({
                 ))}
               </details>
             )}
-          </Card>
+          </details>
         </div>
       </div>
       <dialog
@@ -466,19 +463,17 @@ function Dashboard({
             busy={busy && !tick.success}
             success={tick.success}
             disabled={busy}
-            onClick={async () => {
-              if (
-                prompt?.path === "unpublish" &&
-                !(await confirmAction(prompt.title, {
-                  hold: true,
-                  label: ui("Unpublish website"),
-                }))
-              )
-                return;
-              void submit();
-            }}
+            onClick={() => void submit()}
           >
-            {ui("Confirm")}
+            {ui(
+              prompt?.path === "unpublish"
+                ? "Unpublish website"
+                : prompt?.path === "publish"
+                  ? "Publish website"
+                  : prompt?.path === "updates"
+                    ? "Update website"
+                    : "Confirm",
+            )}
           </AnimatedButton>
         </div>
       </dialog>

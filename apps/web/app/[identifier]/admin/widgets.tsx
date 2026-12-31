@@ -11,20 +11,35 @@ export function Widgets({
   children: ReactNode[];
 }) {
   const storage = "pharmora:widgets:" + scope + ":" + children.length;
-  const [order, set] = useState<number[]>([]),
+  return (
+    <OrderedWidgets key={storage} storage={storage}>
+      {children}
+    </OrderedWidgets>
+  );
+}
+function OrderedWidgets({
+  storage,
+  children,
+}: {
+  storage: string;
+  children: ReactNode[];
+}) {
+  const [order, set] = useState<number[]>(() => {
+      try {
+        const ids = JSON.parse(localStorage.getItem(storage) || "[]");
+        if (
+          Array.isArray(ids) &&
+          new Set(ids).size === children.length &&
+          ids.length === children.length &&
+          ids.every((v) => Number.isInteger(v) && v >= 0 && v < children.length)
+        )
+          return ids;
+      } catch {}
+      return [];
+    }),
     [over, hover] = useState(-1),
     { hindi } = useIndia();
   useEffect(() => {
-    try {
-      const ids = JSON.parse(localStorage.getItem(storage) || "[]");
-      if (
-        Array.isArray(ids) &&
-        new Set(ids).size === children.length &&
-        ids.length === children.length &&
-        ids.every((v) => Number.isInteger(v) && v >= 0 && v < children.length)
-      )
-        set(ids);
-    } catch {}
     return () => {
       toast.dismiss(storage);
     };
