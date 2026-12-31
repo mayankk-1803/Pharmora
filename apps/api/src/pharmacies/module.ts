@@ -37,7 +37,7 @@ export class Pharmacies {
     private db: Store,
     private tenants: Tenants,
   ) {}
-  async list(userId: string): Promise<Choice[]> {
+  async list(userId: string, authenticatedAt?: Date): Promise<Choice[]> {
     const owned = await this.tenants.owned(userId);
     const teams = await this.db.memberships
       .find({
@@ -45,6 +45,10 @@ export class Pharmacies {
         status: "ACTIVE",
         role: { $in: ["STAFF", "PHARMACIST"] },
         pharmacyId: { $ne: null },
+        $or: [
+          { reauthenticateAfter: null },
+          { reauthenticateAfter: { $lt: authenticatedAt ?? new Date(0) } },
+        ],
       })
       .lean();
     const active = await this.db.tenants.distinct("_id", {
@@ -122,7 +126,7 @@ class PharmacyController {
   @Get("me") @ApiOkResponse({ type: [Choice] }) mine(
     @CurrentUser() i: Identity,
   ) {
-    return this.service.list(i.id);
+    return this.service.list(i.id, i.authenticatedAt);
   }
   @Get("admin-context/:adminCode")
   @TenantRoles("PHARMACY_OWNER")

@@ -485,6 +485,12 @@ export class Imports implements OnModuleInit, OnModuleDestroy {
   async report(o: Owner, id: string) {
     const job = await this.get(o, id);
     const rows = await this.issues(o, id);
+    const label = (key?: string) =>
+      key && /^[a-zA-Z]{1,32}$/.test(key)
+        ? key
+            .replace(/[A-Z]/g, (c) => " " + c.toLowerCase())
+            .replace(/^./, (c) => c.toUpperCase())
+        : "Row";
     const escape = (v: unknown) =>
       '"' +
       String(v ?? "")
@@ -500,13 +506,16 @@ export class Imports implements OnModuleInit, OnModuleDestroy {
                 [
                   job.phase ?? job.status,
                   "",
-                  job.failureField,
+                  "File",
                   "",
                   "",
-                  job.failure ||
-                    (["FAILED", "PARTIALLY_COMPLETED"].includes(job.status)
+                  job.failure
+                    ? job.processedRows
+                      ? "Check stock history before retrying any failed rows."
+                      : "Review the file format and required columns before uploading again."
+                    : ["FAILED", "PARTIALLY_COMPLETED"].includes(job.status)
                       ? "No saved reason. Check stock history and contact support with this reference."
-                      : "No current errors."),
+                      : "No current errors.",
                   job.status,
                 ],
               ]
@@ -514,10 +523,14 @@ export class Imports implements OnModuleInit, OnModuleDestroy {
           ...rows.map((r) => [
             r.resolutionStatus === "FAILED" ? "Application" : "Validation",
             r.rowNumber,
-            r.field,
+            label(r.field ?? undefined),
             r.invalidValue,
             r.expected,
-            r.errorMessage,
+            r.field === "duplicate"
+              ? "Keep one row for this record."
+              : r.resolutionStatus === "FAILED"
+                ? "Check the current record and stock history before retrying."
+                : "Correct this value using the expected format and review the row again.",
             r.resolutionStatus,
           ]),
         ].map((parts) =>

@@ -1,4 +1,6 @@
 "use client";
+import { importIssue } from "@/app/errors";
+
 import { confirmAction } from "@/app/confirmation";
 import { useCopy } from "@/i18n/copy";
 
@@ -181,7 +183,17 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
                           ([k, v]) =>
                             v && (
                               <p key={k} className="whitespace-pre-line">
-                                <b>{ui(k)}</b> {v}
+                                <b>
+                                  {ui(k) === k
+                                    ? k
+                                        .replace(
+                                          /[A-Z]/g,
+                                          (c) => " " + c.toLowerCase(),
+                                        )
+                                        .replace(/^./, (c) => c.toUpperCase())
+                                    : ui(k)}
+                                </b>{" "}
+                                {v}
                               </p>
                             ),
                         )}
@@ -196,7 +208,7 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
                       ) : row.error ? (
                         <span className="text-red-700 dark:text-red-300">
                           <AlertTriangle size={15} className="inline" />{" "}
-                          {ui(row.field)} · {ui(row.error)}
+                          {importIssue(row.field, row.error)}
                         </span>
                       ) : (
                         row.proposal?.replace(
@@ -259,7 +271,14 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
                           >
                             {data.fields.map((k) => (
                               <label key={k} className="text-sm font-medium">
-                                {ui(k)}
+                                {ui(k) === k
+                                  ? k
+                                      .replace(
+                                        /[A-Z]/g,
+                                        (c) => " " + c.toLowerCase(),
+                                      )
+                                      .replace(/^./, (c) => c.toUpperCase())
+                                  : ui(k)}
                                 {k === "composition" ? (
                                   <textarea
                                     className={control}

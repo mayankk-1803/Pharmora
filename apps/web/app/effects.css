@@ -141,7 +141,7 @@ html[data-wiping]::view-transition-new(root) {
   }
   .success-path {
     stroke-dasharray: 1;
-    animation: draw-tick 340ms var(--settle);
+    animation: draw-tick 490ms var(--settle);
   }
   .action-spinner {
     animation: spin-action 0.8s linear infinite;
@@ -558,4 +558,239 @@ button[data-subnav][aria-pressed="true"] {
   .access [role="alert"] {
     animation: soft-entry 0.16s ease-out;
   }
+}
+
+/* The mask repeats a seamless crest. Extra height carries the trough past the top. */
+[data-liquid] {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  --rise: 850ms;
+  --crest: 12px;
+  --fill: color-mix(in srgb, var(--primary) 76%, black);
+}
+[data-liquid="subtle"] {
+  --rise: 390ms;
+  --crest: 7px;
+}
+[data-liquid].wave-outline {
+  --fill: var(--primary);
+}
+[data-liquid]::before,
+[data-liquid]::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: calc(-1 * var(--crest)) -60% 0;
+  background: var(--fill);
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 16' preserveAspectRatio='none'%3E%3Cpath d='M0 8 Q30 -6 60 8 T120 8 V16 H0 Z'/%3E%3C/svg%3E")
+      0 0/28% var(--crest) repeat-x,
+    linear-gradient(black, black) 0 var(--crest) / 100% 100% no-repeat;
+  transform: translateY(101%);
+  transition: transform 590ms cubic-bezier(0.37, 0, 0.28, 1);
+}
+[data-liquid]::before {
+  opacity: 0.55;
+  bottom: -3px;
+  top: calc(-1 * var(--crest) - 4px);
+  transform: translateY(101%) translateX(-12%);
+}
+@media (hover: hover) {
+  [data-liquid]:hover:not(:disabled, [aria-busy="true"])::before {
+    transform: translate(15%, 0);
+    animation: crest-drift var(--rise) ease-in-out;
+    transition-duration: var(--rise);
+  }
+  [data-liquid]:hover:not(:disabled, [aria-busy="true"])::after {
+    transform: translate(-17%, 0);
+    animation: crest-drift var(--rise) ease-in-out reverse;
+    transition-duration: var(--rise);
+  }
+  [data-liquid].wave-outline:hover:not(:disabled) {
+    color: white;
+    text-shadow:
+      0 1px 3px #24172e,
+      0 0 2px #24172e;
+    transition: color var(--rise);
+  }
+}
+@keyframes crest-drift {
+  0%,
+  100% {
+    mask-position:
+      0 0,
+      0 var(--crest);
+  }
+  40% {
+    mask-position:
+      14% 0,
+      0 var(--crest);
+  }
+  75% {
+    mask-position:
+      -6% 0,
+      0 var(--crest);
+  }
+}
+.record-trash,
+.record-restore,
+.undo-content button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+}
+.workspace .record-trash,
+.trash-symbol {
+  color: var(--error);
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.workspace .record-trash:hover,
+.trash-symbol {
+  background: color-mix(in srgb, var(--error) 13%, transparent);
+}
+.trash-symbol {
+  padding: 12px;
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 1rem;
+}
+.remove-dialog::backdrop {
+  backdrop-filter: blur(5px);
+}
+body .Toastify__toast.undo-toast {
+  background: #24172e;
+  color: white;
+  --notice: #d8b4fe;
+}
+.undo-toast .Toastify__close-button {
+  color: white;
+}
+.undo-content {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  width: 100%;
+  overflow-wrap: anywhere;
+  padding-right: 0.5rem;
+}
+.undo-content > svg {
+  color: #86efac;
+  flex: none;
+}
+.undo-content button {
+  margin-left: auto;
+  color: #d8b4fe;
+  font-weight: 700;
+  flex: none;
+}
+body .Toastify__toast.restored-toast {
+  background: color-mix(in srgb, var(--success) 13%, var(--card));
+}
+body .Toastify__toast-container--bottom-right {
+  bottom: max(1rem, env(safe-area-inset-bottom));
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog.remove-dialog[open]:not([data-drawer], [data-zoom], .record-sheet) {
+    animation: remove-in 0.26s ease-out;
+  }
+  @keyframes remove-in {
+    from {
+      opacity: 0;
+      scale: 0.95;
+    }
+  }
+  .undo-content button:active svg,
+  .record-restore[aria-busy="true"] svg {
+    animation: reverse-turn 0.55s ease-out;
+  }
+  @keyframes reverse-turn {
+    from {
+      rotate: 0deg;
+    }
+    to {
+      rotate: -360deg;
+    }
+  }
+  body .undo-toast.Toastify--animate {
+    animation-duration: 320ms;
+  }
+}
+[data-action-state="success"] {
+  background: #167447 !important;
+  color: white !important;
+}
+[data-action-state] {
+  transition:
+    background-color 0.45s,
+    color 0.45s;
+}
+[data-action-state="success"]::before,
+[data-action-state="success"]::after {
+  visibility: hidden;
+}
+.pop-layer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: clip;
+  border: none;
+  background: none;
+  pointer-events: none;
+  z-index: 2147483646;
+  padding: 0;
+  margin: 0;
+}
+.pop-layer i,
+.pop-layer b {
+  position: absolute;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-liquid]::before,
+  [data-liquid]::after {
+    display: none;
+  }
+  [data-liquid]:hover:not(:disabled) {
+    background: var(--fill);
+    color: white;
+    transition: none !important;
+  }
+}
+:is([data-reduce="true"], [data-motion="off"]) [data-liquid]::before,
+:is([data-reduce="true"], [data-motion="off"]) [data-liquid]::after {
+  display: none;
+}
+
+.recovery-panel {
+  max-height: 78dvh;
+  overflow: auto;
+  padding: 4px;
+}
+.recovery-panel h2:focus {
+  outline: none;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .recovery-panel {
+    animation: soft-entry 240ms var(--settle);
+  }
+}
+[role="alert"].problem {
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 8%, var(--card));
+  overflow-wrap: anywhere;
 }

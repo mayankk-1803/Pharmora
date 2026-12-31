@@ -257,6 +257,7 @@ export function Contact({ site: s }: { site: PharmacySite }) {
       <div className="flex gap-2 flex-wrap">
         {s.address && (
           <a
+            data-liquid="full"
             className={action}
             rel="noreferrer"
             target="_blank"

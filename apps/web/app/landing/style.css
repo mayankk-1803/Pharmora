@@ -44,6 +44,25 @@ html:has(.marketing) {
   transform: translateY(-2px);
   box-shadow: 0 7px 16px #713b8524;
 }
+.marketing nav .sign-in-action {
+  justify-content: center;
+  padding-inline: 1rem;
+  border: 1px solid var(--border);
+  color: var(--link);
+  transition:
+    color 100ms ease 220ms,
+    border-color 200ms ease;
+}
+@media (hover: hover) {
+  .marketing nav .sign-in-action:hover:not(:disabled) {
+    color: white;
+    border-color: var(--primary);
+    text-shadow: none;
+    transform: none;
+    box-shadow: none;
+    transition-delay: 140ms, 0ms;
+  }
+}
 .marketing .eyebrow {
   color: var(--ink);
   text-transform: uppercase;

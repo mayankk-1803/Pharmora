@@ -254,6 +254,20 @@ export async function browse(
   const { items, count } = result;
   if (id && !items.length) throw new NotFoundException();
   const meds = items.map((r) => ("medicine" in r ? r.medicine : r));
+  if (catalogue && meds.length) {
+    const links = await db.inventory
+      .find({
+        ...scope,
+        medicineId: { $in: meds.map((m) => m.id) },
+        archivedAt: null,
+      })
+      .select("medicineId")
+      .lean();
+    const byMedicine = new Map(
+      links.map((link) => [String(link.medicineId), String(link._id)]),
+    );
+    for (const m of meds) m.activeInventoryId = byMedicine.get(m.id);
+  }
   if (id && catalogue) {
     const photos = await files(
       db,

@@ -1,4 +1,5 @@
 "use client";
+import { importIssue, explanation } from "@/app/errors";
 import { UploadProgress } from "../upload-progress";
 import { LoadingLayout } from "@/app/loading-layout";
 
@@ -144,6 +145,8 @@ export default function SmartImport() {
   const india = useIndia();
 
   const { request } = useOwner();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [started, start] = useState("");
   const [id, open] = useState(""),
     [mode, choose] = useState<Mode>("CREATE"),
     [file, set] = useState<File>(),
@@ -202,6 +205,7 @@ export default function SmartImport() {
             : "Upload verified.",
       );
       set(undefined);
+      start(result.duplicate ? "" : result.id);
       open(result.id);
     } catch (e) {
       shakeOnError(target);
@@ -226,6 +230,7 @@ export default function SmartImport() {
               variant="ghost"
               onClick={() => {
                 notify("");
+                start("");
                 open("");
                 history.reload();
               }}
@@ -235,15 +240,36 @@ export default function SmartImport() {
             </Button>
           )}
         </Title>
-        {id && notice && <p role="status">{notice}</p>}
+        {id && notice && (
+          <p role="status">
+            {notice}{" "}
+            <button
+              type="button"
+              className="underline"
+              onClick={() => {
+                start("");
+                open("");
+                notify("");
+                history.reload();
+                requestAnimationFrame(() =>
+                  document.getElementById("import-history")?.focus(),
+                );
+              }}
+            >
+              {india.hindi ? "आयात इतिहास देखें" : "View Import History"}
+            </button>
+          </p>
+        )}
         {id ? (
           <Detail
+            started={started === id}
             key={id}
             id={id}
             retry={(mode) => {
               choose(mode);
               set(undefined);
               notify("");
+              start("");
               open("");
               history.reload();
             }}
@@ -305,10 +331,17 @@ export default function SmartImport() {
                   }}
                 >
                   <input
+                    ref={fileInput}
                     className="sr-only"
                     type="file"
                     accept=".xlsx,.csv,.png,.jpg,.jpeg,.webp,.pdf"
-                    onChange={(e) => set(e.target.files?.[0])}
+                    onChange={(e) => {
+                      if (e.target.files?.[0]) {
+                        set(e.target.files[0]);
+                        fail("");
+                        e.target.value = "";
+                      }
+                    }}
                   />
                   <span className="p-4 bg-card shadow-sm rounded-2xl">
                     <UploadCloud size={28} />
@@ -336,7 +369,13 @@ export default function SmartImport() {
                     capture="environment"
                     accept="image/jpeg,image/png,image/webp"
                     disabled={busy}
-                    onChange={(e) => set(e.target.files?.[0])}
+                    onChange={(e) => {
+                      if (e.target.files?.[0]) {
+                        set(e.target.files[0]);
+                        fail("");
+                        e.target.value = "";
+                      }
+                    }}
                   />
                 </label>
                 {preview && (
@@ -352,7 +391,14 @@ export default function SmartImport() {
                 <Guide />
                 {error && (
                   <p role="alert">
-                    {ui("Upload")} · {ui(error)}
+                    {ui(error)}{" "}
+                    <button
+                      className="underline font-semibold"
+                      type="button"
+                      onClick={() => fileInput.current?.click()}
+                    >
+                      {india.hindi ? "दूसरी फ़ाइल चुनें" : "Choose Another File"}
+                    </button>
                   </p>
                 )}
                 <AnimatedButton
@@ -372,7 +418,13 @@ export default function SmartImport() {
             <Card className="p-5 min-w-0">
               <div className="flex items-center gap-2">
                 <Clock3 size={18} />
-                <h2 className="mr-auto font-bold">{ui("Import history")}</h2>
+                <h2
+                  id="import-history"
+                  tabIndex={-1}
+                  className="mr-auto font-bold"
+                >
+                  {ui("Import history")}
+                </h2>
                 <Button variant="ghost" onClick={history.reload}>
                   <RefreshCw size={16} />
                   {ui("Refresh")}
@@ -433,7 +485,15 @@ export default function SmartImport() {
     </MotionConfig>
   );
 }
-function Detail({ id, retry }: { id: string; retry: (mode: Mode) => void }) {
+function Detail({
+  id,
+  retry,
+  started,
+}: {
+  id: string;
+  started: boolean;
+  retry: (mode: Mode) => void;
+}) {
   const ui = useCopy();
 
   const { request, base, data: owner } = useOwner(),
@@ -442,13 +502,14 @@ function Detail({ id, retry }: { id: string; retry: (mode: Mode) => void }) {
     [error, fail] = useState(""),
     [tick, refresh] = useState(0);
   const path = "imports/" + id;
-  useImportFeedback(
+  const expectCompletion = useImportFeedback(
     id,
     job?.status,
     !!job && ongoing.includes(job.status),
     job
       ? ui(job.status === "COMPLETED" ? "Import complete" : label(job.status))
       : "",
+    started,
   );
   useEffect(() => {
     if (busy) return;
@@ -488,6 +549,7 @@ function Detail({ id, retry }: { id: string; retry: (mode: Mode) => void }) {
           revision++;
         } else if (job.status !== "APPROVED") return false;
         await request(path + "/apply", "POST", { revision });
+        expectCompletion();
       } else
         await request(
           path + "/" + action,
@@ -532,7 +594,9 @@ function Detail({ id, retry }: { id: string; retry: (mode: Mode) => void }) {
         <>
           <Card className="p-5 grid gap-4">
             <div className="flex gap-3 flex-wrap items-center">
-              <h2 className="font-bold mr-auto">{ui(modes[job.importMode])}</h2>
+              <h2 data-import-stage="" className="font-bold mr-auto">
+                {ui(modes[job.importMode])}
+              </h2>
               <span
                 role="status"
                 className="rounded-full text-sm font-semibold bg-muted px-3 py-1.5 capitalize"
@@ -592,8 +656,9 @@ function Detail({ id, retry }: { id: string; retry: (mode: Mode) => void }) {
             </div>
             {job.failure && (
               <p role="alert">
-                {job.failureField && <strong>{ui(job.failureField)} · </strong>}
-                {ui(job.failure)}
+                {job.phase === "Application" || job.applied
+                  ? importIssue(job.failureField, job.failure)
+                  : explanation("EXTRACT")}
               </p>
             )}
             {!!job.issues?.length && (
@@ -604,10 +669,9 @@ function Detail({ id, retry }: { id: string; retry: (mode: Mode) => void }) {
                 {job.issues.map((r) => (
                   <p key={r.rowNumber} className="mt-3 wrap-anywhere">
                     <strong>
-                      {ui("Row")} {r.rowNumber} · {ui(r.field)}
+                      {ui("Row")} {r.rowNumber}
                     </strong>{" "}
-                    {r.invalidValue} — {ui(r.errorMessage)} · {ui("Expected")}{" "}
-                    {ui(r.expected)}
+                    {importIssue(r.field, r.errorMessage)}
                   </p>
                 ))}
               </details>

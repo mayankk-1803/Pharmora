@@ -96,7 +96,9 @@ export class JwtAuthGuard {
           revokedAt: null,
           expiresAt: { $gt: new Date() },
         })
-        .select("sessionFamilyId lastActivityAt createdAt expiresAt")
+        .select(
+          "authenticatedAt sessionFamilyId lastActivityAt createdAt expiresAt",
+        )
         .lean(),
       this.store.users
         .findOne({
@@ -135,6 +137,7 @@ export class JwtAuthGuard {
     if (r.headers["x-profile"] && r.headers["x-profile"] !== user.id)
       throw new ForbiddenException();
     r.identity = {
+      authenticatedAt: session.authenticatedAt ?? undefined,
       idle,
       id: user.id,
       platformRole: user.platformRole,
@@ -193,6 +196,9 @@ export class TenantMembershipGuard {
     });
     if (
       !m ||
+      (m.reauthenticateAfter &&
+        (!r.identity.authenticatedAt ||
+          r.identity.authenticatedAt <= m.reauthenticateAfter)) ||
       !(await this.store.tenants.exists({ _id: tenantId, status: "ACTIVE" }))
     )
       return false;

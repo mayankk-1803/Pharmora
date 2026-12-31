@@ -39,7 +39,7 @@ const minute = 60000;
 const unavailable = () =>
   new InputError(
     "file",
-    "Cloudinary verification or private download failed. Retry or contact the administrator.",
+    "The file could not be verified. Choose the file again.",
     503,
   );
 
@@ -139,7 +139,7 @@ export class UploadIntents implements OnModuleInit, OnModuleDestroy {
       if (!verified)
         throw new InputError(
           "file",
-          "Cloudinary asset does not match the authorized upload.",
+          "The uploaded file could not be verified. Choose the file again.",
           403,
         );
       const buffer = await this.cloud.get(row.key, row.bytes).catch(() => {

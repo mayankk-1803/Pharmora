@@ -58,6 +58,7 @@ export const inventorySchema = new Schema(
     threshold: count,
     location: String,
     hospital: Number,
+    previouslyVisible: Boolean,
     visible: Boolean,
     warningDays: Number,
     lastStockUpdatedAt: Date,

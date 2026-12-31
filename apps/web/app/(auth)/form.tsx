@@ -1,4 +1,7 @@
 "use client";
+import { message as friendly, explanation } from "../errors";
+import { captureSuccess } from "@/app/burst";
+
 import { SuccessTick, shakeOnError, AnimatedButton } from "@/app/action-motion";
 import { flushSync } from "react-dom";
 import { gsap } from "gsap";
@@ -100,7 +103,7 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
       await api("resend-verification", "POST", { email: pendingEmail }, false);
       mark(pendingEmail);
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : ui("Please try again."));
+      setMessage(friendly(e));
     } finally {
       send(false);
     }
@@ -134,7 +137,16 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
     }
   }, []);
   const rules: Record<string, z.ZodString> = {
-    fullName: z.string().trim().min(2, "Enter your full name.").max(100),
+    fullName: z
+      .string()
+      .trim()
+      .min(2, "Enter your full name.")
+      .max(
+        100,
+        hindi
+          ? "नाम 100 अक्षरों तक रखें।"
+          : "Use at most 100 characters for your name.",
+      ),
     email: z.string().trim().email("Enter a valid email address."),
     phoneNumber: z
       .string()
@@ -145,9 +157,30 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
         login ? 1 : 12,
         login ? "Enter your password." : "Use at least 12 characters.",
       )
-      .max(128),
-    currentPassword: z.string().min(1).max(128),
-    confirmPassword: z.string().min(1, "Confirm your password.").max(128),
+      .max(
+        128,
+        hindi
+          ? "पासवर्ड 128 अक्षरों तक रखें।"
+          : "Use at most 128 characters for your password.",
+      ),
+    currentPassword: z
+      .string()
+      .min(1, hindi ? "वर्तमान पासवर्ड दर्ज करें।" : "Enter your current password.")
+      .max(
+        128,
+        hindi
+          ? "पासवर्ड 128 अक्षरों तक रखें।"
+          : "Use at most 128 characters for your password.",
+      ),
+    confirmPassword: z
+      .string()
+      .min(1, "Confirm your password.")
+      .max(
+        128,
+        hindi
+          ? "पासवर्ड 128 अक्षरों तक रखें।"
+          : "Use at most 128 characters for your password.",
+      ),
   };
   const schema = z
     .object(Object.fromEntries(fields.map((k) => [k, rules[k]])))
@@ -169,7 +202,7 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
     if (!body.phoneNumber) delete body.phoneNumber;
     if (["verify-email", "reset-password"].includes(mode)) {
       if (!token.current) {
-        setMessage(ui("Please open the link in your email."));
+        setMessage(explanation("LINK"));
         return;
       }
       body.token = token.current;
@@ -194,6 +227,8 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
         location.replace("/login");
         return;
       }
+      if (mode === "verify-email" || mode === "reset-password")
+        captureSuccess(document.querySelector("[data-pop=auth]"))();
       finish(true);
     } catch (e) {
       confirmSignIn(false);
@@ -213,7 +248,7 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
             login ? "input[type=password]" : "[data-field],button[type=submit]",
           ),
         );
-      setMessage(e instanceof Error ? e.message : ui("Please try again."));
+      setMessage(friendly(e));
     }
   };
   if (done)
@@ -390,6 +425,11 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
             )}
           </div>
         )}
+        {message === explanation("LINK") && mode === "reset-password" && (
+          <Link className={link} href="/forgot-password">
+            {hindi ? "नया लिंक माँगें" : "Request New Link"}
+          </Link>
+        )}
         {message && (
           <p className="text-red-700 dark:text-red-300" role="alert">
             {hindi && message === "Check your email and password."
@@ -398,6 +438,8 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
           </p>
         )}
         <AnimatedButton
+          data-pop="auth"
+          data-liquid={registering ? "full" : "subtle"}
           success={signedIn}
           className="w-full"
           busy={isSubmitting && !signedIn}

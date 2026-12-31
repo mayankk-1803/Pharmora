@@ -1,7 +1,11 @@
 "use client";
+import { captureSuccess } from "@/app/burst";
+
 import { AnimatedButton, useSuccess } from "@/app/action-motion";
 import { confirmAction } from "@/app/confirmation";
 import type { Vault } from "@/pwa/drafts";
+import { problemCode, FieldError } from "@/app/errors";
+import { useLocale } from "next-intl";
 import { useCopy } from "@/i18n/copy";
 
 import { useEffect, useRef, useState } from "react";
@@ -298,7 +302,8 @@ export function Editor({
 }) {
   const ui = useCopy();
 
-  const { request, data: workspace } = useOwner();
+  const hi = useLocale() === "hi";
+  const { request, data: workspace, base } = useOwner();
   const prefs = workspace.inventoryDefaults;
   const ref = useRef<HTMLDialogElement>(null);
   const { spec, title, path, note, record, extra } = describe(
@@ -441,6 +446,10 @@ export function Editor({
       );
       mark(false);
       tick.mark();
+      if (edit.kind === "medicine" || edit.kind === "settings")
+        captureSuccess(document.querySelector('[data-pop="inventory"]'))(
+          edit.kind === "medicine" && !record ? "standard" : "subtle",
+        );
       if (follow && canContinue) {
         // Re-read committed versions. A failed follow-up read must never resubmit a write.
         try {
@@ -529,6 +538,18 @@ export function Editor({
       />
     ) : null;
   const m = edit.kind === "move" ? edit.item.medicine : null;
+  const code = problemCode(error);
+  const duplicate =
+    code === "DUPLICATE_MEDICINE" || code === "DUPLICATE_INVENTORY";
+  const target =
+    duplicate && error instanceof FieldError
+      ? error.targetId
+      : edit.kind === "move" &&
+          (code === "INSUFFICIENT_STOCK" ||
+            code === "STOCK_RANGE" ||
+            code === "STALE_RECORD")
+        ? edit.item.id
+        : undefined;
   const factor =
     values.unit === "BOX"
       ? (m?.boxSize ?? 1) * (m?.stripSize ?? 1)
@@ -610,9 +631,33 @@ export function Editor({
           </div>
         )}
         {!!error && (
-          <p role="alert" className="text-red-700 dark:text-red-300">
+          <div role="alert" className="problem">
             {ui(message(error))}
-          </p>
+            {target && (
+              <a
+                className="block underline font-semibold mt-2"
+                target="_blank"
+                rel="noopener noreferrer"
+                href={
+                  base +
+                  "/inventory?kind=" +
+                  (code === "DUPLICATE_MEDICINE" ? "medicines" : "inventory") +
+                  "&record=" +
+                  target +
+                  (duplicate ? "" : "&stock=manage")
+                }
+              >
+                {duplicate
+                  ? hi
+                    ? "दवा देखें"
+                    : "View Medicine"
+                  : hi
+                    ? "स्टॉक प्रबंधित करें"
+                    : "Manage Stock"}{" "}
+                <span className="text-xs">{hi ? "(नया टैब)" : "(new tab)"}</span>
+              </a>
+            )}
+          </div>
         )}
         <div className="flex flex-wrap justify-end gap-2">
           <Button
@@ -634,6 +679,12 @@ export function Editor({
             </Button>
           )}
           <AnimatedButton
+            data-pop="inventory"
+            data-liquid={
+              ["medicine", "settings"].includes(edit.kind)
+                ? "subtle"
+                : undefined
+            }
             busy={busy && !tick.success}
             success={tick.success}
             disabled={busy || offline}

@@ -88,6 +88,8 @@ export function useResource<T>(path: string) {
     n: number;
     value?: T;
     error?: string;
+    missing?: boolean;
+    denied?: boolean;
   }>();
   useEffect(() => {
     let live = true;
@@ -98,7 +100,14 @@ export function useResource<T>(path: string) {
           if (live) set({ path, n, value });
         })
         .catch((e) => {
-          if (live) set({ path, n, error: message(e) });
+          if (live)
+            set({
+              path,
+              n,
+              error: message(e),
+              missing: problemCode(e) === "MISSING",
+              denied: problemCode(e) === "DENIED",
+            });
         });
     }, 0);
     return () => {
@@ -107,21 +116,37 @@ export function useResource<T>(path: string) {
     };
   }, [n, path, request]);
   const reload = useCallback(() => bump((v) => v + 1), []);
+  useEffect(() => {
+    function refresh(e: Event) {
+      if (path.split(/[/?]/)[0] === (e as CustomEvent).detail) reload();
+    }
+    window.addEventListener("record-change", refresh);
+    return () => window.removeEventListener("record-change", refresh);
+  }, [path, reload]);
   const current = res?.path === path && res.n === n ? res : undefined;
   return {
     value:
       current?.value ??
-      (!current && res?.path === path && path.startsWith("dashboard/")
+      (!current &&
+      res?.path === path &&
+      /^(dashboard\/|inventory\?|medicines\?|licences\?|pharmacists\?|staff)/.test(
+        path,
+      )
         ? res.value
         : undefined),
     reload,
     pending: current?.error ? (
-      <div role="alert">
+      <div
+        role={current.missing ? "status" : "alert"}
+        className="rounded-xl border bg-card p-5 grid justify-items-start gap-3"
+      >
         {ui(current.error)}{" "}
-        <Button onClick={reload}>
-          <RefreshCw size={16} />
-          {ui("Retry")}
-        </Button>
+        {!current.denied && (
+          <Button onClick={reload}>
+            <RefreshCw size={16} />
+            {ui(current.missing ? "Refresh" : "Retry")}
+          </Button>
+        )}
       </div>
     ) : (
       <LoadingLayout path={path} />
@@ -144,7 +169,7 @@ export function useDirty(dirty: boolean) {
         e.target instanceof Element
           ? e.target.closest<HTMLAnchorElement>("a[href]")
           : null;
-      if (replay || !link) return;
+      if (replay || !link || link.target === "_blank") return;
       e.stopPropagation();
       e.preventDefault();
       void confirmAction(ui("Discard your unsaved changes?")).then((ok) => {
@@ -166,13 +191,8 @@ export function useDirty(dirty: boolean) {
     };
   }, [dirty, ui]);
 }
-export function message(e: unknown) {
-  return e instanceof FieldError
-    ? e.field + " · " + e.message
-    : e instanceof Error && e.name === "Error"
-      ? e.message
-      : "Unable to complete the request. Please try again.";
-}
+import { message, problemCode } from "@/app/errors";
+export { message };
 export const control =
   "block bg-background text-foreground min-h-11 w-full min-w-0 max-w-full px-3 py-2.5 rounded-xl border font-normal mt-1.5";
 export function Title({

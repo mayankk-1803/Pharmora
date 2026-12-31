@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { parse } from "../management/scope";
 import {
   Injectable,
   NotFoundException,
@@ -94,7 +96,10 @@ export class Media implements OnModuleInit, OnModuleDestroy {
     try {
       const now = new Date();
       const tasks = await this.db.assets
-        .find({ phase: { $in: ["DELETE", "STAGING"] }, retryAt: { $lte: now } })
+        .find({
+          phase: { $in: ["DELETE", "STAGING", "DETACHED"] },
+          retryAt: { $lte: now },
+        })
         .select("tenantId pharmacyId")
         .limit(20)
         .lean();
@@ -117,7 +122,7 @@ export class Media implements OnModuleInit, OnModuleDestroy {
         {
           ...s,
           _id: id,
-          phase: { $in: ["STAGING", "DELETE"] },
+          phase: { $in: ["DELETE", "STAGING", "DETACHED"] },
           retryAt: { $lte: new Date() },
         },
         { $set: { phase: "DELETE", retryAt: new Date(Date.now() + 300000) } },
@@ -277,7 +282,11 @@ export class Media implements OnModuleInit, OnModuleDestroy {
     } catch (e) {
       await this.db.assets
         .updateOne(
-          { ...scope, _id: fresh._id, phase: { $in: ["STAGING", "DELETE"] } },
+          {
+            ...scope,
+            _id: fresh._id,
+            phase: { $in: ["DELETE", "STAGING"] },
+          },
           { retryAt: new Date() },
         )
         .catch(() => undefined);
@@ -340,19 +349,83 @@ export class Media implements OnModuleInit, OnModuleDestroy {
       ]);
     });
   }
-  async remove(o: Owner, kind: Parent, id: string, mediaId: string) {
+  async remove(
+    o: Owner,
+    kind: Parent,
+    id: string,
+    mediaId: string,
+    input?: unknown,
+  ) {
+    const { removalId } = parse(
+      z.strictObject({ removalId: z.uuid().optional() }),
+      input ?? {},
+    );
     await this.db.connection.transaction(async () => {
       const scope = await this.linked(o, kind, id, true);
-      const old = await this.db.assets
-        .findOneAndUpdate(
-          { ...scope, _id: objectId(mediaId), phase: "ATTACHED" },
-          { phase: "DELETE", retryAt: new Date() },
-        )
-        .select("slot");
+      const filter = {
+        ...scope,
+        _id: objectId(mediaId),
+        phase: "ATTACHED" as const,
+      };
+      const old = await this.db.assets.findOne(filter).select("slot");
       if (!old) throw new NotFoundException();
+      const recoverable =
+        ["logo", "website"].includes(old.slot) ||
+        (kind === "medicines" && old.slot === "photo");
+      await this.db.assets.updateOne(filter, {
+        phase: recoverable ? "DETACHED" : "DELETE",
+        removalId: recoverable ? removalId : null,
+        retryAt: new Date(Date.now() + (recoverable ? 300000 : 0)),
+      });
       await audit(this.db, o, "MEDIA_REMOVED", kind, scope.owner, [old.slot]);
     });
     void this.cleanup(o.scope, mediaId).catch(() => undefined);
+  }
+  async restore(
+    o: Owner,
+    kind: Parent,
+    id: string,
+    mediaId: string,
+    input: unknown,
+  ) {
+    const { removalId } = parse(z.strictObject({ removalId: z.uuid() }), input);
+    const scope = await this.linked(o, kind, id, false, true);
+    const filter = {
+      ...scope,
+      _id: objectId(mediaId),
+      phase: "DETACHED" as const,
+      removalId,
+    };
+    const asset = await this.db.assets
+      .findOne(filter)
+      .select("key bytes slot retryAt");
+    if (!asset?.retryAt || asset.retryAt <= new Date()) throw stale();
+    await this.cloud.get(asset.key, asset.bytes).catch(() => {
+      throw new ServiceUnavailableException();
+    });
+    await this.db.connection.transaction(async () => {
+      await this.linked(o, kind, id, true);
+      if (
+        await this.db.assets.exists({
+          ...scope,
+          slot: asset.slot,
+          phase: "ATTACHED",
+        })
+      )
+        throw stale();
+      if (
+        !(
+          await this.db.assets.updateOne(
+            { ...filter, retryAt: { $eq: asset.retryAt, $gt: new Date() } },
+            { phase: "ATTACHED", retryAt: null, removalId: null },
+          )
+        ).matchedCount
+      )
+        throw stale();
+      await audit(this.db, o, "MEDIA_RESTORED", kind, scope.owner, [
+        asset.slot,
+      ]);
+    });
   }
   async download(o: Owner, kind: Parent, id: string, mediaId: string) {
     const scope = await this.linked(o, kind, id);

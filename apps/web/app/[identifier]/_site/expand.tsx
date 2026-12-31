@@ -288,7 +288,8 @@ export function ExpandingCard({
       {summary ?? children}
       <button
         ref={trigger}
-        className="expand-trigger"
+        data-liquid="subtle"
+        className="expand-trigger wave-outline"
         type="button"
         aria-haspopup="dialog"
         aria-label={action + " · " + label}

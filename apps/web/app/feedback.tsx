@@ -1,4 +1,7 @@
 "use client";
+import { message, presented, problemCode } from "./errors";
+import { captureSuccess } from "@/app/burst";
+
 import { SuccessTick } from "@/app/action-motion";
 import { toast, ToastContainer, Slide } from "react-toastify";
 import { useEffect, useRef } from "react";
@@ -32,6 +35,7 @@ export function notify(level: Level, text: string) {
   toast[level](text, {
     ...(level === "success" ? { icon: <SuccessTick /> } : {}),
     toastId: level + text,
+    autoClose: level === "success" ? 2800 : 3500,
     role: level === "error" ? "alert" : "status",
   });
 }
@@ -40,12 +44,24 @@ export function useImportFeedback(
   status: string | undefined,
   ongoing: boolean,
   label: string,
+  started: boolean,
 ) {
+  const pendingStage = useRef<"REVIEW_REQUIRED" | "COMPLETED" | undefined>(
+    started ? "REVIEW_REQUIRED" : undefined,
+  );
   const previous = useRef(""),
     hi = useLocale() === "hi";
   useEffect(() => {
     if (!status) return;
-    if (previous.current === id && !ongoing)
+    const completed = pendingStage.current === status;
+    if (!ongoing) {
+      if (completed)
+        captureSuccess(document.querySelector("[data-import-stage]"))(
+          status === "COMPLETED" ? "celebration" : "standard",
+        );
+      pendingStage.current = undefined;
+    }
+    if ((previous.current === id || completed) && !ongoing)
       notify(
         status.includes("FAIL")
           ? "error"
@@ -58,6 +74,9 @@ export function useImportFeedback(
       );
     previous.current = ongoing ? id : "";
   }, [id, status, ongoing, label, hi]);
+  return () => {
+    pendingStage.current = "COMPLETED";
+  };
 }
 const recent = new Map<string, number>();
 export async function withFeedback<T>(
@@ -142,7 +161,7 @@ export async function withFeedback<T>(
         ...(type === "success" ? { icon: <SuccessTick /> } : {}),
         type,
         isLoading: false,
-        autoClose: 3500,
+        autoClose: type === "success" ? 2800 : 3500,
         closeButton: true,
         role: type === "error" ? "alert" : "status",
       });
@@ -169,29 +188,19 @@ export async function withFeedback<T>(
       finish(path.includes("/imports/") ? "info" : "success", done);
     return result;
   } catch (error) {
+    if (id !== undefined) toast.dismiss(id);
+    // Let a form, dialog or inline alert take ownership before falling back to a toast.
     if (
-      path === "login" &&
-      error instanceof Error &&
-      error.name === "VerificationRequired"
-    )
-      finish(
-        "warning",
-        hi ? "साइन इन के लिए ईमेल की पुष्टि करें।" : "Email verification required.",
-      );
-    else if (signal?.aborted) {
-      if (id !== undefined) toast.dismiss(id);
-    } else if (!draft || Date.now() - (recent.get(path) ?? 0) > 30000) {
-      if (draft) recent.set(path, Date.now());
-      finish(
-        "error",
-        draft
-          ? hi
-            ? "ड्राफ़्ट सहेजा नहीं गया"
-            : "Draft could not be saved"
-          : hi
-            ? "अनुरोध पूरा नहीं हुआ। विवरण जाँचें।"
-            : "Request failed. Check the details and try again.",
-      );
+      !signal?.aborted &&
+      problemCode(error) !== "SESSION" &&
+      !(error instanceof Error && error.name === "VerificationRequired")
+    ) {
+      setTimeout(() => {
+        if (presented(error) || signal?.aborted) return;
+        if (draft && Date.now() - (recent.get(path) ?? 0) < 30000) return;
+        if (draft) recent.set(path, Date.now());
+        notify("error", message(error));
+      }, 0);
     }
     throw error;
   } finally {

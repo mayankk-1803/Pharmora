@@ -1,3 +1,4 @@
+import { Removal } from "../removal";
 import { useCopy } from "@/i18n/copy";
 import { ArrowDown, ArrowUp, Check, LockKeyhole } from "lucide-react";
 import type {
@@ -21,7 +22,9 @@ export function Customize({
   presets,
   update,
   upload,
+  remove,
 }: {
+  remove: (key: string, restore: boolean) => Promise<() => void>;
   d: Design;
   images: import("../../../../../../packages/types/studio").Images;
   presets: Design[];
@@ -104,6 +107,7 @@ export function Customize({
             onDragLeave={(e) => delete e.currentTarget.dataset.drop}
             onDrop={(e) => delete e.currentTarget.dataset.drop}
             className="block w-full text-xs my-2 file:rounded-lg file:bg-muted file:p-2 file:mr-2"
+            data-image-slot={key}
             type="file"
             accept="image/png,image/jpeg,image/webp"
             onChange={(e) => {
@@ -114,12 +118,16 @@ export function Customize({
           />
         </label>
         {d[key] && (
-          <button
-            className="text-xs underline py-2"
-            onClick={() => update({ [key]: "" })}
+          <span
+            className="inline-flex items-center gap-2"
+            data-record={"theme/" + key}
           >
-            {key === "logo" ? ui("Use profile logo") : ui("Remove image")}
-          </button>
+            <Removal
+              name={ui(label)}
+              path={"theme/" + key}
+              studio={(undo) => remove(key, undo)}
+            />
+          </span>
         )}
       </div>
     );
@@ -273,7 +281,7 @@ export function Customize({
     [
       "About page management",
       <div key="stories">
-        <Stories d={d} images={images} update={update} />
+        <Stories remove={remove} d={d} images={images} update={update} />
         {gallery.map((g, i) => (
           <div key={g}>{image(g, "Gallery " + (i + 1))}</div>
         ))}

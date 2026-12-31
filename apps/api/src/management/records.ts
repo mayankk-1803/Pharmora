@@ -1,3 +1,4 @@
+import { credentialFilter } from "../publishing/configuration";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Types, type InferSchemaType } from "mongoose";
@@ -289,11 +290,48 @@ export class Records {
         archivedAt: restore ? { $ne: null } : null,
         ...(primary ? { status: "ACTIVE" } : {}),
       };
+      const record = await this.db[k].findOne(cond).lean();
+      if (!record) throw stale();
+      const staff = k === "pharmacists";
+      const current = staff
+        ? await this.db.pharmacies
+            .findOne(pharmacy(o))
+            .select("primaryPharmacist")
+            .lean()
+        : null;
+      const eligibility = credentialFilter(staff);
+      const eligible =
+        restore &&
+        !!(await this.db[k].exists({
+          ...cond,
+          status: "ACTIVE",
+          $and: eligibility.$and,
+        }));
+      const approved = eligible && record.wasApproved;
+      const history = restore
+        ? {
+            wasPrimary: false,
+            wasApproved: false,
+            wasHolderApproved: false,
+            ...(approved
+              ? {
+                  publicVersion: version + 1,
+                  ...(record.wasHolderApproved
+                    ? { publicHolderVersion: version + 1 }
+                    : {}),
+                }
+              : {}),
+          }
+        : {
+            wasPrimary: staff && String(current?.primaryPharmacist) === id,
+            wasApproved: record.publicVersion === version,
+            wasHolderApproved: record.publicHolderVersion === version,
+          };
       // Touch the selected row in the same transaction as the single pharmacy pointer.
       const result = await this.db[k].updateOne(cond, {
         $inc: { version: 1 },
         ...(!primary
-          ? { $set: { archivedAt: restore ? null : new Date() } }
+          ? { $set: { ...history, archivedAt: restore ? null : new Date() } }
           : {}),
       });
       if (!result.matchedCount) throw stale();
@@ -306,7 +344,20 @@ export class Records {
           ).matchedCount
         )
           throw stale();
-      } else if (!restore && k === "pharmacists") await this.clear(o, id);
+      } else if (!restore && staff) await this.clear(o, id);
+      else if (
+        eligible &&
+        staff &&
+        record.wasPrimary &&
+        !current?.primaryPharmacist
+      ) {
+        const changed = await this.db.pharmacies.updateOne(
+          { ...pharmacy(o), primaryPharmacist: null },
+          { $set: { primaryPharmacist: id } },
+        );
+        if (changed.modifiedCount)
+          await audit(this.db, o, "PRIMARY_CHANGED", k, id);
+      }
       await audit(
         this.db,
         o,

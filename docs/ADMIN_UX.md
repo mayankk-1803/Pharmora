@@ -1,5 +1,20 @@
 # Admin UX and animation refinement
 
+## Error recovery
+
+Use the shared English and Hindi messages in apps/web/app/errors.ts. Show field guidance next to the input, keep failed forms open and use one visible error per failure. Resource views offer a read retry or refresh for missing records. Permission failures direct users to an authorized person. Blocked actions use an amber dialog with a focused heading and a recovery action. See [Error handling](ERROR_HANDLING.md) for the recovery paths and verification checklist.
+
+
+## Shared removal and recovery
+
+Removal uses the existing native modal host with a custom panel, a record-specific heading, a 44 px trash target and a busy lock. Escape and Cancel dismiss before submission. A failed request keeps the record and shows an error. After confirmation, visible records slide and shrink over 450 ms. A bounded observer measures the resulting layout and animates displaced records. Restored records enter over 500 ms and receive a green highlight for 1.8 seconds when included in the current result. Same-query refreshes preserve list content. Detail views may remain on the archived record.
+
+React Toastify owns independent ten-second progress bars and accessible Undo actions, with hover and keyboard focus pause. Each closure retains the original scope and expected revision. The workspace identity, request profile header and API guards protect the action. Accepted requests finish independently of toast dismissal. Restoration has its own three-second notice. Archive filters remain available after timeout. See [staff access](AUTHENTICATION.md), [stock](INVENTORY.md) and [media retention](MEDIA_STORAGE.md).
+
+Existing POST archive and restore pairs serve medicines, inventory, licences and pharmacists. Staff uses DELETE and POST reactivate. The owner media controller adds PATCH restore. Studio writes the saved draft at its current revision and keeps unrelated unsaved changes local. Unsaved sections and staged images have editor-local Undo. The published design remains unchanged until publication. No new QR archive exists because the editor stores one settings document. Invitations, private file destruction, security actions, accounts, stock history, imports, publication withdrawal and audit history remain outside quick recovery.
+
+The schema and deployment notes below predate this change. Deploy all API instances before the web application. Mixed API versions may still remove memberships permanently or ignore session cutoffs.
+
 ## Motion
 
 Marketing keeps the hero, scroll effects, cards and circular theme reveal. Major marketing and authentication transitions use a solid curtain with about 380 ms of motion. Public pharmacy navigation uses the pharmacy colour and about 300 ms. The curtain reveals the committed destination, including its loading boundary. Anchors, filters, current routes and tabs skip the sweep.

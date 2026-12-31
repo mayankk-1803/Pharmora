@@ -1,5 +1,11 @@
 # Private Cloudinary storage
 
+## Image recovery and retention
+
+The owner client sends a fresh removalId UUID with DELETE /api/v1/pharmacies/{adminCode}/{kind}/{id}/media/{mediaId}. A logo, medicine photo or dedicated credential website image enters DETACHED for five minutes. PATCH on the same path plus /restore requires the matching removalId, unexpired state, scoped active parent, accessible provider object and vacant slot. The transaction keeps the ID and its existing derivatives. Supporting documents and private portraits retain their separate workflow. There is no upload during restoration.
+
+Website Studio uses PUT theme/draft with the expected revision. Removing a saved slot records draftRemovedBy and draftRecoveryUntil. Published theme references remain ATTACHED. Other removed theme images enter DETACHED. A same-owner restore into an empty slot checks the original theme, slot, provider ID, thumbnail, approval and recovery deadline. Explicit revocation remains separate. Unsaved selections retain the existing staging lifecycle. The 10-second toast is shorter than the storage lease. Pausing it cannot extend the lease. The existing sweeper claims expired DETACHED rows before provider deletion. No bulk cleanup is needed.
+
 ## Direct transfers and cleanup
 
 Use the [JSON endpoints](ARCHITECTURE.md) for record media, medicine photos, logos, Studio hero and gallery slots and imports. Website Image creates the existing validated display derivative under the existing visibility and publishing rules. Private Documents, including certificates, do not grant website consent. Store permanent media with a different generated key after validation. Keep the existing attachment transaction and media cleanup.
@@ -46,7 +52,7 @@ The official Node SDK uploads raw assets with authenticated delivery and overwri
 
 media_assets contains scoped parent and slot references, generated key, provider asset ID, sanitized filename, MIME, byte size, uploader, phase and timestamps. Indexes cover unique key, tenant/pharmacy/parent association and phase/retryAt. A STAGING row reserves a key before upload. A transaction touches the parent, checks the expected current file, attaches the staged row, retires the old row and writes the audit event. The ATTACHED row is the reference. There is no user-supplied provider ID or separate attach operation.
 
-Cleanup claims only DELETE or expired STAGING rows. ATTACHED assets are excluded. A failed swap attempts immediate cleanup. Abandoned staging rows become eligible after 15 minutes. The API checks up to 20 due entries each minute outside pharmora_test and retries failed deletion after five minutes. A missing provider object is an idempotent success. The test suite invokes scoped cleanup directly. In an outage, check the provider credentials, namespace, network and due rows using authorized administration access. Restore service and verify the queue drains. For ambiguous network failures compare only the affected generated keys against live associations. Never bulk-delete a prefix, tenant folder or unrelated asset. Keep old prefixes available until pending work has been reconciled.
+Cleanup claims due DELETE, expired STAGING and expired DETACHED rows. ATTACHED assets are excluded. A failed swap attempts immediate cleanup. Abandoned staging rows become eligible after 15 minutes. The API checks up to 20 due entries each minute outside pharmora_test and retries failed deletion after five minutes. A missing provider object is an idempotent success. The test suite invokes scoped cleanup directly. In an outage, check the provider credentials, namespace, network and due rows using authorized administration access. Restore service and verify the queue drains. For ambiguous network failures compare only the affected generated keys against live associations. Never bulk-delete a prefix, tenant folder or unrelated asset. Keep old prefixes available until pending work has been reconciled.
 
 ## Testing
 

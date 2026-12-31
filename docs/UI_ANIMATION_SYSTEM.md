@@ -1,5 +1,23 @@
 # Pharmora UI animation system and delivery report
 
+## Liquid fill and confirmed success
+
+The data-liquid attribute opts existing buttons and links into two SVG-masked crests. Full rises in 850 ms, subtle in 390 ms. Both reverse from their current position and drain in 590 ms. The foreground stays above the masks. Outlines use the local primary token and solid buttons mix it with black. Hover has no navigation timer.
+
+- Full covers landing registration and feature CTAs, registration form submission, final onboarding, prominent pharmacy medicine, contact and directions links, and publish confirmation.
+- Subtle covers sign-in and other auth submissions, onboarding Next, team and licence links, detail triggers, inventory creation and edits, import entry, staff invitation and edits, record creation, and profile, settings, QR preferences and theme saves.
+- Ordinary feedback remains on operational, destructive, utility, navigation and Super Admin controls. QR Studio renders a preview automatically and has export controls.
+
+The captureSuccess helper creates a temporary clipped viewport layer independent of button overflow. It draws a tick, a ring and 7–14 px circles, diamonds, ribbons and stars. The 1.25–1.7 second trajectories slow down, drift and fall. Reduced motion keeps the check and skips the moving particles.
+
+| Size | Count | Confirmed operations |
+| --- | --- | --- |
+| Subtle | 16 | Verification, password reset, profile, credentials, staff edits and invitations, medicine edits, private uploads, settings and theme saves |
+| Standard | 26 | Medicine creation, image uploads, QR file generation and observed extraction to review |
+| Celebration | 40 | Setup completion, publication and an observed import transition to completed |
+
+Registration returns an intentionally ambiguous HTTP 202, so only verification shows success. Import particles require an operation initiated in this view and the corresponding confirmed final status. The stage heading anchors feedback after the originating button disappears. Immediate redirects can shorten an effect. Stock, failed or partial actions, removal and restoration have no burst. No new runtime dependencies.
+
 Current behaviour is documented in [Admin UX and animation refinement](ADMIN_UX.md). Earlier delivery notes below are historical.
 
 ## Original scope

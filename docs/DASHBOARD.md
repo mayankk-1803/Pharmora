@@ -1,5 +1,9 @@
 # Pharmacy workspace
 
+## Staff recovery
+
+The member list opens on Active. Removed / suspended shows retained inactive rows and a Restore action. The owner can inspect and update permissions before reactivation. The active count excludes inactive members. The total and role breakdown retain them. Invitation cancellation revokes the token and requires a fresh invitation. See [membership authorization](AUTHENTICATION.md).
+
 ## Routing and access
 
 Sign in at /login. A pending account without active memberships resumes onboarding. Completion sends the owner to /[identifier]/admin. An owner with one authorized pharmacy goes there directly on later logins. Owners with multiple pharmacies choose an active workspace in /account/security. Zero choices also lead to account security. Platform administrators retain /super-admin. Existing admin codes are immutable, random six-digit strings in 100000–999999. All new paths sit under the existing admin route, so no top-level slug reservations changed.

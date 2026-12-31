@@ -1,4 +1,6 @@
 "use client";
+import { captureSuccess } from "@/app/burst";
+
 import { captureTab, CurtainLink } from "../transitions";
 import { RevealText } from "../motion";
 import { useCopy } from "@/i18n/copy";
@@ -26,8 +28,7 @@ export default function Wizard() {
     </Private>
   );
 }
-const message = (e: unknown) =>
-  e instanceof Error ? e.message : "Unable to save. Try again.";
+import { message } from "@/app/errors";
 const snapshot = (currentStep: number, formData: Data) =>
   JSON.stringify({ currentStep, formData });
 function Setup({ draft, p }: { draft: Draft; p: Profile }) {
@@ -179,6 +180,9 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
         );
         if (!/^[1-9]\d{5}$/.test(result.adminCode))
           throw Error("Reload to confirm setup.");
+        captureSuccess(document.querySelector("[data-pop=setup]"))(
+          "celebration",
+        );
         finish("/" + result.adminCode + "/admin");
         return;
       }
@@ -341,6 +345,8 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
                 </Button>
               )}
               <Button
+                data-pop="setup"
+                data-liquid={step === 6 ? "full" : "subtle"}
                 className="ml-auto"
                 type="submit"
                 disabled={

@@ -1,4 +1,6 @@
 "use client";
+import { captureSuccess } from "@/app/burst";
+
 import { confirmAction } from "@/app/confirmation";
 import { AnimatedButton, useSuccess } from "@/app/action-motion";
 import { useCopy, useIndia } from "@/i18n/copy";
@@ -98,6 +100,7 @@ function Editor({ initial }: { initial: Business }) {
       });
       reset(result);
       tick.mark();
+      captureSuccess(document.querySelector('[data-pop="profile"]'))();
       info(ui("Profile saved."));
       refreshDashboard();
     } catch (e) {
@@ -131,6 +134,8 @@ function Editor({ initial }: { initial: Business }) {
         </Button>
       )}
       <AnimatedButton
+        data-pop="profile"
+        data-liquid="subtle"
         type="submit"
         success={tick.success && !dirty}
         busy={busy}

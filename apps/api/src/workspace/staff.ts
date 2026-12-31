@@ -13,6 +13,7 @@ import { RedisService } from "../redis/redis";
 import { ConfigService } from "@nestjs/config";
 import { digest, random } from "../common/utilities/tokens";
 import {
+  InputError,
   parse,
   audit,
   objectId,
@@ -103,7 +104,7 @@ export class Staff {
           from: "users",
           localField: "userId",
           foreignField: "_id",
-          pipeline: [{ $project: { email: 1, fullName: 1 } }],
+          pipeline: [{ $project: { email: 1, fullName: 1, platformRole: 1 } }],
           as: "user",
         },
       },
@@ -125,6 +126,7 @@ export class Staff {
             { $limit: 12 },
             {
               $project: {
+                protected: { $ne: ["$user.platformRole", "USER"] },
                 email: "$user.email",
                 fullName: "$user.fullName",
                 createdAt: { $ifNull: ["$joinedAt", "$createdAt"] },
@@ -217,7 +219,7 @@ export class Staff {
         ? parse(policy, rest)
         : {
             status:
-              action === "suspend"
+              action !== "reactivate"
                 ? ("INACTIVE" as const)
                 : ("ACTIVE" as const),
           };
@@ -228,20 +230,52 @@ export class Staff {
         role: { $in: ["PHARMACIST" as const, "STAFF" as const] },
         userId: { $ne: o.userId },
         ...revision(n),
-        ...(action === "suspend"
+        ...(action === "suspend" || action === "remove"
           ? { status: "ACTIVE" as const }
           : action === "reactivate"
             ? { status: "INACTIVE" as const }
             : {}),
       };
-      const row =
-        action === "remove"
-          ? await this.db.memberships.findOneAndDelete(match)
-          : await this.db.memberships.findOneAndUpdate(match, {
-              $set: patch,
-              $inc: { revision: 1 },
-            });
+      const row = await this.db.memberships.findOne(match).lean();
       if (!row) throw stale();
+      if (
+        !(await this.db.users.exists({
+          _id: row.userId,
+          platformRole: "USER",
+          ...(action === "reactivate"
+            ? { status: "ACTIVE", emailVerifiedAt: { $ne: null } }
+            : {}),
+        }))
+      )
+        throw new InputError(
+          "staff",
+          "Check account status and eligibility before changing access.",
+          409,
+        );
+      if (action === "reactivate") {
+        const valid = parse(policy, {
+          role: row.role,
+          permissions: row.permissions ?? [],
+        });
+        if (valid.permissions.some((cap) => !row.permissions?.includes(cap)))
+          throw new InputError(
+            "permissions",
+            "Review and save permissions before restoring access.",
+            409,
+          );
+      }
+      if (
+        !(
+          await this.db.memberships.updateOne(match, {
+            $set: {
+              ...patch,
+              ...(action === "edit" ? {} : { reauthenticateAfter: new Date() }),
+            },
+            $inc: { revision: 1 },
+          })
+        ).matchedCount
+      )
+        throw stale();
       await audit(
         this.db,
         o,
@@ -312,14 +346,25 @@ export class Staff {
     if (!(await this.redis.limit(key + ":" + digest(data.email), 3)))
       throw new HttpException("Rate limit", 429);
     const target = await this.db.users.exists({ email: data.email });
-    if (
-      target &&
-      (await this.db.memberships.exists({
-        tenantId: o.scope.tenantId,
-        userId: target._id,
-      }))
-    )
-      throw new ConflictException();
+    if (target) {
+      const member = await this.db.memberships
+        .findOne({ tenantId: o.scope.tenantId, userId: target._id })
+        .select("pharmacyId role");
+      if (member) {
+        if (
+          String(member.pharmacyId) === o.scope.pharmacyId ||
+          member.role === "PHARMACY_OWNER"
+        )
+          throw new InputError(
+            "email",
+            "Already a member.",
+            409,
+            "DUPLICATE_MEMBER",
+            member.id,
+          );
+        throw new ConflictException();
+      }
+    }
     const row = await this.db.connection
       .transaction(async () => {
         const invite = prior
@@ -355,7 +400,12 @@ export class Staff {
       })
       .catch((e: unknown) => {
         if (e instanceof Error && "code" in e && e.code === 11000)
-          throw new ConflictException();
+          throw new InputError(
+            "email",
+            "An invitation already exists.",
+            409,
+            "DUPLICATE_INVITE",
+          );
         throw e;
       });
     const sent = await this.mail.send(

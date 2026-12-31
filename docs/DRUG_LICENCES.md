@@ -1,5 +1,9 @@
 # Drug licence records
 
+## Archive and Undo
+
+Archiving preserves identity, documents, declared status and date history. It snapshots current display and holder approvals and any primary designation. Versioned restoration checks current active status, issue and validity dates and applicable association dates before carrying forward approvals. Ineligible records remain private. The previous primary pharmacist can return only if still eligible and the position is vacant. No replacement is chosen automatically. Publication snapshots and compliance rules continue to apply. Use Archived to recover a record after the quick Undo period.
+
 Open /[identifier]/admin/licences. Information is owner-declared. Form examples are editable suggestions. Pharmora performs no regulatory lookup, sufficiency determination, automatic renewal or notification.
 
 ## Record API

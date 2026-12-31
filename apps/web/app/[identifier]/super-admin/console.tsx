@@ -1,4 +1,6 @@
 "use client";
+import { Button } from "@pharmora/ui";
+import { message } from "@/app/errors";
 import { LoadingLayout } from "@/app/loading-layout";
 
 import { themeWipe, useSwipe } from "@/app/transitions";
@@ -66,14 +68,14 @@ export function Console({ code, section }: { code: string; section: Section }) {
   }, []);
   const [verified, verify] = useState<Section>();
   const [user, set] = useState<Profile>(),
-    [failed, fail] = useState(false),
+    [failed, fail] = useState(""),
     [small, toggle] = useState(false),
     [refresh, again] = useState(0);
   useEffect(() => {
     let generation = 0;
     const load = async () => {
       const seq = ++generation;
-      fail(false);
+      fail("");
       if (document.hidden) return;
       try {
         const p: Profile = await api("me");
@@ -84,9 +86,9 @@ export function Console({ code, section }: { code: string; section: Section }) {
         }
         set((prev) => (prev?.id === p.id ? prev : p));
         verify(section);
-      } catch {
+      } catch (cause) {
         if (generation === seq) {
-          fail(true);
+          fail(message(cause));
         }
       }
     };
@@ -116,7 +118,7 @@ export function Console({ code, section }: { code: string; section: Section }) {
       <main className="max-w-xl mx-auto p-8">
         {failed ? (
           <button className={action} onClick={() => again((v) => v + 1)}>
-            {ui("Retry")}
+            {failed} {ui("Retry")}
           </button>
         ) : (
           <LoadingLayout path={section ? "admin/" + section : "dashboard"} />
@@ -259,8 +261,9 @@ export function Console({ code, section }: { code: string; section: Section }) {
 function Overview({ call, settings }: { call: Call; settings: boolean }) {
   const ui = useCopy(),
     india = useIndia();
+  const [attempt, retry] = useState(0);
   const [summary, set] = useState<Summary>(),
-    [failed, fail] = useState(false);
+    [failed, fail] = useState("");
   useEffect(() => {
     let live = true;
     const request = settings
@@ -274,15 +277,27 @@ function Overview({ call, settings }: { call: Call; settings: boolean }) {
       .then((v) => {
         if (live) set(v);
       })
-      .catch(() => {
-        if (live) fail(true);
+      .catch((cause) => {
+        if (live) fail(message(cause));
       });
     return () => {
       live = false;
     };
-  }, [call, settings]);
+  }, [call, settings, attempt]);
   if (failed)
-    return <p role="alert">{ui("Service unavailable. Please try again.")}</p>;
+    return (
+      <div className="problem" role="alert">
+        {failed}{" "}
+        <Button
+          onClick={() => {
+            fail("");
+            retry((n) => n + 1);
+          }}
+        >
+          {ui("Retry")}
+        </Button>
+      </div>
+    );
   if (!summary) return <LoadingLayout path="dashboard" />;
   return (
     <>

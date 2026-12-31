@@ -1,4 +1,9 @@
 "use client";
+import { FieldError, problemCode } from "@/app/errors";
+import { captureSuccess } from "@/app/burst";
+
+import { Removal } from "../removal";
+
 import { useSearchParams } from "next/navigation";
 import { confirmAction } from "@/app/confirmation";
 import { swashTab } from "@/app/transitions";
@@ -13,6 +18,7 @@ type Member = {
   email: string;
   role: string;
   status: string;
+  protected?: boolean;
   fullName?: string;
   revision: number;
   permissions: string[];
@@ -49,14 +55,57 @@ export default function Staff() {
     [page, setPage] = useState(1),
     [search, setSearch] = useState(""),
     [q, setQ] = useState(""),
-    [status, setStatus] = useState(""),
+    [status, setStatus] = useState(inv ? "" : "ACTIVE"),
     [role, setRole] = useState("");
   const [edit, setEdit] = useState<Member | null>(null),
     [grant, setGrant] = useState<string[]>([]),
     [kind, setKind] = useState("STAFF"),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [drawer, setDrawer] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const [conflict, identify] = useState("");
+  async function inspect() {
+    if (busy) return;
+    if (conflict === "invite") {
+      dialog.current?.close();
+      switchTab(true);
+      identify("");
+      setError("");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { items } = await request<{ items: Member[] }>("staff/" + conflict);
+      const member = items[0];
+      if (!member) throw Error();
+      dialog.current?.close();
+      switchTab(false);
+      setSearch(member.email);
+      setQ(member.email);
+      setStatus(member.status);
+      identify("");
+      setError("");
+      if (member.role !== "PHARMACY_OWNER" && !member.protected) open(member);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const recovery = conflict ? (
+    <button
+      className="underline font-semibold"
+      disabled={busy}
+      type="button"
+      onClick={inspect}
+    >
+      {conflict === "invite"
+        ? t("View invitations", "आमंत्रण देखें")
+        : t("View Staff", "कर्मचारी देखें")}
+    </button>
+  ) : null;
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setQ(search);
@@ -82,7 +131,7 @@ export default function Staff() {
     PHARMACIST: t("Pharmacist", "फार्मासिस्ट"),
     STAFF: t("Staff", "कर्मचारी"),
     ACTIVE: t("Active", "सक्रिय"),
-    INACTIVE: t("Suspended", "निलंबित"),
+    INACTIVE: t("Removed / suspended", "हटाए गए / निलंबित"),
     PENDING: t("Pending", "लंबित"),
     REVOKED: t("Revoked", "रद्द"),
     ACCEPTED: t("Accepted", "स्वीकृत"),
@@ -100,17 +149,19 @@ export default function Staff() {
     setInv(next);
     setPage(1);
     setRole("");
-    setStatus("");
+    setStatus(next ? "" : "ACTIVE");
     setSearch("");
     setQ("");
   }
   function open(m: Member | null) {
+    identify("");
     if (!m) dialog.current?.querySelector("form")?.reset();
     setEdit(m);
     setKind(m?.role ?? "STAFF");
     setGrant(m?.permissions ?? []);
     setError("");
     dialog.current?.showModal();
+    setDrawer(true);
   }
   async function act(
     url: string,
@@ -118,21 +169,33 @@ export default function Staff() {
     body: object,
     confirmText?: string,
   ) {
+    identify("");
     if (busy || (confirmText && !(await confirmAction(confirmText)))) return;
     setBusy(true);
     setError("");
     try {
       await request(url, method, body);
+      if (method === "PATCH" || url === "staff/invitations")
+        captureSuccess(
+          dialog.current?.querySelector("button.primary") ?? null,
+        )();
       bump((n) => n + 1);
       dialog.current?.close();
       if (url === "staff/invitations") switchTab(true);
       if (method === "DELETE") setPage(1);
     } catch (e) {
       setError(message(e));
-      if (url === "staff/invitations") {
-        dialog.current?.close();
-        switchTab(true);
-      }
+      if (
+        e instanceof FieldError &&
+        e.code === "DUPLICATE_MEMBER" &&
+        e.targetId
+      )
+        identify(e.targetId);
+      else if (
+        problemCode(e) === "DUPLICATE_INVITE" ||
+        problemCode(e) === "INVITE"
+      )
+        identify("invite");
     } finally {
       setBusy(false);
       summary.reload();
@@ -148,6 +211,7 @@ export default function Staff() {
         <h1 className="mr-auto">{ui("Staff Management")}</h1>
         <button
           disabled={!s?.deliveryEnabled}
+          data-liquid="subtle"
           className="primary"
           onClick={() => open(null)}
         >
@@ -249,7 +313,11 @@ export default function Staff() {
             ))}
           </select>
         </div>
-        {error && <p role="alert">{ui(error)}</p>}
+        {!drawer && error && (
+          <div role="alert" className="problem">
+            {ui(error)} {recovery}
+          </div>
+        )}
         {list.value ? (
           <>
             <div className="overflow-auto">
@@ -280,7 +348,7 @@ export default function Staff() {
                     ))}
                   </tr>
                 </thead>
-                <tbody>
+                <tbody data-all-staff={!status ? "" : undefined}>
                   {list.value.items
                     .slice()
                     .sort(
@@ -298,6 +366,7 @@ export default function Staff() {
                       return (
                         <tr
                           key={m._id}
+                          data-record={m.status === "REVOKED" ? undefined : url}
                           data-order=""
                           data-flip-id={"staff-" + m._id}
                         >
@@ -331,83 +400,45 @@ export default function Staff() {
                               "—"}
                           </td>
                           <td>
-                            {m.role === "PHARMACY_OWNER"
+                            {m.role === "PHARMACY_OWNER" || m.protected
                               ? "—"
                               : (!inv || m.status === "PENDING") && (
-                                  <details>
-                                    <summary>{ui("Actions")}</summary>
-                                    <fieldset
+                                  <>
+                                    <Removal
+                                      path={url}
+                                      name={m.fullName || m.email}
+                                      version={m.revision}
+                                      archived={!inv && !active}
                                       disabled={busy}
-                                      className="grid gap-2 text-left"
-                                    >
-                                      {inv ? (
-                                        <button
-                                          disabled={!s?.deliveryEnabled}
-                                          onClick={() =>
-                                            act(url + "/resend", "POST", body)
-                                          }
-                                        >
-                                          {t("Resend", "फिर भेजें")}
-                                        </button>
-                                      ) : (
-                                        <>
-                                          <button onClick={() => open(m)}>
-                                            {t(
-                                              "Details & access",
-                                              "विवरण और अनुमति",
-                                            )}
-                                          </button>
+                                    />
+                                    <details>
+                                      <summary>{ui("Actions")}</summary>
+                                      <fieldset
+                                        disabled={busy}
+                                        className="grid gap-2 text-left"
+                                      >
+                                        {inv ? (
                                           <button
+                                            disabled={!s?.deliveryEnabled}
                                             onClick={() =>
-                                              act(
-                                                url +
-                                                  (active
-                                                    ? "/suspend"
-                                                    : "/reactivate"),
-                                                "POST",
-                                                body,
-                                                active
-                                                  ? t(
-                                                      "Suspend access?",
-                                                      "पहुँच निलंबित करें?",
-                                                    )
-                                                  : undefined,
-                                              )
+                                              act(url + "/resend", "POST", body)
                                             }
                                           >
-                                            {active
-                                              ? t("Suspend", "निलंबित करें")
-                                              : t("Reactivate", "सक्रिय करें")}
+                                            {t("Resend", "फिर भेजें")}
                                           </button>
-                                        </>
-                                      )}
-                                      <button
-                                        className="text-red-600"
-                                        onClick={() =>
-                                          act(
-                                            url,
-                                            "DELETE",
-                                            body,
-                                            (inv
-                                              ? t(
-                                                  "Revoke invitation?",
-                                                  "आमंत्रण रद्द करें?",
-                                                )
-                                              : t(
-                                                  "Remove pharmacy access?",
-                                                  "पहुँच हटाएँ?",
-                                                )) +
-                                              " " +
-                                              m.email,
-                                          )
-                                        }
-                                      >
-                                        {inv
-                                          ? t("Revoke", "रद्द करें")
-                                          : ui("Remove")}
-                                      </button>
-                                    </fieldset>
-                                  </details>
+                                        ) : (
+                                          <>
+                                            <button onClick={() => open(m)}>
+                                              {t(
+                                                "Details & access",
+                                                "विवरण और अनुमति",
+                                              )}
+                                            </button>
+                                          </>
+                                        )}
+                                      </fieldset>
+                                    </details>
+                                  </>
                                 )}
                           </td>
                         </tr>
@@ -442,6 +473,7 @@ export default function Staff() {
       <dialog
         className="staff-drawer"
         ref={dialog}
+        onClose={() => setDrawer(!!dialog.current?.open)}
         aria-labelledby="invite-title"
         onCancel={(e) => {
           if (busy) e.preventDefault();
@@ -471,7 +503,11 @@ export default function Staff() {
               type="button"
               disabled={busy}
               aria-label={ui("Close")}
-              onClick={() => dialog.current?.close()}
+              onClick={() => {
+                dialog.current?.close();
+                setError("");
+                identify("");
+              }}
             >
               <X />
             </button>
@@ -534,8 +570,12 @@ export default function Staff() {
               />
             </label>
           ))}
-          {error && <p role="alert">{ui(error)}</p>}
-          <button className="primary" disabled={busy}>
+          {error && (
+            <div role="alert" className="problem">
+              {ui(error)} {recovery}
+            </div>
+          )}
+          <button data-liquid="subtle" className="primary" disabled={busy}>
             {busy ? ui("Saving…") : edit ? ui("Save changes") : invite}
           </button>
         </form>

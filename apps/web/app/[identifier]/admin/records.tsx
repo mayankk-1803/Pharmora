@@ -1,4 +1,8 @@
 "use client";
+import { captureSuccess } from "@/app/burst";
+
+import { Removal } from "./removal";
+
 import { UploadProgress } from "./upload-progress";
 import { confirmAction } from "@/app/confirmation";
 import { useCopy, useIndia } from "@/i18n/copy";
@@ -28,7 +32,7 @@ import {
 } from "./controls";
 import { PortraitCrop } from "./portrait-crop";
 import { AnimatedButton, useSuccess } from "@/app/action-motion";
-import { showTick } from "@/app/confirmation";
+
 import { Zoom } from "../_site/gallery";
 import { Uploads, Avatar, usePreview } from "./uploads";
 const categories = [
@@ -195,7 +199,7 @@ export default function Records({ kind: k }: { kind: Kind }) {
         subtitle={subtitle}
       >
         {mode === "list" && (
-          <Button onClick={() => open("new")}>
+          <Button data-liquid="subtle" onClick={() => open("new")}>
             <Plus size={18} />
             {ui("Add")} {ui(label(k))}
           </Button>
@@ -360,6 +364,7 @@ function List({
             data-order=""
             data-flip-id={k + r.id}
             key={r.id}
+            data-record={k + "/" + r.id}
             className="min-w-0 p-5 grid gap-4"
           >
             <div className="flex gap-3 items-center">
@@ -388,6 +393,14 @@ function List({
                 {r.files.filter((f) => f.slot !== "photo").length}{" "}
                 {ui("documents")}
               </span>
+              <Removal
+                path={k + "/" + r.id}
+                name={
+                  (k === "licences" ? r.fields.number : r.fields.name) || r.id
+                }
+                archived={!!r.archivedAt}
+                version={r.version}
+              />
               <Button variant="ghost" onClick={() => open("view", r.id)}>
                 {ui("View & files")}
               </Button>
@@ -496,7 +509,8 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
       }
       percent(undefined);
       tick.mark();
-      await showTick();
+      captureSuccess(document.querySelector('[data-pop="records"]'))();
+
       open("view", result.id, label(k) + " saved.");
     } catch (e) {
       fail(e);
@@ -582,6 +596,8 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
           )}
           <div className="flex flex-wrap mt-6 gap-3">
             <AnimatedButton
+              data-pop="records"
+              data-liquid="subtle"
               disabled={!dirty || busy}
               busy={busy && !tick.success && progress === undefined}
               success={tick.success}
@@ -641,31 +657,21 @@ function Detail({
     [busy, working] = useState(false);
   if (!r) return pending;
   if (edit) return <Editor k={k} open={open} row={r} />;
-  const action = async (act: string) => {
+  const setPrimary = async () => {
     if (
-      act !== "restore" &&
       !(await confirmAction(
-        act === "set-primary"
-          ? ui(
-              "Set this person as primary and replace any previous designation?",
-            )
-          : ui("Archive this record and retain its documents?") +
-              (r.primary ? ui(" This clears the primary designation.") : ""),
+        ui("Set this person as primary and replace any previous designation?"),
       ))
     )
       return;
     working(true);
     fail("");
     try {
-      await request(k + "/" + id + "/" + act, "POST", { version: r.version });
+      await request(k + "/" + id + "/set-primary", "POST", {
+        version: r.version,
+      });
       refreshDashboard();
-      if (act === "set-primary" || act === "archive") reload();
-      else
-        open(
-          "list",
-          "",
-          "Record " + (act === "restore" ? "restored." : "archived."),
-        );
+      reload();
     } catch (e) {
       fail(message(e));
     } finally {
@@ -688,17 +694,16 @@ function Detail({
           !r.primary &&
           !r.archivedAt &&
           r.fields.status === "ACTIVE" && (
-            <Button disabled={busy} onClick={() => action("set-primary")}>
+            <Button disabled={busy} onClick={setPrimary}>
               {ui("Set primary")}
             </Button>
           )}
-        <Button
-          variant="ghost"
-          disabled={busy}
-          onClick={() => action(r.archivedAt ? "restore" : "archive")}
-        >
-          {r.archivedAt ? ui("Restore record") : ui("Archive")}
-        </Button>
+        <Removal
+          path={k + "/" + r.id}
+          name={(k === "licences" ? r.fields.number : r.fields.name) || r.id}
+          archived={!!r.archivedAt}
+          version={r.version}
+        />
       </div>
       {error && <p role="alert">{ui(error)}</p>}
       {!r.archivedAt && <RecordVisibility kind={k} id={id} />}

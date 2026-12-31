@@ -36,7 +36,7 @@ export class AuthService {
     const fake = random();
     this.dummy = password(fake, 12, fake);
   }
-  async profile(id: string): Promise<ProfileDto> {
+  async profile(id: string, authenticatedAt?: Date): Promise<ProfileDto> {
     const u = await this.db.users.findOne({ _id: id, ...active });
     if (!u) throw new UnauthorizedException();
     return {
@@ -47,7 +47,7 @@ export class AuthService {
               "/" + this.settings.platformCode + "/super-admin",
           }
         : {}),
-      pharmacies: await this.pharmacies.list(id),
+      pharmacies: await this.pharmacies.list(id, authenticatedAt),
       fullName: u.fullName,
       email: u.email,
       phoneNumber: u.phoneNumber,
@@ -155,19 +155,27 @@ export class AuthService {
     family = random(),
     expiresAt = future(this.settings.refresh),
     lastActivityAt = new Date(),
+    authenticatedAt = new Date(),
   ) {
     const raw = random();
     const session = await this.db.sessions.create({
       userId,
       tokenHash: digest(raw),
       sessionFamilyId: family,
+      authenticatedAt,
       lastActivityAt,
       expiresAt,
       userAgent: (r.get("user-agent") || "")
         .replace(/[^a-zA-Z0-9 ._()/;-]/g, "")
         .slice(0, 160),
     });
-    return { raw, sid: session.id as string, userId, expiresAt };
+    return {
+      raw,
+      sid: session.id as string,
+      userId,
+      expiresAt,
+      authenticatedAt,
+    };
   }
   private set(
     res: Response,
@@ -211,7 +219,7 @@ export class AuthService {
       return result;
     });
     this.set(res, t);
-    return this.profile(u.id);
+    return this.profile(u.id, t.authenticatedAt);
   }
   async refresh(r: Request, res: Response) {
     const raw = parseCookie(r.headers.cookie || "").pr;
@@ -257,6 +265,7 @@ export class AuthService {
         old.sessionFamilyId,
         old.expiresAt,
         old.lastActivityAt ?? old.createdAt,
+        old.authenticatedAt ?? new Date(0),
       );
       old.revokedAt = new Date();
       old.replacedBySessionId = new Types.ObjectId(next.sid);

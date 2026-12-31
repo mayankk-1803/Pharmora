@@ -1,4 +1,7 @@
 "use client";
+import { problemCode } from "@/app/errors";
+import { captureSuccess } from "@/app/burst";
+
 import { websiteState } from "../sections";
 import { AnimatedButton, useSuccess } from "@/app/action-motion";
 import { CopyButton, SuccessTick } from "@/app/action-motion";
@@ -97,6 +100,8 @@ function Dashboard({
   const { request, base, data } = useOwner(),
     modal = useRef<HTMLDialogElement>(null),
     panel = useRef<HTMLDivElement>(null);
+  const [reviewKey, recheck] = useState(0),
+    [blocked, block] = useState(false);
   const [source, choose] = useState(""),
     [busy, work] = useState(false),
     [error, fail] = useState(""),
@@ -119,6 +124,7 @@ function Dashboard({
   const url = new URL("/" + s.slug, process.env.NEXT_PUBLIC_APP_URL).href;
   const ask: Ask = (path, title, detail, body = {}) => {
     tick.mark(false);
+    block(false);
     setPrompt({ path, title, detail, body });
     fail("");
     modal.current?.showModal();
@@ -135,6 +141,10 @@ function Dashboard({
         { ...prompt.body, confirm: true, revision: s.revision },
       );
       tick.mark();
+      if (prompt.path === "publish")
+        captureSuccess(document.querySelector('[data-pop="publishing"]'))(
+          "celebration",
+        );
 
       modal.current?.close();
       notifyMedia(data.pharmacy.adminCode, data.pharmacy.slug);
@@ -150,6 +160,9 @@ function Dashboard({
               : ui("Your website is live."),
       );
     } catch (e) {
+      block(
+        ["PUBLISHING_BLOCKED", "STALE_RECORD"].includes(problemCode(e) ?? ""),
+      );
       fail(message(e));
     } finally {
       work(false);
@@ -291,7 +304,7 @@ function Dashboard({
             ))}
           </div>
           <Review
-            key={source}
+            key={source + reviewKey}
             summary={s}
             source={source}
             busy={busy}
@@ -448,7 +461,7 @@ function Dashboard({
         <p className="my-4 wrap-anywhere">{ui(prompt?.detail)}</p>
         {error && (
           <p role="alert" className="mb-4 text-red-700 dark:text-red-300">
-            {ui(error)} {ui("Close and refresh to review the latest state.")}
+            {ui(error)}
           </p>
         )}
         <div className="flex gap-2 justify-end">
@@ -459,22 +472,37 @@ function Dashboard({
           >
             {ui("Cancel")}
           </Button>
-          <AnimatedButton
-            busy={busy && !tick.success}
-            success={tick.success}
-            disabled={busy}
-            onClick={() => void submit()}
-          >
-            {ui(
-              prompt?.path === "unpublish"
-                ? "Unpublish website"
-                : prompt?.path === "publish"
-                  ? "Publish website"
-                  : prompt?.path === "updates"
-                    ? "Update website"
-                    : "Confirm",
-            )}
-          </AnimatedButton>
+          {blocked ? (
+            <Button
+              onClick={() => {
+                modal.current?.close();
+                recheck((n) => n + 1);
+                panel.current?.focus();
+                panel.current?.scrollIntoView({ block: "start" });
+              }}
+            >
+              {hindi ? "आवश्यकताएँ देखें" : "View Requirements"}
+            </Button>
+          ) : (
+            <AnimatedButton
+              data-pop="publishing"
+              data-liquid={prompt?.path === "publish" ? "full" : undefined}
+              busy={busy && !tick.success}
+              success={tick.success}
+              disabled={busy}
+              onClick={() => void submit()}
+            >
+              {ui(
+                prompt?.path === "unpublish"
+                  ? "Unpublish website"
+                  : prompt?.path === "publish"
+                    ? "Publish website"
+                    : prompt?.path === "updates"
+                      ? "Update website"
+                      : "Confirm",
+              )}
+            </AnimatedButton>
+          )}
         </div>
       </dialog>
     </>

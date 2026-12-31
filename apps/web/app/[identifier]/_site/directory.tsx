@@ -349,6 +349,7 @@ function Medicine({
     <>
       <button
         type="button"
+        data-liquid="subtle"
         className={styles.reveal}
         disabled={!opened}
         tabIndex={opened ? 0 : -1}
@@ -986,7 +987,8 @@ export function DirectoryPage({
           )}
           {s.address && (
             <a
-              className={styles.secondary}
+              data-liquid="full"
+              className={styles.secondary + " wave-outline"}
               href={
                 "https://www.google.com/maps/dir/?api=1&destination=" +
                 encodeURIComponent(s.address)

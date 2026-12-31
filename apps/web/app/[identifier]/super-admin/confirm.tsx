@@ -1,4 +1,5 @@
 "use client";
+import { message } from "@/app/errors";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { Button } from "@pharmora/ui";
 import { useCopy } from "@/i18n/copy";
@@ -15,7 +16,7 @@ export function Confirm({
   const ui = useCopy(),
     ref = useRef<HTMLDialogElement>(null);
   const [busy, lock] = useState(false),
-    [error, fail] = useState(false);
+    [error, fail] = useState("");
   const { row: r, kind, title, group } = task;
   useEffect(() => {
     const dialog = ref.current!;
@@ -28,7 +29,7 @@ export function Confirm({
     const f = new FormData(event.currentTarget);
     const approval = { reason: f.get("reason"), confirmed: f.has("confirm") };
     lock(true);
-    fail(false);
+    fail("");
     try {
       if (kind === "edit")
         await call(group + "/" + r._id + "/revisions", {
@@ -51,8 +52,8 @@ export function Confirm({
           action: kind,
         });
       close(true);
-    } catch {
-      fail(true);
+    } catch (cause) {
+      fail(message(cause));
       lock(false);
     }
   }
@@ -172,13 +173,7 @@ export function Confirm({
           <input type="checkbox" required name="confirm" />{" "}
           {ui("I confirm this action and its audit record.")}
         </label>
-        {error && (
-          <p role="alert">
-            {ui(
-              "Change rejected. Check the fields and refresh before retrying.",
-            )}
-          </p>
-        )}
+        {error && <p role="alert">{error}</p>}
         <div className="flex justify-end gap-3">
           <button
             type="button"

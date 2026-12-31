@@ -1,4 +1,5 @@
 "use client";
+import { message } from "@/app/errors";
 import { LoadingLayout } from "@/app/loading-layout";
 
 import { swashTab } from "@/app/transitions";
@@ -53,12 +54,12 @@ export function Records({
     [task, ask] = useState<Task>(),
     [saved, notice] = useState(false);
   const [result, set] = useState<Result>(),
-    [failed, fail] = useState(false);
+    [failed, fail] = useState("");
   const rules = group === "compliance-rules",
     audit = group === "audit-logs";
   useEffect(() => {
     let live = true;
-    fail(false);
+    fail("");
     set(undefined);
     const params = new URLSearchParams(query);
     params.set("page", String(page));
@@ -67,8 +68,8 @@ export function Records({
       .then((v) => {
         if (live) set(v);
       })
-      .catch(() => {
-        if (live) fail(true);
+      .catch((cause) => {
+        if (live) fail(message(cause));
       });
     return () => {
       live = false;
@@ -351,7 +352,7 @@ export function Records({
       )}
       {failed ? (
         <button className={action} onClick={() => bump((n) => n + 1)}>
-          {ui("Request failed. Check the filters and retry.")}
+          {failed} {ui("Retry")}
         </button>
       ) : !result ? (
         <LoadingLayout path="admin/records" />

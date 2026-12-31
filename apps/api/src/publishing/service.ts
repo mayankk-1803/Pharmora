@@ -292,6 +292,8 @@ export class Publishing {
       throw new InputError(
         "readiness",
         "Resolve publication blockers before continuing.",
+        400,
+        "PUBLISHING_BLOCKED",
       );
     const configuration = result.preview.design;
     try {

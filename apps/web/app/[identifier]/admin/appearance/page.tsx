@@ -1,4 +1,6 @@
 "use client";
+import { captureSuccess } from "@/app/burst";
+
 import { UploadProgress } from "../upload-progress";
 import { LoadingLayout } from "@/app/loading-layout";
 
@@ -7,7 +9,7 @@ import { toast } from "react-toastify";
 import { AnimatedButton, useSuccess } from "@/app/action-motion";
 import { useCopy } from "@/i18n/copy";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { motion, MotionConfig } from "motion/react";
 import {
   Monitor,
@@ -103,6 +105,89 @@ function Editor({
   const d = draft.design;
   const dirty = JSON.stringify(d) !== JSON.stringify(saved.design);
   useDirty(dirty);
+  const latest = useRef({ draft, saved, busy });
+  useLayoutEffect(() => {
+    latest.current = { draft, saved, busy };
+  }, [draft, saved, busy]);
+  const changing = useRef(false);
+  async function remove(key: string, undo: boolean) {
+    const current = latest.current;
+    if (changing.current || current.busy)
+      throw Error("Wait for the current save to finish.");
+    const story = key.startsWith("story-"),
+      slot = key as Slot;
+    const rows = d.stories ?? [],
+      index = rows.findIndex((r) => "story-" + r.id === key);
+    const original = story ? rows[index] : d[slot];
+    const read = (design: Design) =>
+      story
+        ? design.stories?.find((r) => "story-" + r.id === key)
+        : design[slot];
+    const persisted =
+      !!original &&
+      JSON.stringify(read(saved.design)) === JSON.stringify(original);
+    function change(target: Draft): Draft {
+      const existing = read(target.design);
+      if (
+        undo
+          ? !!existing
+          : JSON.stringify(existing) !== JSON.stringify(original)
+      )
+        throw Error("Draft changed. Review the latest version.");
+      const design = { ...target.design },
+        images = { ...target.images };
+      if (story) {
+        const list = [...(design.stories ?? [])];
+        if (undo) list.splice(index, 0, rows[index]);
+        else
+          list.splice(
+            list.findIndex((r) => "story-" + r.id === key),
+            1,
+          );
+        design.stories = list;
+      } else {
+        design[slot] = undo ? (d[slot] ?? "") : "";
+        if (undo) images[slot] = draft.images[slot];
+        else delete images[slot];
+        if (!undo && design.primaryPhoto === slot)
+          design.primaryPhoto = "heroImage";
+        if (
+          undo &&
+          d.primaryPhoto === slot &&
+          design.primaryPhoto === "heroImage"
+        )
+          design.primaryPhoto = slot;
+      }
+      return { ...target, images, design };
+    }
+    const next = change(current.draft);
+    changing.current = true;
+    work(true);
+    try {
+      if (persisted) {
+        const result = await request<Draft>(
+          "theme/draft",
+          "PUT",
+          {
+            revision: current.saved.revision,
+            design: change(current.saved).design,
+          },
+          { quiet: true },
+        );
+        save(result);
+        next.revision = result.revision;
+      }
+      return () => {
+        set(next);
+        changing.current = false;
+        work(false);
+      };
+    } catch (error) {
+      changing.current = false;
+      work(false);
+      throw error;
+    }
+  }
   const ratio = contrast(d.footerBackground, d.footerText);
   const valid =
     ratio >= 4.5 &&
@@ -215,6 +300,9 @@ function Editor({
         design: { ...d, [slot]: result.id },
         images: { ...draft.images, [slot]: result.src },
       });
+      captureSuccess(document.querySelector("[data-image-slot=" + slot + "]"))(
+        "standard",
+      );
       notify(ui("Image ready. Save the draft to keep it."));
     });
   }
@@ -240,6 +328,8 @@ function Editor({
         );
         save(next);
         if (!reset) tick.mark();
+        if (!reset)
+          captureSuccess(document.querySelector('[data-pop="appearance"]'))();
         set(next);
         notify(reset ? ui("Preset defaults saved.") : ui("Draft saved."));
       } finally {
@@ -345,6 +435,8 @@ function Editor({
               {ui("Reset to default")}
             </Button>
             <AnimatedButton
+              data-pop="appearance"
+              data-liquid="subtle"
               busy={saving}
               success={tick.success && !dirty}
               disabled={busy || !dirty || !valid}
@@ -399,11 +491,13 @@ function Editor({
             </Button>
           )}
           <fieldset
+            data-studio=""
             disabled={busy}
             className="min-w-0 rounded-2xl border bg-card text-sm shadow-sm overflow-auto max-h-[40dvh] lg:max-h-[78dvh]"
           >
             <legend className="sr-only">{ui("Customize website")}</legend>
             <Customize
+              remove={remove}
               images={draft.images}
               d={d}
               presets={presets}

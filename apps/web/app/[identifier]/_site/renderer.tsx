@@ -60,6 +60,7 @@ import {
 } from "./components";
 import { Storefront, useHeaderFit } from "./storefront";
 import styles from "./website.module.css";
+import directoryStyles from "./directory.module.css";
 export type Navigate = (page: SitePage, search: Search) => void;
 function photo(s: PharmacySite, page: SitePage, images?: Draft["images"]) {
   if (page === "medicines")
@@ -254,6 +255,19 @@ export function Renderer({
     css = quiet,
     params: Search = {},
   ) {
+    const outlined = css === quiet || css === directoryStyles.secondary;
+    const liquid =
+      css === action || css === directoryStyles.primary
+        ? "full"
+        : outlined && !Object.keys(params).length
+          ? to === "licence" || to === "pharmacist"
+            ? "subtle"
+            : to === "about" ||
+                to === "contact" ||
+                (to === "medicines" && page !== "medicines")
+              ? "full"
+              : undefined
+          : undefined;
     if (to === "licence" || to === "pharmacist") {
       params = { ...params, group: to };
       to = "about";
@@ -266,7 +280,8 @@ export function Renderer({
     return navigate ? (
       <button
         type="button"
-        className={css}
+        data-liquid={liquid}
+        className={liquid && outlined ? css + " wave-outline" : css}
         onClick={(event) => {
           const go = () => {
             menu.current?.close();
@@ -281,7 +296,8 @@ export function Renderer({
     ) : (
       <Link
         prefetch={false}
-        className={css}
+        data-liquid={liquid}
+        className={liquid && outlined ? css + " wave-outline" : css}
         href={href}
         onNavigate={
           page === "medicines" && to === page
@@ -735,6 +751,8 @@ export function Renderer({
                         )}
                         {s.address && (
                           <a
+                            data-liquid="full"
+                            className="wave-outline"
                             rel="noreferrer"
                             target="_blank"
                             href={
@@ -944,7 +962,8 @@ export function Renderer({
                         </h2>
                         <address className="not-italic">{s.address}</address>
                         <a
-                          className={quiet}
+                          data-liquid="full"
+                          className={quiet + " wave-outline"}
                           target="_blank"
                           rel="noreferrer"
                           href={

@@ -146,6 +146,17 @@ class MediaController {
   ) {
     return this.media.visibility(o, parent(k), id, mediaId, false);
   }
+  @Patch(":mediaId/restore")
+  @HttpCode(204)
+  restore(
+    @CurrentOwner() o: Owner,
+    @Param("kind") k: string,
+    @Param("id") id: string,
+    @Param("mediaId") mediaId: string,
+    @Body() input: unknown,
+  ) {
+    return this.media.restore(o, parent(k), id, mediaId, input);
+  }
   @Delete(":mediaId")
   @HttpCode(204)
   remove(
@@ -153,8 +164,9 @@ class MediaController {
     @Param("kind") k: string,
     @Param("id") id: string,
     @Param("mediaId") mediaId: string,
+    @Body() input: unknown,
   ) {
-    return this.media.remove(o, parent(k), id, mediaId);
+    return this.media.remove(o, parent(k), id, mediaId, input);
   }
   @Get(":mediaId")
   async download(

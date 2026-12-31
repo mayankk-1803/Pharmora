@@ -165,12 +165,34 @@ class Studio {
                 ...(same
                   ? { phase: "ATTACHED" }
                   : {
-                      phase: "STAGING",
-                      by: o.userId,
-                      retryAt: { $gt: new Date() },
+                      $or: [
+                        {
+                          phase: "STAGING",
+                          by: o.userId,
+                          retryAt: { $gt: new Date() },
+                        },
+                        ...(!old[slot]
+                          ? [
+                              {
+                                phase: {
+                                  $in: [
+                                    "ATTACHED" as const,
+                                    "DETACHED" as const,
+                                  ],
+                                },
+                                draftRemovedBy: o.userId,
+                                draftRecoveryUntil: { $gt: new Date() },
+                                publicationApproved: { $ne: false },
+                              },
+                            ]
+                          : []),
+                      ],
                     }),
               },
-              { $set: { phase: "ATTACHED", retryAt: null } },
+              {
+                $set: { phase: "ATTACHED", retryAt: null },
+                $unset: { draftRemovedBy: 1, draftRecoveryUntil: 1 },
+              },
             )
             .select("+publicThumbnail")
             .lean();
@@ -178,15 +200,45 @@ class Studio {
             throw new InputError(slot, "Image unavailable. Upload it again.");
           images[slot] = asset.publicThumbnail;
         }
-        if (old[slot] && old[slot] !== draft[slot])
+        if (old[slot] && old[slot] !== draft[slot]) {
+          const prior = {
+            ...filter,
+            _id: old[slot],
+            phase: "ATTACHED" as const,
+          };
+          const until = new Date(Date.now() + 300000);
+          const recover = !reset && !draft[slot];
+          if (recover)
+            await this.db.assets.updateOne(prior, {
+              $set: { draftRemovedBy: o.userId, draftRecoveryUntil: until },
+            });
           await this.db.assets.updateOne(
+            { ...prior, publicationApproved: { $ne: true } },
             {
-              ...filter,
-              _id: old[slot],
-              phase: "ATTACHED",
-              publicationApproved: { $ne: true },
+              $set: {
+                phase: recover ? "DETACHED" : "DELETE",
+                retryAt: recover ? until : new Date(),
+              },
             },
-            { $set: { phase: "DELETE", retryAt: new Date() } },
+          );
+          if (recover)
+            await audit(
+              this.db,
+              o,
+              "MEDIA_REMOVED",
+              "theme",
+              String(old[slot]),
+              [slot],
+            );
+        }
+        if (!old[slot] && draft[slot])
+          await audit(
+            this.db,
+            o,
+            "THEME_IMAGE_ATTACHED",
+            "theme",
+            String(draft[slot]),
+            [slot],
           );
       }
       await audit(

@@ -1,4 +1,9 @@
 "use client";
+import { explanation } from "@/app/errors";
+import { captureSuccess } from "@/app/burst";
+
+import { Removal } from "./removal";
+
 import { UploadProgress } from "./upload-progress";
 import { confirmAction } from "@/app/confirmation";
 import { PortraitCrop } from "./portrait-crop";
@@ -270,12 +275,16 @@ function Picker({
     edit(false);
     if (!f) return;
     if (!f.size) {
-      fail("Empty file.");
+      fail(
+        hindi
+          ? "फ़ाइल खाली है। दूसरी फ़ाइल चुनें।"
+          : "This file is empty. Choose another file.",
+      );
       return;
     }
     if (f.size > max * 1024 * 1024) {
       shakeOnError(input.current);
-      fail("File exceeds " + max + " MB.");
+      fail(explanation("FILE_SIZE") + " (" + max + " MB)");
       return;
     }
     if (
@@ -291,7 +300,7 @@ function Picker({
       ).includes(f.type)
     ) {
       shakeOnError(input.current);
-      fail("Unsupported format.");
+      fail(explanation("FILE_TYPE"));
       return;
     }
     choose(f);
@@ -360,6 +369,18 @@ function Picker({
             : ui("Uploaded privately."),
         );
         tick.mark();
+        const host = document.querySelector(
+          '[data-image-control="' + path + "/" + slot + '"]',
+        );
+        captureSuccess(
+          host?.querySelector("[data-action-state]") ??
+            host?.querySelector("input") ??
+            null,
+        )(
+          website || slot === "logo" || path.startsWith("medicines/")
+            ? "standard"
+            : "subtle",
+        );
       } else if (action === "hide" && !src && legacy) {
         await request("website/image-preview", "PATCH", {
           asset: legacy,
@@ -396,11 +417,7 @@ function Picker({
       fail(
         cancel.current?.signal.aborted
           ? "Request cancelled. Reload to check whether the upload finished."
-          : website && action === "upload"
-            ? (hindi
-                ? "अपलोड विफल। फिर कोशिश करें। "
-                : "Upload failed. Try again. ") + ui(message(e))
-            : message(e),
+          : message(e),
       );
       return false;
     } finally {
@@ -416,6 +433,8 @@ function Picker({
           ? "py-3 border-t min-w-0"
           : "rounded-2xl border p-4 min-w-0"
       }
+      data-image-control={path + "/" + slot}
+      data-record={src}
       onDragOver={(e) => {
         e.preventDefault();
         if (!readonly && !busy) e.currentTarget.dataset.drop = "";
@@ -483,21 +502,34 @@ function Picker({
                 </Button>
               </>
             )}
-            {!readonly && (
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={busy}
-                onClick={() => act("remove")}
-              >
-                <Trash2 size={16} />
-                {website
-                  ? hindi
-                    ? "चित्र हटाएँ"
-                    : "Remove Image"
-                  : ui("Remove")}
-              </Button>
-            )}
+            {!readonly &&
+              data.role === "PHARMACY_OWNER" &&
+              ((website || slot === "logo" || path.startsWith("medicines/")) &&
+              src ? (
+                <Removal
+                  path={src}
+                  name={current.filename}
+                  disabled={busy}
+                  media={(restore) => {
+                    update(restore ? current : undefined);
+                    notifyMedia(data.pharmacy.adminCode, data.pharmacy.slug);
+                  }}
+                />
+              ) : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => act("remove")}
+                >
+                  <Trash2 size={16} />
+                  {website
+                    ? hindi
+                      ? "चित्र हटाएँ"
+                      : "Remove Image"
+                    : ui("Remove")}
+                </Button>
+              ))}
           </>
         )}
       </div>
@@ -668,9 +700,19 @@ function Picker({
         </>
       )}
       {error && (
-        <p role="alert" className="mt-2 text-red-700 dark:text-red-300">
+        <div role="alert" className="problem mt-2">
           {ui(error)}
-        </p>
+          {!readonly && (
+            <button
+              type="button"
+              disabled={busy}
+              className="underline block py-2"
+              onClick={() => input.current?.click()}
+            >
+              {hindi ? "दूसरी फ़ाइल चुनें" : "Choose Another File"}
+            </button>
+          )}
+        </div>
       )}
       <UploadProgress value={percent} cancel={() => cancel.current?.abort()} />
       <p role="status">

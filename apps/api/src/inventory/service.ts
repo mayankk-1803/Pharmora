@@ -56,7 +56,12 @@ export function inventoryTransaction<T>(
   if (inventoryScope.getStore() === db) return fn();
   return db.connection.transaction(() => inventoryScope.run(db, fn));
 }
-async function unique<T>(db: Store, field: string, fn: () => Promise<T>) {
+async function unique<T>(
+  db: Store,
+  field: string,
+  fn: () => Promise<T>,
+  conflict?: () => Promise<string | undefined>,
+) {
   try {
     return await inventoryTransaction(db, fn);
   } catch (e) {
@@ -65,6 +70,12 @@ async function unique<T>(db: Store, field: string, fn: () => Promise<T>) {
         field,
         "Already registered. Check archived records too.",
         409,
+        field === "name"
+          ? "DUPLICATE_MEDICINE"
+          : field === "medicineId"
+            ? "DUPLICATE_INVENTORY"
+            : "DUPLICATE_BATCH",
+        inventoryScope.getStore() === db ? undefined : await conflict?.(),
       );
     throw e;
   }
@@ -83,51 +94,68 @@ export class CatalogueService {
       ? parse(medicine.extend(revision.shape), input)
       : { ...parse(medicine, input), version: 0 };
     const values = identify(withoutVersion(d));
-    return unique(this.db, "name", async () => {
-      let target = id;
-      if (id) {
-        const where = { ...key(o, id), archivedAt: null };
-        const old = present(await this.db.medicines.findOne(where).lean());
-        if (old.linked && old.identity !== values.identity)
-          throw new InputError(
-            "name",
-            "Linked product identity and pack are fixed. Create a separate medicine.",
-            409,
-          );
-        if (
-          !(
-            await this.db.medicines.updateOne(
-              { ...where, version: d.version },
-              { $set: values, $inc: { version: 1 } },
-            )
-          ).matchedCount
-        )
-          throw stale();
-      } else
-        target = (await this.db.medicines.create({ ...o.scope, ...values })).id;
-      const resource = String(target);
-      await audit(
-        this.db,
-        o,
-        id ? "MEDICINE_UPDATED" : "MEDICINE_CREATED",
-        "medicine",
-        resource,
-      );
-      return { id: resource };
-    });
+    return unique(
+      this.db,
+      "name",
+      async () => {
+        let target = id;
+        if (id) {
+          const where = { ...key(o, id), archivedAt: null };
+          const old = present(await this.db.medicines.findOne(where).lean());
+          if (old.linked && old.identity !== values.identity)
+            throw new InputError(
+              "name",
+              "Linked product identity and pack are fixed. Create a separate medicine.",
+              409,
+            );
+          if (
+            !(
+              await this.db.medicines.updateOne(
+                { ...where, version: d.version },
+                { $set: values, $inc: { version: 1 } },
+              )
+            ).matchedCount
+          )
+            throw stale();
+        } else
+          target = (await this.db.medicines.create({ ...o.scope, ...values }))
+            .id;
+        const resource = String(target);
+        await audit(
+          this.db,
+          o,
+          id ? "MEDICINE_UPDATED" : "MEDICINE_CREATED",
+          "medicine",
+          resource,
+        );
+        return { id: resource };
+      },
+      async () =>
+        (
+          await this.db.medicines
+            .findOne({ ...o.scope, identity: values.identity })
+            .select("_id")
+        )?.id,
+    );
   }
   state(o: Owner, id: string, restore: boolean, b: unknown) {
     const { version } = parse(revision, b);
     return this.db.connection.transaction(async () => {
-      if (
-        !restore &&
-        (await this.db.inventory.exists({
+      if (!restore) {
+        const linked = await this.db.inventory.exists({
           ...o.scope,
           medicineId: objectId(id),
           archivedAt: null,
-        }))
-      )
-        throw new InputError("medicineId", "Archive its inventory first.", 409);
+        });
+        if (linked)
+          throw new InputError(
+            "medicineId",
+            "Archive its inventory first.",
+            409,
+            "LINKED_INVENTORY",
+            String(linked._id),
+          );
+      }
       const result = await this.db.medicines.updateOne(
         { ...key(o, id), version, archivedAt: restore ? { $ne: null } : null },
         {
@@ -195,13 +223,23 @@ export class InventoryService {
   }
   add(o: Owner, b: unknown) {
     const data = parse(attach, b);
-    return unique(this.db, "medicineId", async () => {
-      if (data.visible) await this.requireDisplayOwner(o);
-      await this.link(o, data.medicineId);
-      const item = await this.db.inventory.create({ ...o.scope, ...data });
-      await audit(this.db, o, "INVENTORY_CREATED", "inventory", item.id);
-      return { id: String(item.id) };
-    });
+    return unique(
+      this.db,
+      "medicineId",
+      async () => {
+        if (data.visible) await this.requireDisplayOwner(o);
+        await this.link(o, data.medicineId);
+        const item = await this.db.inventory.create({ ...o.scope, ...data });
+        await audit(this.db, o, "INVENTORY_CREATED", "inventory", item.id);
+        return { id: String(item.id) };
+      },
+      async () =>
+        (
+          await this.db.inventory
+            .findOne({ ...o.scope, medicineId: data.medicineId })
+            .select("_id")
+        )?.id,
+    );
   }
   edit(o: Owner, id: string, b: unknown, state?: "archive" | "restore") {
     const { version, ...d } = state
@@ -215,17 +253,42 @@ export class InventoryService {
       const r = present(await this.db.inventory.findOne(where).lean());
       if ("visible" in d && d.visible !== !!r.visible)
         await this.requireDisplayOwner(o);
-      if (state === "archive" && r.onHand)
+      if (
+        state &&
+        (r.onHand ||
+          r.damaged ||
+          r.quarantined ||
+          (await this.db.batches.exists({
+            ...o.scope,
+            inventoryId: id,
+            $or: [
+              { onHand: { $gt: 0 } },
+              { damaged: { $gt: 0 } },
+              { quarantined: { $gt: 0 } },
+            ],
+          })))
+      )
         throw new InputError(
           "onHand",
-          "Remove all stock before archiving.",
+          "Resolve all physical stock, including damaged and quarantined batches, first.",
           409,
+          "PHYSICAL_STOCK",
+          id,
         );
       if (state === "restore") await this.link(o, String(r.medicineId));
       const update = state
         ? {
             archivedAt: state === "restore" ? null : new Date(),
-            visible: false,
+            previouslyVisible: state === "archive" && !!r.visible,
+            visible:
+              state === "restore" &&
+              !!r.previouslyVisible &&
+              !!(await this.db.memberships.exists({
+                tenantId: o.scope.tenantId,
+                userId: o.userId,
+                status: "ACTIVE",
+                role: "PHARMACY_OWNER",
+              })),
           }
         : d;
       if (

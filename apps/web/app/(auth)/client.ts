@@ -7,7 +7,8 @@ import {
   session,
   type Clock,
 } from "./session";
-export class AccessDenied extends Error {}
+import { responseProblem, UserError } from "../errors";
+export { AccessDenied, FieldError } from "../errors";
 import { withFeedback } from "../feedback";
 import { accountChanged } from "@/pwa/drafts";
 export type Profile = {
@@ -35,15 +36,9 @@ export function destination(p: Profile) {
 export class VerificationRequired extends Error {
   override name = "VerificationRequired";
 }
-export class FieldError extends Error {
-  constructor(
-    readonly field: string,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+
 type Options = {
+  quiet?: boolean;
   platformCode?: string;
   replace?: string;
   repeatOf?: string;
@@ -89,7 +84,13 @@ function request(
           AbortSignal.timeout(25000),
         ]),
   };
-  return fetch(url, init);
+  return fetch(url, init).catch((error: unknown) => {
+    if (init.signal?.aborted && init.signal.reason?.name === "AbortError")
+      throw error;
+    throw new UserError(
+      method === "GET" || path === "login" ? "NETWORK" : "UNCERTAIN",
+    );
+  });
 }
 let pending: Promise<boolean> | undefined;
 async function state(): Promise<{ access: boolean; refresh: boolean }> {
@@ -155,6 +156,8 @@ export function api(
       return Promise.reject(Error("Invalid upload request."));
     return upload(path, file, profile, options);
   }
+  if (options.quiet)
+    return perform(path, method, body, privateRoute, profile, options);
   let accepted = false;
   return withFeedback(
     path,
@@ -191,11 +194,9 @@ async function upload(
     const result = await transfer(ticket, file, signal, options.onProgress);
     return await post("complete", result);
   } catch (error) {
-    if (signal.aborted) throw Error("Upload cancelled.");
+    if (signal.aborted) throw new UserError("CANCELLED");
     if (error instanceof TypeError || error instanceof DOMException)
-      throw Error(
-        "Connection interrupted. Check the latest status before retrying.",
-      );
+      throw new UserError("UNCERTAIN");
     throw error;
   }
 }
@@ -214,7 +215,7 @@ async function perform(
       response = await request(path, method, body, profile, options);
     if (response.status === 401) {
       endSession(response.headers.get("X-Pharmora-Idle") ? "idle" : expired());
-      throw Error("Session expired.");
+      throw new UserError("SESSION");
     }
   }
   if (
@@ -224,61 +225,26 @@ async function perform(
   )
     endSession("changed", false);
   if (
-    response.status === 403 &&
-    /\/(intent|complete)$/.test(path) &&
-    path.startsWith("pharmacies/")
-  ) {
-    if (!response.headers.get("content-type")?.includes("json"))
-      throw Error("The firewall blocked the request. Contact support.");
-    const reason = await response
-      .clone()
-      .json()
-      .catch(() => null);
-    if (reason?.detail) throw new FieldError(reason.field, reason.detail);
-  }
-  if (privateRoute && response.status === 403)
-    throw new AccessDenied("Access denied.");
-  if (response.status === 409 && path.startsWith("onboarding/"))
-    throw Error(
-      "This draft or website address has changed. Reload to review the latest version.",
-    );
-  if (
-    !response.ok &&
-    (path.startsWith("pharmacies/") || path.startsWith("admin/"))
-  ) {
-    const error = await response
-      .clone()
-      .json()
-      .catch(() => null);
-    if (error?.detail) throw new FieldError(error.field, error.detail);
-    if (response.status === 413) throw Error("File exceeds the allowed size.");
-    if (response.status === 404) throw Error("This record is unavailable.");
-  }
-  if (
     path === "login" &&
     response.status === 401 &&
     response.headers.get("X-Pharmora-Action") === "verify-email"
   )
     throw new VerificationRequired();
   if (response.ok && options.binary) return response.blob();
-  if (!response.ok)
-    throw Error(
-      response.status === 429
-        ? "Too many attempts. Please wait a minute."
-        : response.status === 401
-          ? "Check your email and password."
-          : response.status === 403
-            ? "Access denied."
-            : response.status >= 500
-              ? "Service unavailable. Please try again."
-              : "Check your details or request a new link.",
-    );
+  if (!response.ok) {
+    const payload: unknown = response.headers
+      .get("content-type")
+      ?.includes("json")
+      ? await response.json().catch(() => null)
+      : null;
+    throw responseProblem(path, response.status, payload);
+  }
   // A 202 only acknowledges a request. Verification must finish before success.
   if (
     path === "verify-email" &&
     (response.status !== 204 || response.redirected)
   )
-    throw Error("Email verification could not be confirmed. Please try again.");
+    throw new UserError("LINK");
   if (
     ["logout", "logout-all", "change-password", "reset-password"].includes(path)
   ) {

@@ -4,7 +4,19 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { AnimatedButton, shakeOnError } from "./action-motion";
 import { Button } from "@pharmora/ui";
+import { TriangleAlert, Trash2 } from "lucide-react";
+import { enabled } from "./effects";
+export type Recovery = {
+  title: string;
+  description: string;
+  content?: ReactNode;
+  label: string;
+  action: () => void;
+};
 type Options = {
+  blocked?: Recovery;
+  recover?: (error: unknown) => Promise<Recovery | undefined>;
+  removal?: string;
   title?: string;
   label?: string;
   run?: () => Promise<unknown>;
@@ -105,15 +117,29 @@ export function confirmAction(
   const host = document.createElement("dialog");
   host.className =
     "m-auto w-[min(92vw,30rem)] rounded-2xl border bg-card text-foreground p-6 backdrop:bg-black/55 shadow-xl";
-  host.setAttribute("aria-label", opts.title ?? (hi ? "पुष्टि करें" : "Confirm"));
+  if (opts.removal) host.classList.add("remove-dialog");
+  host.setAttribute(
+    "aria-label",
+    opts.blocked?.title ?? opts.title ?? (hi ? "पुष्टि करें" : "Confirm"),
+  );
   document.body.append(host);
   const root = createRoot(host);
   return new Promise((resolve) => {
     let locked = false,
       closed = false;
-    function finish(ok: boolean) {
+    async function finish(ok: boolean) {
       if (closed) return;
       closed = true;
+      if (opts.removal && enabled(host))
+        await host
+          .animate(
+            [
+              { opacity: 1, scale: "1" },
+              { opacity: 0, scale: ".95" },
+            ],
+            { duration: 250, fill: "forwards" },
+          )
+          .finished.catch(() => {});
       host.close();
       root.unmount();
       host.remove();
@@ -124,12 +150,20 @@ export function confirmAction(
       if (!locked) finish(false);
     };
     function Panel() {
+      const [blocked, block] = useState(opts.blocked);
+      const heading = useRef<HTMLHeadingElement>(null);
+      useEffect(() => {
+        if (blocked) {
+          host.setAttribute("aria-label", blocked.title);
+          heading.current?.focus();
+        }
+      }, [blocked]);
       const [busy, work] = useState(false),
         [success, mark] = useState(false),
         [error, fail] = useState(""),
         [alternative, alt] = useState(false);
       async function submit() {
-        if (locked) return;
+        if (locked || closed || blocked) return;
         locked = true;
         if (opts.run) {
           work(true);
@@ -143,9 +177,15 @@ export function confirmAction(
             if (result === false) throw Error();
             work(false);
             mark(true);
-            await showTick();
-          } catch {
+            if (!opts.removal) await showTick();
+          } catch (cause) {
+            const recovery = await opts.recover?.(cause).catch(() => undefined);
             locked = false;
+            if (recovery) {
+              work(false);
+              block(recovery);
+              return;
+            }
             work(false);
             shakeOnError(host);
             fail(
@@ -159,12 +199,51 @@ export function confirmAction(
         }
         finish(true);
       }
+      if (blocked)
+        return (
+          <div className="recovery-panel">
+            <TriangleAlert
+              aria-hidden
+              size={44}
+              className="rounded-full p-2 bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+            />
+            <h2 tabIndex={-1} ref={heading} className="font-bold text-xl mt-3">
+              {blocked.title}
+            </h2>
+            {opts.removal && (
+              <p className="mt-3 wrap-anywhere">
+                {hi ? "दवा" : "Medicine"} · <strong>{opts.removal}</strong>
+              </p>
+            )}
+            <p className="my-3">{blocked.description}</p>
+            {blocked.content}
+            <div className="flex flex-wrap justify-end gap-3 mt-5">
+              <Button variant="ghost" onClick={() => finish(false)}>
+                {hi ? "रद्द करें" : "Cancel"}
+              </Button>
+              <Button
+                onClick={async () => {
+                  if (closed || locked) return;
+                  locked = true;
+                  await finish(false);
+                  blocked.action();
+                }}
+              >
+                {blocked.label}
+              </Button>
+            </div>
+          </div>
+        );
       const label = opts.label ?? (hi ? "पुष्टि करें" : "Confirm");
       return (
         <>
+          {opts.removal && <Trash2 className="trash-symbol" aria-hidden />}
           <h2 className="text-xl font-bold">
             {opts.title ?? (hi ? "पुष्टि करें" : "Confirm")}
           </h2>
+          {opts.removal && (
+            <strong className="block mt-3 wrap-anywhere">{opts.removal}</strong>
+          )}
           <p className="my-4 whitespace-pre-line wrap-anywhere">{detail}</p>
           {error && <p role="alert">{error}</p>}
           <div className="flex flex-wrap gap-3 justify-end">

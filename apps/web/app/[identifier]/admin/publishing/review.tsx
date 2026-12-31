@@ -315,6 +315,7 @@ function Panel({
         {!a.current && (
           <div className="p-3 border-t flex justify-end">
             <Button
+              data-liquid={route === "publish" ? "full" : undefined}
               disabled={!a.ready || !available || busy}
               onClick={() => {
                 modal.current?.close();

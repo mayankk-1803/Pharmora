@@ -1,4 +1,5 @@
 "use client";
+import { message } from "./errors";
 import { themeWipe } from "@/app/transitions";
 import { useCopy } from "@/i18n/copy";
 
@@ -98,7 +99,7 @@ export function Private<T>({
       } catch (e) {
         if (live && n === sequence) {
           if (e instanceof AccessDenied) set(undefined);
-          fail("Unable to access this page. Check your account or try again.");
+          fail(message(e));
         }
       }
     }

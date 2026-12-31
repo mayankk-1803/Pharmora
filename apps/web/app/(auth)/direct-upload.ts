@@ -1,3 +1,4 @@
+import { UserError } from "../errors";
 export type Ticket = {
   endpoint: string;
   intent: string;
@@ -34,9 +35,9 @@ export function transfer(
     !fields.public_id ||
     !fields.signature
   )
-    throw Error("Invalid upload configuration. Contact support.");
+    throw new UserError("UPLOAD");
   if (Date.parse(ticket.expiresAt) <= Date.now())
-    throw Error("Upload expired. Retry with the file.");
+    throw new UserError("FILE_EXPIRED");
   return new Promise<{ intent: string; assetId: string }>((resolve, reject) => {
     signal.throwIfAborted();
     const body = new FormData();
@@ -51,10 +52,8 @@ export function transfer(
     signal.addEventListener("abort", abort, { once: true });
     xhr.onloadend = () => signal.removeEventListener("abort", abort);
     xhr.onabort = () => reject(Error("Upload cancelled."));
-    xhr.onerror = () =>
-      reject(Error("Upload interrupted. Check your connection and retry."));
-    xhr.ontimeout = () =>
-      reject(Error("Upload timed out. Retry with a stable connection."));
+    xhr.onerror = () => reject(new UserError("NETWORK"));
+    xhr.ontimeout = () => reject(new UserError("NETWORK"));
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable && e.total)
         progress?.(Math.min(99, Math.floor((100 * e.loaded) / e.total)));
@@ -69,13 +68,7 @@ export function transfer(
         r.resource_type !== "raw" ||
         r.existing
       ) {
-        reject(
-          Error(
-            xhr.status === 413
-              ? "File exceeds the allowed size."
-              : "Cloudinary rejected the upload. Retry or contact support.",
-          ),
-        );
+        reject(new UserError(xhr.status === 413 ? "FILE_SIZE" : "UPLOAD"));
         return;
       }
       progress?.(100);

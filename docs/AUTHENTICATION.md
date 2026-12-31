@@ -1,5 +1,11 @@
 # Pharmora authentication
 
+## Membership-specific sign-in cutoff
+
+Under /api/v1/pharmacies/{adminCode}, DELETE staff/{id} now transitions ACTIVE to INACTIVE. POST staff/{id}/reactivate reverses that state. Both require the expected revision, current owner, same tenant and pharmacy, a non-owner staff or pharmacist target and a different user. Reactivation verifies an active, verified ordinary user and revalidates the role policy. Neither action deletes the account, changes another membership or reissues invitation credentials. The transaction retains the membership ID and records STAFF_REMOVE or STAFF_REACTIVATE.
+
+Sessions store authenticatedAt from sign-in. Refresh copies this timestamp. A missing legacy timestamp cannot pass a new cutoff. Suspension, removal and restoration set reauthenticateAfter on the membership. The tenant guard and pharmacy lists reject sessions authenticated at or before that cutoff for this membership. Unrelated pharmacy access is preserved. Roll out all API instances together. Check old JWT and refresh, sign-in during suspension, fresh login after restoration, multi-tenant access, stale revisions and owner/self denial on staging.
+
 ## Local setup
 
 Run the web app on http://localhost:3400 and the API on port 3401. Use the exact frontend origin configured in apps/api/.env. All browser calls go through /api/v1/auth. The API checks Origin and X-Pharmora on every mutation. Keep the web and API environment files separate.

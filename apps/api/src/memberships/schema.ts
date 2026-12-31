@@ -6,6 +6,7 @@ export const membership = new Schema(
     revision: { type: Number, default: 0 },
     noticeVersion: { type: Number, default: 0 },
     lastActiveAt: Date,
+    reauthenticateAfter: Date,
     joinedAt: Date,
     mutedNotifications: { type: [String], default: undefined },
     userId: { type: Schema.Types.ObjectId, required: true },

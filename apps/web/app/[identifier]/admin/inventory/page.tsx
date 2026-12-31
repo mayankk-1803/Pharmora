@@ -1,4 +1,6 @@
 "use client";
+import { Removal } from "../removal";
+
 import { confirmAction } from "@/app/confirmation";
 import { message } from "../controls";
 import { useSearchParams } from "next/navigation";
@@ -30,7 +32,7 @@ import {
 } from "./details";
 
 type Tab = "Inventory" | "Catalogue" | "History";
-type Focus = { kind: "inventory" | "medicines"; id: string };
+type Focus = { kind: "inventory" | "medicines"; id: string; stock?: boolean };
 const defaults = {
   category: "",
   warningDays: "",
@@ -42,9 +44,21 @@ const defaults = {
   archived: "false",
   page: 1,
 };
-function MedicineView({ id, open }: { id: string; open: Open }) {
+function MedicineView({
+  id,
+  open,
+  manageStock,
+}: {
+  id: string;
+  open: Open;
+  manageStock: (id: string) => void;
+}) {
   const { value, pending } = useResource<Medicine>("medicines/" + id);
-  return value ? <ProductDetails med={value} open={open} /> : pending;
+  return value ? (
+    <ProductDetails med={value} open={open} manageStock={manageStock} />
+  ) : (
+    pending
+  );
 }
 function Results({
   catalogue,
@@ -146,6 +160,7 @@ function Results({
               return (
                 <tr
                   key={row.id}
+                  data-record={(item ? "inventory/" : "medicines/") + row.id}
                   data-order=""
                   data-flip-id={"inventory-" + row.id}
                   className="grid gap-2 bg-card border rounded-2xl p-4 xl:table-row xl:border-x-0 xl:rounded-none [&_td]:align-top xl:[&_td]:p-3"
@@ -231,13 +246,23 @@ function Results({
                             )}
                           </Button>
                         )}
-                      {!data.permissions?.includes(
-                        row.archivedAt || !item ? "manage" : "adjust",
-                      ) ? null : row.archivedAt ? (
-                        <Button onClick={() => open({ kind: "state", row })}>
-                          {ui("Restore")}
-                        </Button>
-                      ) : item ? (
+                      {data.permissions?.includes("manage") && (
+                        <Removal
+                          path={(item ? "inventory/" : "medicines/") + row.id}
+                          name={m.name}
+                          item={item ?? undefined}
+                          linkedId={m.activeInventoryId}
+                          manageStock={(id) =>
+                            select({ kind: "inventory", id, stock: true })
+                          }
+                          version={row.version}
+                          archived={!!row.archivedAt}
+                        />
+                      )}
+                      {row.archivedAt ||
+                      !data.permissions?.includes(
+                        item ? "adjust" : "manage",
+                      ) ? null : item ? (
                         <>
                           <Button
                             className="px-3"
@@ -307,8 +332,18 @@ export default function Inventory() {
     [count, changed] = useState(0);
   const q = useSearchParams(),
     filter = q.get("filter") ?? "";
-  const [tab, setTab] = useState<Tab>("Inventory"),
-    [focus, select] = useState<Focus>(),
+  const [tab, setTab] = useState<Tab>(
+      q.get("kind") === "medicines" ? "Catalogue" : "Inventory",
+    ),
+    [focus, select] = useState<Focus | undefined>(() => {
+      const id = q.get("record"),
+        kind = q.get("kind");
+      return id &&
+        /^[a-f0-9]{24}$/.test(id) &&
+        (kind === "inventory" || kind === "medicines")
+        ? { kind, id, stock: q.get("stock") === "manage" }
+        : undefined;
+    }),
     [edit, open] = useState<Edit | undefined>(() =>
       q.get("add") === "1" && manage ? { kind: "medicine" } : undefined,
     ),
@@ -424,13 +459,18 @@ export default function Inventory() {
           </Button>
           {data.role === "PHARMACY_OWNER" && (
             <Link
-              className="inline-flex items-center min-h-11 px-3 underline"
+              data-liquid="subtle"
+              className="wave-outline inline-flex items-center min-h-11 px-3 underline"
               href={base + "/imports"}
             >
               {ui("Import medicines")}
             </Link>
           )}
-          <Button disabled={!manage} onClick={() => open({ kind: "medicine" })}>
+          <Button
+            data-liquid="subtle"
+            disabled={!manage}
+            onClick={() => open({ kind: "medicine" })}
+          >
             <Plus size={18} />
             {ui("Add Medicine")}
           </Button>
@@ -463,9 +503,21 @@ export default function Inventory() {
             {ui("Back to")} {ui(tab)}
           </Button>
           {focus.kind === "inventory" ? (
-            <Details key={revision} id={focus.id} open={open} />
+            <Details
+              focusStockOnOpen={focus.stock}
+              key={revision}
+              id={focus.id}
+              open={open}
+            />
           ) : (
-            <MedicineView key={revision} id={focus.id} open={open} />
+            <MedicineView
+              key={revision}
+              id={focus.id}
+              open={open}
+              manageStock={(id) =>
+                select({ kind: "inventory", id, stock: true })
+              }
+            />
           )}
         </>
       ) : (

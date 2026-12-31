@@ -1,5 +1,16 @@
 # Owner inventory
 
+## Removal with remaining stock
+
+Known physical balances and active catalogue links intercept removal before submission. The API still checks inventory and individual batches during the transaction. A stock rejection opens the same Cannot remove medicine dialog with Cancel and Manage Stock. A linked record with no physical stock requires inventory archival first.
+
+The total is physical stock in the medicine’s base unit. Available, damaged and quarantined units are counted once. The remainder is expired stock outside those holds. Expired batch counts are never added to quantities. If the latest balance cannot be read, the dialog omits unverified quantities. Manage Stock selects the inventory record and focuses its batches or stock controls. Adjustment permissions still apply. Only successful removal offers Undo.
+
+
+## Recoverable archive
+
+Quick Undo and the Archived filter both use the existing versioned POST endpoints. A manage grant is required. Inventory archive and restore check on-hand, damaged and quarantined units on the parent and all scoped batches in the transaction. Resolve real stock through normal operations. No movements are synthesized. The catalogue cannot be archived over active inventory, and inventory restore requires its active catalogue record. The same ID, batches, movements and import attribution survive. Archive records previouslyVisible and hides the item. Only an active owner restore can recover that flag. Public projection filters still apply.
+
 Open `/[identifier]/admin/inventory` as an active pharmacy owner. Add a [catalogue medicine](MEDICINE_CATALOG.md), link it to inventory and choose a permanent tracking mode. Set thresholds in base units and enter optional INR prices per unit. The API uses integer paise. For tracked medicines register an empty batch before recording [stock movements](STOCK_MANAGEMENT.md). Batch number and expiry lock after the first movement.
 
 Use summary cards to filter stock. Search by name, ingredient, manufacturer, category or identifier. Details includes settings, stock states, batch actions and history. Archive requires zero physical units. Visibility controls eligibility for website display and owner previews. The internal public projection omits quantities, prices, identifiers, assets, supplier data and history. The [website service](PUBLIC_WEBSITES.md) applies publication and tenant checks before displaying this projection.

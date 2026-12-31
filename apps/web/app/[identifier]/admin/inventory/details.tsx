@@ -1,7 +1,9 @@
 "use client";
+import { Removal } from "../removal";
+
 import { useCopy, useIndia } from "@/i18n/copy";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button, Card } from "@pharmora/ui";
 import type {
   InventoryItem,
@@ -79,7 +81,15 @@ export function Status({ item }: { item: InventoryItem }) {
     </span>
   );
 }
-export function ProductDetails({ med, open }: { med: Medicine; open: Open }) {
+export function ProductDetails({
+  med,
+  open,
+  manageStock,
+}: {
+  med: Medicine;
+  open: Open;
+  manageStock?: (id: string) => void;
+}) {
   const grants = useOwner().data.permissions;
   const india = useIndia();
   const ui = useCopy();
@@ -137,12 +147,16 @@ export function ProductDetails({ med, open }: { med: Medicine; open: Open }) {
               )}
             </>
           )}
-          <Button
-            variant="ghost"
-            onClick={() => open({ kind: "state", row: med })}
-          >
-            {med.archivedAt ? ui("Restore") : ui("Archive")}
-          </Button>
+          {grants?.includes("manage") && (
+            <Removal
+              path={"medicines/" + med.id}
+              linkedId={med.activeInventoryId}
+              manageStock={manageStock}
+              name={med.name}
+              version={med.version}
+              archived={!!med.archivedAt}
+            />
+          )}
         </div>
       </div>
     </Block>
@@ -349,7 +363,15 @@ function Batches({
     </Block>
   );
 }
-export function Details({ id, open }: { id: string; open: Open }) {
+export function Details({
+  id,
+  open,
+  focusStockOnOpen,
+}: {
+  id: string;
+  open: Open;
+  focusStockOnOpen?: boolean;
+}) {
   const grants = useOwner().data.permissions;
   const ui = useCopy();
   const india = useIndia();
@@ -358,6 +380,14 @@ export function Details({ id, open }: { id: string; open: Open }) {
     "inventory/" + id,
   );
   const [batch, select] = useState<StockBatch>();
+  const stock = useRef<HTMLDivElement>(null);
+  function focusStock() {
+    stock.current?.focus({ preventScroll: true });
+    stock.current?.scrollIntoView({ block: "center" });
+  }
+  useEffect(() => {
+    if (focusStockOnOpen && item?.id) focusStock();
+  }, [item?.id, focusStockOnOpen]);
   if (!item) return pending;
   const m = item.medicine;
   if (batch)
@@ -407,9 +437,17 @@ export function Details({ id, open }: { id: string; open: Open }) {
             {ui("Stock updated ·")}{" "}
             {india.stamp(item.lastStockUpdatedAt) ?? ui("No movements")}
           </p>
-          {!item.archivedAt && !item.tracked && (
-            <Actions item={item} open={open} />
-          )}
+          <div
+            ref={item.tracked ? undefined : stock}
+            tabIndex={-1}
+            className="scroll-mt-28"
+            role="group"
+            aria-label={ui("Manage stock")}
+          >
+            {!item.archivedAt && !item.tracked && (
+              <Actions item={item} open={open} />
+            )}
+          </div>
           <div className="flex flex-wrap">
             {grants?.includes("manage") && !item.archivedAt && (
               <Button
@@ -419,17 +457,35 @@ export function Details({ id, open }: { id: string; open: Open }) {
                 {ui("Stock and website settings")}
               </Button>
             )}
-            <Button
-              variant="ghost"
-              disabled={!grants?.includes("manage")}
-              onClick={() => open({ kind: "state", row: item })}
-            >
-              {item.archivedAt ? ui("Restore") : ui("Archive")}
-            </Button>
+            {grants?.includes("manage") && (
+              <Removal
+                path={"inventory/" + item.id}
+                item={item}
+                manageStock={() => {
+                  focusStock();
+                  window.dispatchEvent(
+                    new CustomEvent("record-change", { detail: "inventory" }),
+                  );
+                }}
+                name={item.medicine.name}
+                version={item.version}
+                archived={!!item.archivedAt}
+              />
+            )}
           </div>
         </div>
       </Block>
-      {item.tracked && <Batches item={item} open={open} history={select} />}
+      {item.tracked && (
+        <div
+          ref={stock}
+          tabIndex={-1}
+          className="scroll-mt-28"
+          role="group"
+          aria-label={ui("Manage stock")}
+        >
+          <Batches item={item} open={open} history={select} />
+        </div>
+      )}
       <History item={item} />
     </>
   );

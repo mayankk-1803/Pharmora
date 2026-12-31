@@ -205,7 +205,7 @@ export class ImportWorker extends WorkerHost {
         e instanceof InputError
           ? e.detail
           : phase === "Private download"
-            ? "Private file retrieval failed after retries. Upload again or check Cloudinary delivery permissions."
+            ? "We could not open this file. Check the file and upload it again."
             : "Processing stopped after retries. Check stock history and contact support with the import reference.",
         phase,
         e instanceof InputError ? e.field : undefined,

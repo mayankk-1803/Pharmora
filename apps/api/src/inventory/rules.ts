@@ -236,6 +236,7 @@ export function apply(
         "quantity",
         "Insufficient eligible stock for this movement.",
         409,
+        "INSUFFICIENT_STOCK",
       );
     if (type === "DAMAGED") damaged += n;
     else if (type === "QUARANTINED") quarantined += n;
@@ -245,7 +246,12 @@ export function apply(
     !Number.isSafeInteger(onHand) ||
     Math.min(damaged, quarantined, onHand - damaged - quarantined) < 0
   )
-    throw new InputError("quantity", "Stock outside permitted range.", 409);
+    throw new InputError(
+      "quantity",
+      "Stock outside permitted range.",
+      409,
+      "STOCK_RANGE",
+    );
   return { onHand, damaged, quarantined };
 }
 const page = z.coerce.number().int().min(1);

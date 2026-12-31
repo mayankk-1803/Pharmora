@@ -1,4 +1,6 @@
 "use client";
+import { captureSuccess } from "@/app/burst";
+
 import { confirmAction } from "@/app/confirmation";
 import { CopyButton } from "@/app/action-motion";
 import { useCopy } from "@/i18n/copy";
@@ -113,6 +115,9 @@ function Editor({
     }
   }
   function persist() {
+    const success = captureSuccess(
+      document.querySelector("[data-pop=qr-settings]"),
+    );
     void run(async () => {
       const next = await request<{ revision: number }>("qr", "PUT", {
         settings,
@@ -120,10 +125,12 @@ function Editor({
       });
       version(next.revision);
       save(settings);
+      success();
       notify(ui("Preferences saved."));
     });
   }
   function download(format: "png" | "svg" | "pdf", print = false) {
+    const pop = captureSuccess();
     void run(async () => {
       const file = await request<Blob>(
         "qr/download/" + format,
@@ -131,6 +138,7 @@ function Editor({
         { settings, stamp: s.stamp },
         { binary: true },
       );
+      if (!print && file.size) pop("standard");
       const url = URL.createObjectURL(file);
       if (print) {
         const frame = document.createElement("iframe");
@@ -223,6 +231,8 @@ function Editor({
             </Button>
             <Button
               disabled={!dirty || busy || !safe || s.status === "SUSPENDED"}
+              data-liquid="subtle"
+              data-pop="qr-settings"
               onClick={persist}
             >
               <Save size={16} />

@@ -1,3 +1,4 @@
+import { Removal } from "../removal";
 import type {
   Design,
   Story,
@@ -32,7 +33,9 @@ export function Stories({
   d,
   update,
   images,
+  remove,
 }: {
+  remove: (key: string, restore: boolean) => Promise<() => void>;
   d: Design;
   update: (p: Partial<Design>) => void;
   images: Images;
@@ -89,6 +92,7 @@ export function Stories({
           put(rows.map((r) => (r.id === row.id ? { ...r, ...v } : r)));
         return (
           <details
+            data-record={"theme/story-" + row.id}
             className="border rounded-xl p-2"
             data-order=""
             key={row.id}
@@ -171,11 +175,11 @@ export function Stories({
                 <button disabled={!rows[i + 1]} onClick={() => move(i, i + 1)}>
                   Down
                 </button>
-                <button
-                  onClick={() => put(rows.filter((r) => r.id !== row.id))}
-                >
-                  Remove
-                </button>
+                <Removal
+                  path={"theme/story-" + row.id}
+                  name={row.title || row.titleHi || "Section"}
+                  studio={(undo) => remove("story-" + row.id, undo)}
+                />
               </div>
             </div>
           </details>
@@ -218,6 +222,7 @@ export function Stories({
           images[g] && (
             <Image
               key={g}
+              data-record={"preview/" + g}
               unoptimized
               width={300}
               height={200}

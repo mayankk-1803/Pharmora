@@ -269,6 +269,7 @@ function Frame({
     <MotionConfig reducedMotion={reduced ? "always" : "user"}>
       <Workspace.Provider value={{ data, profile, base }}>
         <div
+          data-workspace={profile.id + "-" + data.pharmacy.adminCode}
           data-density={data.preferences?.density}
           data-reduce={!!reduced}
           className="workspace flex min-h-dvh bg-background text-sm wrap-anywhere"

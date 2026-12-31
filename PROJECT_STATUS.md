@@ -1,5 +1,35 @@
 # Module 18 — Security & Performance Hardening
 
+## Error recovery and stock protection
+
+Shared English and Hindi error handling now covers request failures, validation, uploads and page boundaries. Blocked medicine removal offers Manage Stock with a physical balance breakdown. Duplicate records, import failures and publishing restrictions have contextual recovery actions. See [Error handling](docs/ERROR_HANDLING.md) for implementation files and manual checks.
+
+Scoped ESLint passed across 63 modified TypeScript files. Workspace typecheck, API and web production builds and Git whitespace checks passed. No automated tests were run. Browser, authenticated tenant, provider and device checks remain pending. Deploy the API on Lightsail before the web release on Amplify after review. No new dependency or database migration is required for this error handling work.
+
+
+## Marketing header Sign In hover
+
+The desktop and mobile Sign In link now uses the existing action class so the navigation underline cannot override the second liquid layer. Rounded edges, inline padding and centered text keep the subtle fill inside the control. Scoped ESLint, frontend TypeScript, Turbo production build and Git whitespace checks passed. Browser appearance remains unverified.
+
+## Button motion and recoverable admin changes — local review
+
+The shared Removal control uses the existing dialog, Toastify, current workspace request client and versioned services. See [Admin UX](docs/ADMIN_UX.md), [animation coverage](docs/UI_ANIMATION_SYSTEM.md), [inventory](docs/INVENTORY.md), [staff](docs/DASHBOARD.md), [authorization](docs/AUTHENTICATION.md), [licences](docs/DRUG_LICENCES.md), [pharmacists](docs/PHARMACISTS.md) and [media retention](docs/MEDIA_STORAGE.md).
+
+- Staff DELETE now deactivates the original membership. The membership cutoff, sign-in timestamp preserved during rotation, pharmacy chooser and tenant guard require fresh authentication after reactivation. Invitations still require new credentials.
+- Inventory checks physical balances on the parent and scoped batches. Credentials retain approval history and check current eligibility before recovering public or primary status. No automatic replacement is selected.
+- Owner image recovery uses a scoped PATCH restore and matching removal ID. Studio uses the existing versioned draft writer. Detached assets have a five-minute lease. Publication and private-document safeguards remain separate.
+- The registration endpoint masks duplicates with HTTP 202. Account creation cannot be confirmed from that response. Verification gets the success effect. No saved QR design collection exists. Import particles require user initiation and a confirmed final stage.
+- Optional schema additions cover authenticatedAt, reauthenticateAfter, previouslyVisible, wasPrimary, wasApproved, wasHolderApproved, removalId, draftRemovedBy and draftRecoveryUntil. The media phase enum gains DETACHED. There are no new collections, dependencies, infrastructure settings or required backfills. Previously deleted memberships cannot be recovered by this update.
+- Release requires a coordinated Lightsail API update before the Amplify build. Avoid running older API instances alongside the new membership and media handling. No deployment, production data access, live Cloudinary operation, automated tests, commits, pushes or Module 19 work.
+- Local validation passed for pnpm typecheck, ESLint over 45 changed TypeScript and TSX files, API and Next.js production builds and Git whitespace review. The API compiled from source and Turbo reused its unchanged output on the final run. The frontend generated all 16 static pages.
+- Pending manual verification includes authenticated multi-tenant denial, concurrent removals, old access and refresh rejection, stock and batch conflicts, credential expiry and publication, actual Cloudinary recovery and cleanup, keyboard and mobile interactions, four themes, Hindi and English, dark mode and reduced motion. No live workflow is certified by compilation.
+
+### Changed source files
+
+Under apps/web/app, the shared files are burst.ts, confirmation.tsx, effects.css, feedback.tsx, page.tsx, landing/interactions.tsx, (auth)/client.ts, (auth)/form.tsx and onboarding/wizard.tsx. Public files in [identifier]/_site are components, directory, expand and renderer (TSX). Under [identifier]/admin the TSX files are removal, controls, welcome, uploads, records, appearance/{customize,page,stories}, imports/page, inventory/{details,editor,page}, profile/page, publishing/{page,review}, qr/page, settings/page and staff/page.
+
+Under apps/api/src the TypeScript files are auth/{auth.module,auth.service,store}, common/{guards/auth,types/auth}, inventory/{schema,service}, management/{records,schema}, media/{module,service}, memberships/schema, pharmacies/module, themes/module and workspace/staff.
+
 ## Direct Cloudinary uploads — local implementation, production pending
 
 The supplied AWS WAF log confirms CrossSiteScripting_BODY blocked the multipart Excel CREATE upload before Nest. The web client now sends only intent and completion JSON through Amplify and transfers files to authenticated Cloudinary raw storage. Shared transfer progress, cancellation, retries and verification states cover Smart Import, record attachments, website images, logos, medicine photos and Website Studio. Existing website eligibility, private attachments and owner controls remain in place.

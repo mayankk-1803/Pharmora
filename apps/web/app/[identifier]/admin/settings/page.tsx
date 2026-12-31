@@ -1,4 +1,6 @@
 "use client";
+import { captureSuccess } from "@/app/burst";
+
 import { AnimatedButton, useSuccess } from "@/app/action-motion";
 import { confirmAction } from "@/app/confirmation";
 import { swashTab } from "@/app/transitions";
@@ -240,6 +242,7 @@ function Editor({ initial }: { initial: Config }) {
         [key]: { ...form[key], revision: result.revision },
       };
       tick.mark();
+      captureSuccess(document.querySelector('[data-pop="settings"]'))();
       store(next);
       set(next);
       refreshDashboard();
@@ -519,6 +522,8 @@ function Editor({ initial }: { initial: Config }) {
             {error && <p role="alert">{ui(error)}</p>}
             {tab < 4 && (
               <AnimatedButton
+                data-pop="settings"
+                data-liquid="subtle"
                 busy={busy}
                 success={tick.success}
                 disabled={!dirty}

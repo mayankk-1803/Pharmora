@@ -96,7 +96,8 @@ export default function Home() {
                   <Action />
                   <a
                     href="#features"
-                    className="action inline-flex items-center justify-center gap-2 border bg-card font-semibold rounded-xl px-5 text-sm"
+                    data-liquid="full"
+                    className="wave-outline action inline-flex items-center justify-center gap-2 border bg-card font-semibold rounded-xl px-5 text-sm"
                   >
                     {ui("Explore platform")}
                     <ArrowDown size={17} />

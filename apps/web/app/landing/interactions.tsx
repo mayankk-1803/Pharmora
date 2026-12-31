@@ -68,7 +68,10 @@ export function Action({
   return (
     <Button
       asChild
-      className={"action " + (inverse ? "bg-white text-plum-900" : "")}
+      data-liquid="full"
+      className={
+        "action " + (inverse ? "wave-outline bg-white text-plum-900" : "")
+      }
     >
       <Link prefetch={false} href={url || "/register"}>
         {!url
@@ -144,7 +147,15 @@ export function Navigation() {
   );
   const actions = (
     <>
-      {!url && <Link href="/login">{ui("Sign in")}</Link>}
+      {!url && (
+        <Link
+          className="action wave-outline sign-in-action"
+          data-liquid="subtle"
+          href="/login"
+        >
+          {ui("Sign in")}
+        </Link>
+      )}
       <Action />
     </>
   );

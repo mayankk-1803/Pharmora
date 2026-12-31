@@ -62,7 +62,10 @@ class AuthController {
     return i.idle;
   }
   @Get("me") async me(@CurrentUser() i: Identity) {
-    return { ...(await this.auth.profile(i.id)), idle: i.idle };
+    return {
+      ...(await this.auth.profile(i.id, i.authenticatedAt)),
+      idle: i.idle,
+    };
   }
   @PlatformRoles("SUPER_ADMIN") @Get("super-admin") admin() {
     return { authorized: true };

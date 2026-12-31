@@ -42,6 +42,7 @@ export type Medicine = RecordInfo & {
   classification: string;
   description: string;
   linked: boolean;
+  activeInventoryId?: string;
   files?: FileInfo[];
 };
 type Balance = RecordInfo & {

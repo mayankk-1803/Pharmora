@@ -18,10 +18,29 @@ class Errors implements ExceptionFilter {
     const res = host.switchToHttp().getResponse<Response>();
     const status = error instanceof HttpException ? error.getStatus() : 500;
     res.setHeader("Cache-Control", "no-store");
+    const code =
+      error instanceof InputError ? (error.code ?? "INVALID_INPUT") : undefined;
+    if (status >= 500)
+      Logger.error(
+        {
+          requestId: res.getHeader("X-Request-Id"),
+          status,
+          category:
+            code ?? (error instanceof HttpException ? "SERVICE" : "UNEXPECTED"),
+        },
+        "HTTP",
+      );
     res.status(status).json({
       statusCode: status,
       ...(error instanceof InputError
-        ? { field: error.field, detail: error.detail }
+        ? {
+            field: error.field,
+            detail: error.detail,
+            code,
+            ...(error.targetId && /^[a-f0-9]{24}$/.test(error.targetId)
+              ? { targetId: error.targetId }
+              : {}),
+          }
         : {}),
       message:
         status === 503

@@ -29,6 +29,8 @@ export class InputError extends HttpException {
     readonly field: string,
     readonly detail: string,
     status = 400,
+    readonly code?: string,
+    readonly targetId?: string,
   ) {
     super("Request rejected", status);
   }
@@ -76,6 +78,7 @@ export const stale = () =>
     "version",
     "This record has changed. Reload the latest version before saving.",
     409,
+    "STALE_RECORD",
   );
 export const Permit = (
   permission: import("../workspace/schema").Capability | "dashboard",
