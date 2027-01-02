@@ -1,3 +1,9 @@
+# Landing onboarding fan — local frontend
+
+Replaced the sticky timeline in apps/web/app/landing/tour.tsx and style.css with seven fictional cards grouped into three stages. Added local Caveat and its license under apps/web/public/caveat. See docs/UI_ANIMATION_SYSTEM.md for motion and responsive details. No real forms, API, tenant, registration, onboarding or Module 19 changes.
+
+Web typecheck, scoped ESLint and production build passed with production mode set for the build. Manual browser width checks at 320, 360, 375, 390, 414, 480, 768, 1024, 1280, 1440 and 1920 px showed no horizontal page overflow. Spot checks covered both themes and languages, scroll re-entry, card click, dragging, keyboard navigation, pagination and circular Previous. Fixed Hindi button sizing and confirmed 44 px pagination targets at 320 and 1440 px. The preview showed the offline banner. Physical touch, performance, reduced-motion playback, detailed transition timing and every locale/theme combination remain unverified. Only the written brief was attached. No automated tests, commit or deployment.
+
 # Internal admin navigation and Verify Email — local frontend
 
 Internal owner and platform navigation skips smoke, including history traversal. Existing content skeletons use section-specific layouts and a scoped shimmer. Verify Email reuses the landing hero through the shared auth layout. No API changes or Module 19 work.
@@ -22,18 +28,18 @@ Local evidence includes passing pnpm typecheck, scoped ESLint, API and Next prod
 
 Manual comparison used the supplied druglicense.png in memory. Before the change, five candidate types produced four controls (holder, expiry mode, expiry date and notes). Pharmacist and registration were combined. After the change, all ten requested details matched, with scores of 93–96 and no pending suggestions on a blank form. This measures one sample only.
 
-| Expected detail | Actual result compared with sample | Destination |
-| --- | --- | --- |
-| Licence number | Full identifier including spaced slash and suffix matched | Number |
-| Category | Form 20 & 21 | Category |
-| Holder | Full business name matched | Name |
-| Issue date | 2024-04-14 | Issued |
-| Valid from | 2024-04-14 | Private notes |
-| Valid until | 2029-04-13 | Due and EXPIRY mode |
-| Issuer | Full heading matched in uppercase | Authority |
-| Premises | Both address lines matched | Private notes |
-| Pharmacist | Name matched separately | Private notes |
-| Registration | Registration identifier matched separately | Private notes |
+| Expected detail | Actual result compared with sample                        | Destination         |
+| --------------- | --------------------------------------------------------- | ------------------- |
+| Licence number  | Full identifier including spaced slash and suffix matched | Number              |
+| Category        | Form 20 & 21                                              | Category            |
+| Holder          | Full business name matched                                | Name                |
+| Issue date      | 2024-04-14                                                | Issued              |
+| Valid from      | 2024-04-14                                                | Private notes       |
+| Valid until     | 2029-04-13                                                | Due and EXPIRY mode |
+| Issuer          | Full heading matched in uppercase                         | Authority           |
+| Premises        | Both address lines matched                                | Private notes       |
+| Pharmacist      | Name matched separately                                   | Private notes       |
+| Registration    | Registration identifier matched separately                | Private notes       |
 
 Raw OCR already read the number at 95. Flattening columns joined the issue date to the number and broke identifier validation. Splitting spaced slashes also risked losing the suffix. Decorative marks broke the anchored category match and reduced line confidence to 72, while the form words scored at least 93. The revised parser separates labels, keeps complete identifiers, scores the relevant words and can retry bounded image regions. The autofill threshold remains 85. The real form mapper produced eight controls and backend validation accepted the combined category. No record was saved or verified and no pharmacist was created.
 
@@ -80,14 +86,14 @@ Local implementation only. Existing work in progress was retained. No commit, pu
 
 The previous alternate home rendered surface, badge and primary classes outside the .desk ancestor required by workspace.css. The shared selectors never matched. Owners now use one styled dashboard with a personalized heading, plum website card, real setup and status, four quick actions, assistance status, reorderable counters, reminders, a four-event timeline and conditional charts. Live links and sharing require published status. Publication still opens review. The previous mode endpoint, preference writes, reads, switch and gated menus were removed. Stored membership values are ignored. Stock tracking choices remain separate.
 
-| Expanded group | Direct destinations |
-| --- | --- |
-| Overview | Dashboard |
-| Pharmacy Management | Pharmacy Details, Drug Licences, Pharmacists, Photos & Documents, My Team |
-| Medicine Management | My Medicines, Inventory Management, Upload Medicine List |
-| Website Management | My Website, Customize Website, Website Preview, Publishing, My QR Code |
-| Monitoring & Reports | Pharmacy Health Check, Important Reminders, Analytics & Reports, Recent Changes |
-| Preferences & Assistance | Settings, Help & Support |
+| Expanded group           | Direct destinations                                                             |
+| ------------------------ | ------------------------------------------------------------------------------- |
+| Overview                 | Dashboard                                                                       |
+| Pharmacy Management      | Pharmacy Details, Drug Licences, Pharmacists, Photos & Documents, My Team       |
+| Medicine Management      | My Medicines, Inventory Management, Upload Medicine List                        |
+| Website Management       | My Website, Customize Website, Website Preview, Publishing, My QR Code          |
+| Monitoring & Reports     | Pharmacy Health Check, Important Reminders, Analytics & Reports, Recent Changes |
+| Preferences & Assistance | Settings, Help & Support                                                        |
 
 Direct module URLs remain. New owner pages under the existing six-digit admin route are documents, website and help. Staff navigation still filters permissions. Both onboarding choices reach the dashboard. Assisted setup targets the support card. Guidance remains opt-in, time limited and revocable. A dedicated help page holds search, tour, tips, configured WhatsApp and requests. No delegated edits or commercial features.
 
@@ -95,16 +101,16 @@ Direct module URLs remain. New owner pages under the existing six-digit admin ro
 
 Counts are from reading the previous alternate home and current source. They exclude typing, file chooser interaction, scrolling, confirmations and server latency. They are not browser measurements.
 
-| Goal and starting point | Before | Now |
-| --- | ---: | ---: |
-| Open licence or pharmacist creation from the dashboard via navigation | 3 including More | 2 via sidebar or document chooser, 1 via pending setup |
-| Open team, reminders or QR from the expanded sidebar | 2 | 1 |
-| Open Add Medicine from dashboard | 1 | 1 |
-| Reach list import from dashboard | 1 | 1 |
-| Change one availability-only answer on a visible row | 1 | 1 |
-| Preview an unpublished site from dashboard | 1 | 1 |
-| Apply N reliable extracted values after reading | N individual copies after saving and reopening | 0 copies before explicit save |
-| Open dashboard support content | 0, embedded | 1, dedicated page |
+| Goal and starting point                                               |                                         Before |                                                    Now |
+| --------------------------------------------------------------------- | ---------------------------------------------: | -----------------------------------------------------: |
+| Open licence or pharmacist creation from the dashboard via navigation |                               3 including More | 2 via sidebar or document chooser, 1 via pending setup |
+| Open team, reminders or QR from the expanded sidebar                  |                                              2 |                                                      1 |
+| Open Add Medicine from dashboard                                      |                                              1 |                                                      1 |
+| Reach list import from dashboard                                      |                                              1 |                                                      1 |
+| Change one availability-only answer on a visible row                  |                                              1 |                                                      1 |
+| Preview an unpublished site from dashboard                            |                                              1 |                                                      1 |
+| Apply N reliable extracted values after reading                       | N individual copies after saving and reopening |                          0 copies before explicit save |
+| Open dashboard support content                                        |                                    0, embedded |                                      1, dedicated page |
 
 ## Private documents
 
@@ -131,15 +137,15 @@ Get Started links to /register, which now shares /pharmahero.png with the landin
 
 ## Owner workflows
 
-| Previously | Current implementation |
-| --- | --- |
+| Previously                                 | Current implementation                                                                                                                                                            |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Registration followed by six setup screens | Existing account and verification, consolidated pharmacy details, preview and explicit confirmation. Fewer screens, unchanged mandatory validation. Reuse phone, email and hours. |
-| Detailed administration by default | New owners see Home, My Medicines, My Website and More. Existing owners and staff retain prior navigation. Owners can switch without changing data or role. |
-| Catalogue data entered by hand | Search manually curated master entries or create a custom record. Review fields before committing. Linking and stock remain separate saves. |
-| Stock counts for all inventory | Choose availability only at attachment or import. Confirm individually or reconfirm answered records on a page. Batch and non-batch physical stock stay authoritative. |
-| Manual certificate corrections | Review selected English labels from existing private attachments and copy individually. Normal record validation still applies. |
-| Manual column mapping | Reuse validated mappings on the same device with matching source, mode and headers. |
-| Self-service setup | Request 24-hour topic guidance, revoke or review a suggested next step. Super Admin can claim a request and respond without tenant access. |
+| Detailed administration by default         | New owners see Home, My Medicines, My Website and More. Existing owners and staff retain prior navigation. Owners can switch without changing data or role.                       |
+| Catalogue data entered by hand             | Search manually curated master entries or create a custom record. Review fields before committing. Linking and stock remain separate saves.                                       |
+| Stock counts for all inventory             | Choose availability only at attachment or import. Confirm individually or reconfirm answered records on a page. Batch and non-batch physical stock stay authoritative.            |
+| Manual certificate corrections             | Review selected English labels from existing private attachments and copy individually. Normal record validation still applies.                                                   |
+| Manual column mapping                      | Reuse validated mappings on the same device with matching source, mode and headers.                                                                                               |
+| Self-service setup                         | Request 24-hour topic guidance, revoke or review a suggested next step. Super Admin can claim a request and respond without tenant access.                                        |
 
 ## Scope and release
 
@@ -168,7 +174,6 @@ Deploy all Nest API and import worker instances together before the Amplify fron
 Shared English and Hindi error handling now covers request failures, validation, uploads and page boundaries. Blocked medicine removal offers Manage Stock with a physical balance breakdown. Duplicate records, import failures and publishing restrictions have contextual recovery actions. See [Error handling](docs/ERROR_HANDLING.md) for implementation files and manual checks.
 
 Scoped ESLint passed across 63 modified TypeScript files. Workspace typecheck, API and web production builds and Git whitespace checks passed. No automated tests were run. Browser, authenticated tenant, provider and device checks remain pending. Deploy the API on Lightsail before the web release on Amplify after review. No new dependency or database migration is required for this error handling work.
-
 
 ## Marketing header Sign In hover
 
@@ -750,3 +755,7 @@ Updated the frontend directory cards, navigation drawers, mobile controls, recor
 ## Admin UX and animation refinement
 
 Owner and Super Admin navigation now use persistent shells and local motion. Owner workflows simplify medicine and batch entry, record visibility, imports, readiness and publishing. See [the implementation report](docs/ADMIN_UX.md) for click comparisons, safeguards and limitations. Both builds, type checks and changed-file lint passed. Tests and live verification remain pending. Deploy the scoped website choices API on Lightsail before the Amplify frontend. No migration or environment changes are required. Local changes remain undeployed.
+
+## Landing footer refresh
+
+Updated apps/web/app/page.tsx and apps/web/app/landing/style.css with a local SVG storefront, themed gradient, grouped navigation and a back-to-top link. Preserved the curtain reveal and existing destinations. Web typecheck, scoped ESLint and production build passed. Manually inspected English at 320 and 1280 px in dark mode and 1440 px in light mode. Hindi rendering and physical devices remain unchecked. No automated tests or deployment.

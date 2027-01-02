@@ -96,11 +96,11 @@ The data-liquid attribute opts existing buttons and links into two SVG-masked cr
 
 The captureSuccess helper creates a temporary clipped viewport layer independent of button overflow. It draws a tick, a ring and 7–14 px circles, diamonds, ribbons and stars. The 1.25–1.7 second trajectories slow down, drift and fall. Reduced motion keeps the check and skips the moving particles.
 
-| Size | Count | Confirmed operations |
-| --- | --- | --- |
-| Subtle | 16 | Verification, password reset, profile, credentials, staff edits and invitations, medicine edits, private uploads, settings and theme saves |
-| Standard | 26 | Medicine creation, image uploads, QR file generation and observed extraction to review |
-| Celebration | 40 | Setup completion, publication and an observed import transition to completed |
+| Size        | Count | Confirmed operations                                                                                                                       |
+| ----------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Subtle      | 16    | Verification, password reset, profile, credentials, staff edits and invitations, medicine edits, private uploads, settings and theme saves |
+| Standard    | 26    | Medicine creation, image uploads, QR file generation and observed extraction to review                                                     |
+| Celebration | 40    | Setup completion, publication and an observed import transition to completed                                                               |
 
 Registration returns an intentionally ambiguous HTTP 202, so only verification shows success. Import particles require an operation initiated in this view and the corresponding confirmed final status. The stage heading anchors feedback after the originating button disappears. Immediate redirects can shorten an effect. Stock, failed or partial actions, removal and restoration have no burst. No new runtime dependencies.
 
@@ -120,9 +120,9 @@ Frontend-only enhancement of the MediTrust Clinical Premium interface. The landi
 | Growing cards                  | `CardGroup` and `ExpandingCard` reuse the approved card markup inside a native dialog. Opening and closing use the card and dialog rectangles. Includes contact, close, Escape, scroll lock, focus restoration and adjacent medicines within the current results.                                                                                                                                  |
 | Action feedback                | `AnimatedButton`, `CopyButton`, `useSuccess` and `SuccessTick` cover profile and Studio draft saves, website URL and licence copies, authentication progress and confirmed results. Upload, publishing, inventory and platform actions that close or replace their controls use existing status messages or success toasts. Accepted requests and import submission keep their existing semantics. |
 | Validation                     | `shakeOnError` handles the first native invalid control, auth form resolver errors, selected generic auth failures, owner field errors and invalid private files. Transport failures do not trigger shakes.                                                                                                                                                                                        |
-| Navigation                     | CurtainLink coordinates major public and authentication navigation with an opaque left-to-right curtain. Browser history retains native navigation. Modified clicks, external links, filters and repeated active paths bypass the sweep.                                                                                                                                                            |
+| Navigation                     | CurtainLink coordinates major public and authentication navigation with an opaque left-to-right curtain. Browser history retains native navigation. Modified clicks, external links, filters and repeated active paths bypass the sweep.                                                                                                                                                           |
 | Theme                          | `themeWipe` wraps existing next-themes toggles in the public, pharmacy, authentication, private, owner and platform shells. Native View Transitions use the button centre and farthest corner. Unsupported browsers switch directly.                                                                                                                                                               |
-| Gestures                       | `useSwipe` supports the landing setup tour, upward mobile menu dismissal, owner drawer left, pharmacy drawer right, downward dismissal from the detail toolbar and horizontal medicine browsing. Visible buttons remain available.                                                                                                                                                                 |
+| Gestures                       | `useSwipe` supports upward mobile menu dismissal, owner drawer left, pharmacy drawer right, downward dismissal from the detail toolbar and horizontal medicine browsing. Visible buttons remain available.                                                                                                                                                                                         |
 | Presence and small transitions | `presence`, existing GSAP, Motion AnimatePresence, native CSS and Web Animations handle entrances, button presses, focus, drawer, tooltip, toast and dialog feedback. Existing accordion and skeleton implementations remain.                                                                                                                                                                      |
 
 ## Refinement pass
@@ -277,7 +277,6 @@ aws amplify get-job --region $region --app-id $appId --branch-name $branch --job
 
 4. Repeat the get-job command until the job succeeds or fails. For an app managed outside that CLI workflow, use its existing connected repository build trigger and deployment history. Confirm the deployed commit, HTTPS frontend, SSR routes, theme persistence, language, offline behavior and same-origin API routing. If a check fails, halt rollout and restore the previous approved revision using the existing deployment process.
 
-
 ## Confirmation and dashboard actions
 
 The shared apps/web/app/confirmation.tsx helper opens a native HTML dialog styled by Pharmora, using showModal for focus containment, Escape cancellation and focus return. English and Hindi labels follow the page language. The browser-controlled beforeunload safeguard and PWA install prompt remain. Form and action buttons reuse AnimatedButton, useSuccess and validation shake. Inline loading suppresses the delayed loading toast where applicable. Success follows the server response. Navigation never receives a success tick.
@@ -310,7 +309,6 @@ The homepage and Studio use compact portrait and document frames alongside the s
 
 Visibility changes used to hide the owner workspace, clear the Super Admin user and unmount security forms. Browser history restoration also forced reloads. The updated views retain mounted content during ordinary revalidation and reject superseded responses. User-initiated PWA updates, locale changes and explicit retries retain their own reload paths. No browser timing or device results are implied by these source changes.
 
-
 ## Simplified owner experience
 
 Existing animation infrastructure and admin curtain exclusions remain in place. Additions include a short navigation and guidance entrance, confirmation ripple on persisted listing changes, autosave activity and checkmark, a miniature assembly after successful onboarding, and a scanning line only while reading a document. CSS uses reduced-motion media queries and draft assembly uses Motion's preference. No new dependency. Verify keyboard, touch, reduced motion and animation continuity on devices before release.
@@ -318,3 +316,11 @@ Existing animation infrastructure and admin curtain exclusions remain in place. 
 The unified dashboard reuses GSAP for the first card entrance and ExpandingCard for the reversible document chooser. Motion drives the active sidebar marker and disappearing inventory and licence reminders. Setup checks reuse the listing ripple. Credential results trigger staggered field highlights and OCR ticks. The dedicated help page uses the existing guide entrance. Other quick actions retain route navigation. Verify interrupted transitions, screen-reader announcements and motion preferences on devices.
 
 Landing demo and lab slider groups opt into measurement on the animation frame following their own hydration. The shared observer waits for this signal inside marketing markup, observes later selection changes and clears the indicator attributes and measured properties on disposal. The private scanner uses the existing reversible image viewer and reduced-motion scanning line.
+
+## Landing setup fan
+
+The marketing tour uses seven fictional previews across the three wizard stages. Account registration comes first, followed by Pharmacy, Location, Contact and Hours, then Website and Review. The three bars on each sheet indicate the stage. The dots select individual previews. The cards contain display text only and never mount onboarding forms or call services.
+
+ScrollTrigger opens the stack over 760 ms and reverses it on exit in either direction. The same timeline staggers the notes and draws the SVG paths. A separate interruptible 680 ms tween moves a continuous position through the circular list. Relative distance controls rotation, scale, stacking order and opacity. Pointer capture starts only after horizontal intent. Release distance and speed determine whether to advance or settle back. Arrow keys work within the carousel. Reduced motion shows the open arrangement immediately. The component disconnects its resize observer, aborts pointer listeners, kills the navigation tween and reverts GSAP media contexts on teardown.
+
+At widths below 1200 px the notes move below the deck. At 640 px and below the copy shortens. English uses the local Caveat variable Latin font (Fontsource 6.0.3, license in apps/web/public/caveat). Hindi uses the existing Noto Sans Devanagari. Keep button heights scoped to the section because the global Hindi typography rules set automatic heights.

@@ -3,7 +3,14 @@ import { getCopy } from "@/i18n/server";
 
 import { useCopy } from "@/i18n/copy";
 import Image from "next/image";
-import { ArrowDown, Check } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  Compass,
+  BookOpen,
+  UserRound,
+} from "lucide-react";
 import {
   Marketing,
   Navigation,
@@ -195,42 +202,123 @@ export default function Home() {
             </div>
           </section>
         </main>
-        <footer style={{ overflow: "clip" }}>
-          <div className="wrap py-12" data-curtain>
-            <div className="flex flex-wrap justify-between gap-7">
-              <div>
+        <footer className="site-footer">
+          <div className="wrap" data-curtain>
+            <div className="footer-grid">
+              <div className="footer-brand">
                 <Brand />
-                <p className="max-w-xs mt-3">
+                <p>
                   {ui(
                     "Business information and digital profiles for retail and hospital pharmacies.",
                   )}
                 </p>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 300 94"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                >
+                  <circle
+                    cx="160"
+                    cy="52"
+                    r="41"
+                    fill="var(--accent)"
+                    stroke="none"
+                    opacity=".32"
+                  />
+                  <path
+                    opacity=".35"
+                    d="M22 87V55h30V36h28v51m136 0V48h33v16h25v23M61 47h8m-8 10h8m157 2h10m-10 10h10"
+                  />
+                  <path
+                    d="M9 87h282M87 87V45h101v42M95 31V17h85v14"
+                    fill="var(--card)"
+                  />
+                  <path d="M93 29h89l11 16H82z" fill="var(--accent)" />
+                  <path
+                    d="M82 45a8 8 0 0 0 16 0 8 8 0 0 0 16 0 8 8 0 0 0 16 0 8 8 0 0 0 16 0 8 8 0 0 0 16 0 8 8 0 0 0 16 0 8 8 0 0 0 16 0Z"
+                    fill="var(--card)"
+                  />
+                  <path d="M99 87V60h24v27m12-27h42v18h-42zM148 66l-6 6m15-6-6 6M117 73v3" />
+                  <rect
+                    x="124"
+                    y="3"
+                    width="27"
+                    height="27"
+                    rx="7"
+                    fill="var(--primary)"
+                    stroke="none"
+                  />
+                  <path
+                    d="M131 16.5h13M137.5 10v13"
+                    stroke="white"
+                    strokeWidth="4"
+                  />
+                  <path d="M67 87V72m140 15V65M43 21v10m-5-5h10m155-13v14m-7-7h14" />
+                  <g fill="var(--card)">
+                    <rect x="56" y="56" width="22" height="23" rx="11" />
+                    <rect x="196" y="40" width="23" height="34" rx="12" />
+                  </g>
+                </svg>
               </div>
-              <nav
-                aria-label={ui("Footer")}
-                className="flex flex-wrap gap-x-6 text-sm items-start"
-              >
+              <nav aria-label={ui("Footer")}>
                 {[
-                  ["#features", "Features"],
-                  ["#preview", "Preview"],
-                  ["#imports", hindi ? "स्मार्ट आयात" : "Smart Import"],
-                  ["#publish", "QR Studio"],
-                  ["#privacy-info", ui("Privacy")],
-                  ["#how", "How it works"],
-                  ["#faq", "FAQs"],
-                  ["/login", "Sign in"],
-                  ["/register", "Register"],
-                  ["/privacy", "Privacy"],
-                  ["/terms", "Terms"],
-                ].map(([href, text]) => (
-                  <CurtainLink href={href} key={href}>
-                    {ui(text)}
-                  </CurtainLink>
+                  {
+                    title: hindi ? "प्रोडक्ट" : "Product",
+                    Icon: Compass,
+                    links: [
+                      ["#features", ui("Features")],
+                      ["#preview", ui("Preview")],
+                      ["#imports", hindi ? "स्मार्ट आयात" : "Smart Import"],
+                      ["#publish", ui("QR Studio")],
+                    ],
+                  },
+                  {
+                    title: hindi ? "जानकारी" : "Resources",
+                    Icon: BookOpen,
+                    links: [
+                      ["#how", ui("How it works")],
+                      [
+                        "#privacy-info",
+                        hindi ? "डेटा और गोपनीयता" : "Data & privacy",
+                      ],
+                      ["#faq", ui("FAQs")],
+                    ],
+                  },
+                  {
+                    title: hindi ? "खाता" : "Account",
+                    Icon: UserRound,
+                    links: [
+                      ["/login", ui("Sign in")],
+                      ["/register", ui("Register")],
+                    ],
+                  },
+                ].map(({ title, Icon, links }) => (
+                  <div key={title}>
+                    <h3>
+                      <Icon aria-hidden size={18} />
+                      {title}
+                    </h3>
+                    {links.map(([href, text]) => (
+                      <CurtainLink href={href} key={href}>
+                        {text}
+                      </CurtainLink>
+                    ))}
+                  </div>
                 ))}
               </nav>
             </div>
-            <div className="text-secondary text-sm mt-9 border-t pt-6">
-              © {new Date().getFullYear()} Pharmora
+            <div className="footer-base">
+              <span>© {new Date().getFullYear()} Pharmora</span>
+              <CurtainLink href="/privacy">{ui("Privacy")}</CurtainLink>
+              <CurtainLink href="/terms">{ui("Terms")}</CurtainLink>
+              <a href="#main" className="footer-top">
+                {hindi ? "ऊपर जाएँ" : "Back to top"}
+                <ArrowUp aria-hidden size={18} />
+              </a>
             </div>
           </div>
         </footer>
