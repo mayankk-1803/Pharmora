@@ -1,4 +1,5 @@
 "use client";
+import { AnimatedButton, useSuccess } from "@/app/action-motion";
 import { captureSuccess } from "@/app/burst";
 
 import { confirmAction } from "@/app/confirmation";
@@ -111,20 +112,25 @@ function Editor({
     } catch (e) {
       fail(message(e));
     } finally {
+      savingNow(false);
       working(false);
     }
   }
+  const tick = useSuccess(),
+    [saving, savingNow] = useState(false);
   function persist() {
     const success = captureSuccess(
       document.querySelector("[data-pop=qr-settings]"),
     );
     void run(async () => {
+      savingNow(true);
       const next = await request<{ revision: number }>("qr", "PUT", {
         settings,
         revision,
       });
       version(next.revision);
       save(settings);
+      tick.mark();
       success();
       notify(ui("Preferences saved."));
     });
@@ -229,7 +235,9 @@ function Editor({
               <RefreshCw size={16} />
               {ui("Refresh")}
             </Button>
-            <Button
+            <AnimatedButton
+              success={tick.success}
+              busy={saving}
               disabled={!dirty || busy || !safe || s.status === "SUSPENDED"}
               data-liquid="subtle"
               data-pop="qr-settings"
@@ -237,7 +245,7 @@ function Editor({
             >
               <Save size={16} />
               {ui("Save preferences")}
-            </Button>
+            </AnimatedButton>
           </div>
         </Title>
         <Card className="p-4 flex items-center gap-4 flex-wrap min-w-0">

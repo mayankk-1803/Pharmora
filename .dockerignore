@@ -38,6 +38,7 @@
 **/.npmrc
 **/secrets
 **/credentials*
+!apps/api/src/media/credentials.ts
 **/service-account*.json
 **/serviceAccount*.json
 **/*.pem

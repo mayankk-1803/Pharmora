@@ -379,7 +379,7 @@ export class Staff {
                 $set: { tokenHash, expiresAt, delivery: "SENDING" },
                 $inc: { revision: 1 },
               },
-              { new: true },
+              { returnDocument: "after" },
             )
           : await this.db.invitations.create({
               ...o.scope,

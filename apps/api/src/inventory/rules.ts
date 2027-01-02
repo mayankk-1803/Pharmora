@@ -143,9 +143,16 @@ export const settings = z.strictObject({
 export const attach = settings.extend({
   medicineId: oid,
   tracked: z.boolean(),
+  availabilityOnly: z.boolean().optional(),
 });
 export const version = z.int().nonnegative();
 export const revision = z.strictObject({ version });
+export const confirmation = z.strictObject({
+  rows: z
+    .array(revision.extend({ id: oid, available: z.boolean() }))
+    .min(1)
+    .max(50),
+});
 const date = z.iso.date();
 export const batch = z.strictObject({
   ...prices,
@@ -275,6 +282,9 @@ export const list = paging.extend({
       "IN_STOCK",
       "LOW_STOCK",
       "OUT_OF_STOCK",
+      "REPORTED_AVAILABLE",
+      "REPORTED_UNAVAILABLE",
+      "NOT_RECENTLY_CONFIRMED",
       "expired",
       "soon",
       "damaged",

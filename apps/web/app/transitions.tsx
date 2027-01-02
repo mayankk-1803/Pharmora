@@ -1,5 +1,5 @@
 "use client";
-import { gsap } from "gsap";
+import { inkMask, smokeField } from "./fluid";
 import {
   useLayoutEffect,
   useEffect,
@@ -45,188 +45,154 @@ function origin(el: Element): Origin {
     ? { x: innerWidth / 2, y: innerHeight / 2 }
     : center(el);
 }
-function revealIncoming({ x, y }: Origin, duration: number) {
-  const radius = Math.hypot(
-    Math.max(x, innerWidth - x),
-    Math.max(y, innerHeight - y),
-  );
-  const at = "px at " + x + "px " + y + "px)";
-  return document.documentElement.animate(
-    [{ clipPath: "circle(0" + at }, { clipPath: "circle(" + radius + at }],
-    {
-      duration,
-      easing: timing.wave,
-      pseudoElement: "::view-transition-new(root)",
-    },
-  );
-}
-
-type Swap = {
-  path: string;
-  ready: boolean;
-  covered: boolean;
-  finish: () => void;
-  fallback: () => void;
-  commit: () => void;
-};
-let sweep: Swap | undefined;
+let sweep:
+  | {
+      path: string;
+      finish: () => void;
+      revealing: () => boolean;
+      commit: () => void;
+      fallback: () => void;
+    }
+  | undefined;
 function stopSweep() {
   sweep?.finish();
 }
 function ready(path: string) {
-  if (sweep?.path === path) sweep.commit();
+  if (sweep && (sweep.path === path || path === location.pathname))
+    sweep.commit();
 }
 export function usePreviewCurtain(page: string, preview: boolean) {
   useLayoutEffect(() => {
     if (preview) ready("preview:" + page);
   }, [page, preview]);
 }
-
-function exitVector(source: Element, { x, y }: Origin) {
-  const drawer = source.closest("[data-drawer]")?.getAttribute("data-drawer");
-  const nav = source.closest("nav,aside")?.getBoundingClientRect();
-  const horizontal = (xPercent: number) => ({ xPercent, yPercent: 0 });
-  const vertical = (yPercent: number) => ({ xPercent: 0, yPercent });
-  if (drawer) return horizontal(drawer === "left" ? 101 : -101);
-  if (source.closest("header")) return vertical(101);
-  if (source.closest("footer")) return vertical(-101);
-  if (nav && nav.height > nav.width)
-    return horizontal(x < innerWidth / 2 ? 101 : -101);
-  if (nav && nav.width > nav.height)
-    return vertical(y < innerHeight / 2 ? 101 : -101);
-  return Math.min(x, innerWidth - x) < Math.min(y, innerHeight - y)
-    ? horizontal(x < innerWidth / 2 ? 101 : -101)
-    : vertical(y < innerHeight / 2 ? 101 : -101);
+function internalAdmin(from: string, to: string) {
+  const workspace = /^\/[1-9]\d{5}\/(?:super-)?admin(?:\/|$)/;
+  return workspace.test(from) && workspace.test(to);
 }
 
-export function curtain(
+export function smoke(
   source: Element,
   path: string,
   go?: () => void,
-  point = go ? origin(source) : { x: innerWidth / 2, y: innerHeight / 2 },
+  point = go ? origin(source) : origin(document.body),
 ) {
   if (
-    internal(path) ||
-    internal(location.pathname) ||
-    source.closest(".workspace") ||
-    path.startsWith("preview:") ||
     path.startsWith("tab:") ||
+    path.startsWith("preview:") ||
     (go && path === location.pathname)
-  ) {
+  )
+    return false;
+  if (go && internalAdmin(location.pathname, path)) {
     stopSweep();
     return false;
   }
-  const pharmacy =
-    !!source.closest("[data-site][data-public]") ||
-    (!go && !!document.querySelector("[data-site][data-public]"));
-  const duration = pharmacy ? 0.15 : 0.19;
-  if (go && sweep?.path === path) return true;
-  const covered = sweep?.covered;
-  stopSweep();
-  if (
-    !enabled(source) ||
-    wipe ||
-    !CSS.supports("clip-path", "circle(1px at 0 0)")
-  )
-    return false;
-  const exit = exitVector(source, point);
-  const layer = document.createElement("div");
-  layer.className = "navigation-curtain";
-  const site = source.closest("[data-site][data-public]");
-  if (site) {
-    const brand = getComputedStyle(site).getPropertyValue("--brand").trim();
-    if (CSS.supports("color", brand))
-      layer.style.backgroundColor =
-        "color-mix(in srgb," + brand + " 85%, var(--curtain))";
+  if (go && sweep) {
+    if (!sweep.revealing()) return true;
+    stopSweep();
   }
+  stopSweep();
+  if (!enabled(source) || wipe || document.hidden) return false;
+  const layer = document.createElement("canvas");
+  layer.className = "navigation-smoke";
+  layer.style.pointerEvents = "auto";
   layer.setAttribute("aria-hidden", "true");
+  let draw: ReturnType<typeof smokeField>;
+  try {
+    draw = smokeField(layer, point, source);
+  } catch {
+    return false;
+  }
+  if (!draw) return false;
   if (typeof layer.showPopover === "function") layer.popover = "manual";
   document.body.append(layer);
-  // A manual popover also covers modal drawers and full-screen Studio dialogs.
-  if (layer.popover) {
-    try {
-      layer.showPopover();
-    } catch {
-      layer.removeAttribute("popover");
-    }
+  try {
+    if (layer.popover) layer.showPopover();
+  } catch {
+    layer.removeAttribute("popover");
   }
-  let timer: number | undefined;
-  let frame: number | undefined;
-
-  let dispatched = false;
+  const start = performance.now();
+  let frame = 0,
+    timer = 0,
+    dispatched = false,
+    exitAt = 0,
+    last = 0;
   function finish() {
     if (sweep !== swap) return;
     sweep = undefined;
     clearTimeout(timer);
-    if (frame !== undefined) cancelAnimationFrame(frame);
-
-    gsap.killTweensOf(layer);
+    cancelAnimationFrame(frame);
     layer.remove();
+    layer.width = layer.height = 0;
   }
   function commit() {
-    if (sweep !== swap || !dispatched || frame !== undefined || swap.ready)
-      return;
-    frame = requestAnimationFrame(() => {
-      frame = undefined;
-      if (sweep !== swap) return;
-      clearTimeout(timer);
-      swap.ready = true;
-      swap.covered = false;
-      gsap.to(layer, {
-        ...exit,
-        duration: duration,
-        ease: "power2.inOut",
-        onComplete: finish,
-      });
-    });
+    if (sweep !== swap || !dispatched || exitAt) return;
+    layer.style.pointerEvents = "none";
+    exitAt = performance.now();
   }
-  const swap: Swap = {
-    path,
-    ready: false,
-    covered: false,
-    commit,
-    finish,
-    fallback() {
-      if (sweep !== swap) return;
-      finish();
-      if (!dispatched) go?.();
-    },
-  };
-  sweep = swap;
   function navigate() {
-    if (sweep !== swap || dispatched) return;
-    layer.style.clipPath = "none";
-    swap.covered = true;
+    if (dispatched) return;
     dispatched = true;
+    clearTimeout(timer);
     timer = window.setTimeout(finish, timing.navigationTimeout);
     try {
       go?.();
-    } catch (error) {
+    } catch (e) {
       finish();
-      throw error;
+      throw e;
     }
   }
-  // History traversal is already underway by popstate. Mask it synchronously.
-  if (!go || covered) navigate();
-  else {
-    const { x, y } = point;
-    const radius =
-      Math.ceil(
-        Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)),
-      ) + 2;
-    const at = "px at " + x + "px " + y + "px)";
-    gsap.fromTo(
-      layer,
-      { clipPath: "circle(0" + at },
-      {
-        clipPath: "circle(" + radius + at,
-        duration: duration,
-        ease: "power2.inOut",
-        onComplete: navigate,
-      },
-    );
+  function fallback() {
+    finish();
+
+    if (!dispatched) {
+      dispatched = true;
+      go?.();
+    }
   }
+  const swap = {
+    path,
+    commit,
+    finish,
+    fallback,
+    revealing: () => exitAt !== 0,
+  };
+  sweep = swap;
+  function paint(now: number) {
+    if (sweep !== swap) return;
+    const exit = exitAt !== 0;
+    const p = exit
+      ? Math.min(1, Math.max(0, (now - exitAt) / 690))
+      : go
+        ? Math.max(0, Math.min(1, (now - start) / 640))
+        : 1;
+    if (!dispatched || exit || now - last > 85) {
+      try {
+        draw!(p, (now - start) / 1000, exit);
+      } catch {
+        fallback();
+        return;
+      }
+      last = now;
+    }
+    if (exit && p === 1) {
+      finish();
+      return;
+    }
+    if (!exit && p === 1) navigate();
+    if (sweep === swap) frame = requestAnimationFrame(paint);
+  }
+  timer = window.setTimeout(fallback, 2000);
+  paint(start);
   return true;
+}
+// Existing imports keep their names while sharing the smoke implementation.
+export const curtain = smoke;
+export function redirectAfterAction(el: Element | null, url: string) {
+  stopSweep();
+  const go = () => location.replace(url);
+  if (!smoke(el ?? document.body, new URL(url, location.href).pathname, go))
+    go();
 }
 
 // Tabs update synchronously. The shared underline follows the selected tab.
@@ -237,11 +203,6 @@ export function swashTab(_source: Element, _id: string, change: () => void) {
   change();
 }
 
-function internal(path: string) {
-  return /^\/(?:[^/]+\/(?:admin|super-admin)|account|onboarding|super-admin)(?:\/|$)/.test(
-    path,
-  );
-}
 function PendingLink() {
   const { pending } = useLinkStatus();
   return pending ? <span hidden aria-hidden data-pending-link="" /> : null;
@@ -277,12 +238,7 @@ export function CurtainLink({
           return;
         const drawer = a.closest<HTMLDialogElement>("dialog[data-drawer]");
         const { pathname, hash, search } = a;
-        if (
-          pathname === location.pathname ||
-          hash ||
-          internal(pathname) ||
-          internal(location.pathname)
-        ) {
+        if (pathname === location.pathname || hash) {
           drawer?.close();
           if (!hash && search === location.search && sweep?.path === pathname)
             event.preventDefault();
@@ -313,46 +269,68 @@ export function CurtainLink({
 }
 export function themeWipe(button: HTMLElement, change: () => void) {
   const root = document.documentElement;
-  if (sweep) {
+  if (wipe) return;
+  if (sweep?.revealing()) stopSweep();
+  if (sweep) return;
+  if (
+    !document.startViewTransition ||
+    !enabled(button) ||
+    !CSS.supports("mask-image", "none")
+  ) {
     change();
     return;
   }
-  if (wipe) {
-    wipe.skipTransition();
+  let mask: ReturnType<typeof inkMask>;
+  try {
+    mask = inkMask(center(button));
+  } catch {
     change();
     return;
   }
-  if (!document.startViewTransition || !enabled(button)) {
+  if (!mask) {
     change();
     return;
   }
-  const point = center(button);
+  const { url, size, frameset } = mask;
+  root.style.setProperty("--ink-sheet", "url(" + url + ")");
+  root.style.setProperty("--ink-size", size);
   root.dataset.wiping = "";
   button.dataset.swapping = "";
   let changed = false;
-  try {
-    wipe = document.startViewTransition(() => {
-      if (!changed) flushSync(change);
+  function apply() {
+    if (!changed) {
       changed = true;
-    });
-    void wipe.ready
-      .then(() => {
-        revealIncoming(point, timing.wipe);
-      })
-      .catch(() => {});
-    void wipe.finished
-      .catch(() => {
-        if (!changed) change();
-      })
-      .finally(() => {
-        delete root.dataset.wiping;
-        delete button.dataset.swapping;
-        wipe = undefined;
-      });
-  } catch {
+      flushSync(change);
+    }
+  }
+  function cleanup() {
     delete root.dataset.wiping;
     delete button.dataset.swapping;
-    if (!changed) change();
+    root.style.removeProperty("--ink-sheet");
+    root.style.removeProperty("--ink-size");
+    wipe = undefined;
+  }
+  try {
+    const transition = document.startViewTransition(apply);
+    wipe = transition;
+    void transition.ready
+      .then(() => {
+        root.animate(frameset, {
+          pseudoElement: "::view-transition-new(root)",
+          duration: timing.wipe,
+          fill: "forwards",
+        });
+      })
+      .catch(() => transition.skipTransition());
+    void transition.finished
+      .catch(() => {})
+      .finally(() => {
+        cleanup();
+        apply();
+      });
+  } catch {
+    cleanup();
+    apply();
   }
 }
 export function CurtainTransition() {
@@ -367,12 +345,16 @@ export function CurtainTransition() {
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     function changeMotion() {
       if (!motion.matches) return;
+      wipe?.skipTransition();
       sweep?.fallback();
     }
     motion.addEventListener("change", changeMotion);
     let invalid = false;
     function pop() {
-      if (internal(route.current) || route.current === location.pathname) {
+      if (
+        route.current === location.pathname ||
+        internalAdmin(route.current, location.pathname)
+      ) {
         stopSweep();
         return;
       }

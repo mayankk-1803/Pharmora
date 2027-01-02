@@ -269,11 +269,17 @@ export function Stats({ items }: { items: [string, string | number][] }) {
 export type Values = Record<string, string>;
 export type Spec = [string, string, (string | string[])?];
 export function Fields({
+  reviewField,
+  scanned,
+  uncertain,
   spec,
   values,
   change,
   error,
 }: {
+  reviewField?: (key: string) => ReactNode;
+  scanned?: string[];
+  uncertain?: string[];
   spec: Spec[];
   values: Values;
   change: (key: string, v: string) => void;
@@ -295,7 +301,7 @@ export function Fields({
   }, [error]);
   return (
     <div ref={group} className="grid gap-4 sm:grid-cols-2">
-      {spec.map(([key, title, type]) => {
+      {spec.map(([key, title, type], index) => {
         const required = title.endsWith("*");
         const problem =
           error instanceof FieldError && error.field.split(".").pop() === key
@@ -313,11 +319,23 @@ export function Fields({
         };
         return (
           <div
+            data-read={
+              uncertain?.includes(key) ||
+              (scanned && required && !values[key]?.trim())
+                ? "review"
+                : scanned?.includes(key)
+                  ? "filled"
+                  : undefined
+            }
+            style={{ animationDelay: Math.min(index * 40, 240) + "ms" }}
             key={key}
             className={type === "textarea" ? "sm:col-span-2" : "min-w-0"}
           >
             <label className="font-medium" htmlFor={key}>
-              {ui(title)}
+              {ui(title)}{" "}
+              {scanned?.includes(key) && (
+                <span className="font-semibold">✓ OCR</span>
+              )}
             </label>
             {Array.isArray(type) ? (
               <select {...props} onChange={(e) => change(key, e.target.value)}>
@@ -357,6 +375,7 @@ export function Fields({
                 onChange={(e) => change(key, e.target.value)}
               />
             )}
+            {reviewField?.(key)}
             {problem && (
               <p id={key + "-issue"} className="text-red-700 dark:text-red-300">
                 {ui(problem)}

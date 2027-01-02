@@ -2,6 +2,9 @@ import type { FileInfo } from "./management";
 export type StockSummary = {
   available: true;
   count: number;
+  reportedUnavailable?: number;
+  reportedAvailable?: number;
+  staleListings?: number;
   inStock: number;
   low: number;
   out: number;
@@ -60,12 +63,22 @@ export type InventoryItem = Balance & {
   archivedAt: string | null;
   visible: boolean;
   threshold: number;
+  availabilityOnly?: boolean;
+  confirmedAt?: string;
+  listedAvailable?: boolean;
   tracked: boolean;
   location: string;
   hospital: number | null;
   warningDays: number;
   lastStockUpdatedAt?: string;
-  status: "UNAVAILABLE" | "LOW_STOCK" | "OUT_OF_STOCK" | "IN_STOCK";
+  status:
+    | "REPORTED_AVAILABLE"
+    | "REPORTED_UNAVAILABLE"
+    | "NOT_RECENTLY_CONFIRMED"
+    | "UNAVAILABLE"
+    | "LOW_STOCK"
+    | "OUT_OF_STOCK"
+    | "IN_STOCK";
   soon: number;
   expired: number;
   fefo?: string;

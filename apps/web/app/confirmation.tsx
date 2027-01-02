@@ -2,7 +2,7 @@
 import { useRef, useEffect, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { AnimatedButton, shakeOnError } from "./action-motion";
+import { AnimatedButton, shakeOnError, showTick } from "./action-motion";
 import { Button } from "@pharmora/ui";
 import { TriangleAlert, Trash2 } from "lucide-react";
 import { enabled } from "./effects";
@@ -14,6 +14,7 @@ export type Recovery = {
   action: () => void;
 };
 type Options = {
+  importJob?: string;
   blocked?: Recovery;
   recover?: (error: unknown) => Promise<Recovery | undefined>;
   removal?: string;
@@ -23,8 +24,7 @@ type Options = {
   hold?: boolean;
   error?: () => string;
 };
-export const showTick = () =>
-  new Promise<void>((resolve) => setTimeout(resolve, 650));
+
 export function Hold({
   children,
   run,
@@ -260,6 +260,7 @@ export function confirmAction(
               </Hold>
             ) : (
               <AnimatedButton
+                data-import-confirm={opts.importJob}
                 busy={busy}
                 success={success}
                 disabled={success}

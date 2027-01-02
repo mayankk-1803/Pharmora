@@ -13,6 +13,7 @@ import {
 import { windowDates } from "../management/rules";
 import {
   apply,
+  confirmation,
   attach,
   batch,
   convert,
@@ -221,8 +222,45 @@ export class InventoryService {
         403,
       );
   }
+  async confirm(o: Owner, b: unknown) {
+    const { rows } = parse(confirmation, b);
+    if (new Set(rows.map((r) => r.id)).size !== rows.length) throw stale();
+    return this.db.connection.transaction(async () => {
+      const confirmedAt = new Date();
+      for (const row of rows) {
+        const result = await this.db.inventory.updateOne(
+          {
+            ...key(o, row.id),
+            archivedAt: null,
+            version: row.version,
+            availabilityOnly: true,
+            tracked: false,
+            onHand: 0,
+            damaged: 0,
+            quarantined: 0,
+          },
+          {
+            $set: { confirmedAt, listedAvailable: row.available },
+            $inc: { version: 1 },
+          },
+        );
+        if (!result.matchedCount) throw stale();
+        await audit(
+          this.db,
+          o,
+          row.available ? "LISTING_AVAILABLE" : "LISTING_UNAVAILABLE",
+          "inventory",
+          row.id,
+          ["listedAvailable", "confirmedAt"],
+        );
+      }
+      return { confirmedAt, count: rows.length };
+    });
+  }
   add(o: Owner, b: unknown) {
     const data = parse(attach, b);
+    if (data.availabilityOnly && data.tracked)
+      throw new InputError("tracked", "Choose one tracking mode.");
     return unique(
       this.db,
       "medicineId",
@@ -464,6 +502,8 @@ export class InventoryService {
         const item = present(await this.db.inventory.findOne(where).lean());
         if (expectedVersion !== undefined && item.version !== expectedVersion)
           throw stale();
+        if (item.availabilityOnly)
+          throw new InputError("quantity", "Availability only", 409);
         if (item.tracked !== !!d.batchId)
           throw new InputError(
             "batchId",

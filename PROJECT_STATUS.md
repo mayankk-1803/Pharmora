@@ -1,3 +1,166 @@
+# Internal admin navigation and Verify Email — local frontend
+
+Internal owner and platform navigation skips smoke, including history traversal. Existing content skeletons use section-specific layouts and a scoped shimmer. Verify Email reuses the landing hero through the shared auth layout. No API changes or Module 19 work.
+
+Frontend typecheck, scoped TSX ESLint, production build and Git whitespace checks passed. Manual loopback inspection used fictional profiles and delayed API failures. Observed owner sidebar and mobile drawer navigation, profile/settings history traversal, platform Websites and mobile Settings skeletons, persistent headers and smoke on Verify Email to home and home to sign-in. Checked the hero at 320, 390 and 1160 CSS pixels with no horizontal overflow and sampled light and dark themes.
+
+The preview returned an offline banner and lacked summary data needed to render owner licences and dashboard content. A separate platform fixture resolved the initial owner redirect. Live records, generated pharmacy navigation and email delivery were not exercised. No automated suites ran. Both previews were stopped.
+
+# Smoke navigation, ink themes and action morphs — local frontend
+
+Replaced the navigation curtain and theme disk with bounded procedural smoke and a snapshot ink mask. Shared action controls now show processing and confirmed results in place across auth, owner and platform workflows. Removed duplicate generic loading and success toasts and the standalone burst check. Preserved error, undo and background job feedback. No API, database, infrastructure or dependency changes for this work.
+
+Frontend TypeScript, scoped ESLint, production build and whitespace checks passed. Manual browser sampling covered authentication screens from 320 to 1440 CSS pixels, both themes, English/Hindi, delayed navigation, history, validation and mocked success and failure. Live authenticated workflows, physical devices and real integrations remain unverified. The final follow-up controls received static checks only. No automated test suites, commit, push, deployment or Module 19. See [animation architecture, exact file list and release steps](docs/UI_ANIMATION_SYSTEM.md).
+
+# My Website performance and simplified publishing — local
+
+The owner dashboard now combines readiness, content counts, relevant suggestions, quick actions and filtered public traffic reports. Owners review the saved projection and confirm in preview using the existing publish/update transaction. Eligible reapproved website-slot credential images now enter approval snapshots. Advanced publishing remains available. Opt-in activity uses separate visitor sketches and aggregate event buckets. See [implementation, file inventory, limitations, manual checks and rollout](docs/MY_WEBSITE.md).
+
+Local evidence includes passing pnpm typecheck, scoped ESLint, API and Next production builds and whitespace checks. No test suites generated or run. No authenticated browser, database, Redis, QR or live publication checks. Validate consent, mobile layouts, tenant separation and publication history on staging before release. Existing uncommitted work remains in place. No commit, push, deployment, publication or Module 19 work.
+
+# Licence preview and OCR accuracy — local update
+
+Manual comparison used the supplied druglicense.png in memory. Before the change, five candidate types produced four controls (holder, expiry mode, expiry date and notes). Pharmacist and registration were combined. After the change, all ten requested details matched, with scores of 93–96 and no pending suggestions on a blank form. This measures one sample only.
+
+| Expected detail | Actual result compared with sample | Destination |
+| --- | --- | --- |
+| Licence number | Full identifier including spaced slash and suffix matched | Number |
+| Category | Form 20 & 21 | Category |
+| Holder | Full business name matched | Name |
+| Issue date | 2024-04-14 | Issued |
+| Valid from | 2024-04-14 | Private notes |
+| Valid until | 2029-04-13 | Due and EXPIRY mode |
+| Issuer | Full heading matched in uppercase | Authority |
+| Premises | Both address lines matched | Private notes |
+| Pharmacist | Name matched separately | Private notes |
+| Registration | Registration identifier matched separately | Private notes |
+
+Raw OCR already read the number at 95. Flattening columns joined the issue date to the number and broke identifier validation. Splitting spaced slashes also risked losing the suffix. Decorative marks broke the anchored category match and reduced line confidence to 72, while the form words scored at least 93. The revised parser separates labels, keeps complete identifiers, scores the relevant words and can retry bounded image regions. The autofill threshold remains 85. The real form mapper produced eight controls and backend validation accepted the combined category. No record was saved or verified and no pharmacist was created.
+
+The shared preview uses a circular corner zoom control. Scanner thumbnails measure 86 px on desktop and 72 px on narrow screens. Keyboard focus stays visible without outlining the whole upload row. Removal uses a labelled trash icon. English and Hindi review messages distinguish detected details, filled controls, unresolved fields and missing requirements. Suggestions appear beside their fields and manual changes take priority.
+
+Files for this update include apps/api/src/imports/extract.ts, apps/web/app/globals.css, apps/web/app/[identifier]/_site/gallery.tsx and the sibling admin files controls.tsx, credential-fields.ts, records.tsx, uploads.tsx and workspace.css, plus docs/MEDIA_STORAGE.md and PROJECT_STATUS.md.
+
+API and web type checks and production builds passed locally. Scoped ESLint, Prettier and git diff --check passed. No automated tests, authenticated browser checks, live upload, persistence, production data changes, commit, push or deployment. Module 19 remains untouched.
+
+# Smart document OCR repair — local implementation
+
+## Diagnosis and evidence
+
+Both failed development licence uploads, one PNG and one PDF, had reached a failed worker state. The PDF had completed raster recognition. Read-only diagnosis used the designated pharmora_dev database and authenticated temporary files within their review windows. Owner, pharmacy, tenant, expiry and hash were checked. Only processing metadata and counts were inspected. No customer record or stored review was updated.
+
+Replaying the original extraction with stage diagnostics reproduced the same failure on both files. The post-OCR patientMarker expression from Smart Import rejected the entire credential when text contained a broad keyword. A catch converted that rejection into the same failure as engine or storage errors. The original worker discarded the category. With separate screening and expanded parsing, the original image path still found zero PNG fields and two PDF fields. With preprocessing, segmentation and PDF text handling, the revised reader returned five candidates at or above the autofill threshold on each file during diagnosis. These are candidate counts, not confirmed accuracy. Subsequent retry and ambiguity handling changes received static checks. No private text was logged.
+
+## Implementation
+
+- Kept signed direct authenticated uploads, tenant-scoped owner checks, hash validation, Redis, BullMQ and cleanup. Added bounded retry of the same staged document, structured diagnostics and differentiated English/Hindi recovery. No paid OCR or new dependency.
+- Added rotation by EXIF metadata, small-angle deskew, resolution-aware enlargement, grayscale, normalization, sharpening and optional noise, threshold and border treatment. Native PDF text is preferred for credentials. Scanned PDF pages rasterize through PDFium. Import keeps one tabular pass per page and its existing sensitive-data filter.
+- Both credential editors now fill reliable blank fields and preserve typed values. Dates, multiple numbers, combined forms and notes are handled independently. Ambiguity remains visible for manual review. Scan results never certify or publish anything. The new scanner supports file choice, drop, camera capture, zoom for images, PDF preview, progress, retry, replace, remove and manual entry. Manual rotate and crop tools were omitted.
+- Fixed early landing slider mutation by waiting for each demo and lab group to hydrate. Converted deprecated Mongoose query options to returnDocument after. The Docker ignore rule for credential files also excluded the API worker source. The exception is limited to that TypeScript file.
+
+## Scope
+
+API files under apps/api/src include imports/extract.ts, media/credentials.ts, media/intents.ts, media/intent-schema.ts, media/module.ts, auth/auth.service.ts and workspace/staff.ts. Web files under apps/web/app include (auth)/client.ts, [identifier]/admin/records.tsx and workspace.css, errors.ts, interactions.tsx, landing/demo.tsx and landing/lab.tsx. Also changed .dockerignore, this report and the media, import, error and animation documentation.
+
+See [media storage](docs/MEDIA_STORAGE.md) for the new retry endpoint, scanAttempt and scanError fields, policies and limits. JPEG, PNG and PDF are supported for both credentials. Licence certificates also accept WebP. Use clear English print. Handwriting, severe rotation, decorative layouts, mixed languages, conflicting labels and unusual date formats can still need correction. Patient screening is heuristic. Record creation and attachment are still separate commits.
+
+## Verification and rollout
+
+Both package typechecks, scoped ESLint, both production builds and the local Linux Docker API build passed. English OCR initialized inside the read-only Linux image with networking disabled. Windows development extraction was inspected manually. Local browser checks confirmed mobile preview and CSV slider selection and measured indicator movement with no console hydration warning during the check. The page reported offline status and the development proxy logged API connection failures. No signed-in end-to-end upload, queue retry, save, mobile camera, real pharmacist certificate or Smart Import inventory workflow was verified. Earlier evidence below is historical.
+
+Roll out API and queue workers together before the web client. Verify private file retrieval, live job completion, correction and save, expiration and cleanup, and inventory import review in isolated staging. No automated tests were generated or run. No production action, commit, push, deployment or Module 19 work.
+
+---
+
+# Unified owner administration and credential review
+
+Local implementation only. Existing work in progress was retained. No commit, push, deployment, automated test, database operation or publication was performed. Module 19 remains untouched.
+
+## What changed
+
+The previous alternate home rendered surface, badge and primary classes outside the .desk ancestor required by workspace.css. The shared selectors never matched. Owners now use one styled dashboard with a personalized heading, plum website card, real setup and status, four quick actions, assistance status, reorderable counters, reminders, a four-event timeline and conditional charts. Live links and sharing require published status. Publication still opens review. The previous mode endpoint, preference writes, reads, switch and gated menus were removed. Stored membership values are ignored. Stock tracking choices remain separate.
+
+| Expanded group | Direct destinations |
+| --- | --- |
+| Overview | Dashboard |
+| Pharmacy Management | Pharmacy Details, Drug Licences, Pharmacists, Photos & Documents, My Team |
+| Medicine Management | My Medicines, Inventory Management, Upload Medicine List |
+| Website Management | My Website, Customize Website, Website Preview, Publishing, My QR Code |
+| Monitoring & Reports | Pharmacy Health Check, Important Reminders, Analytics & Reports, Recent Changes |
+| Preferences & Assistance | Settings, Help & Support |
+
+Direct module URLs remain. New owner pages under the existing six-digit admin route are documents, website and help. Staff navigation still filters permissions. Both onboarding choices reach the dashboard. Assisted setup targets the support card. Guidance remains opt-in, time limited and revocable. A dedicated help page holds search, tour, tips, configured WhatsApp and requests. No delegated edits or commercial features.
+
+## Interaction estimates
+
+Counts are from reading the previous alternate home and current source. They exclude typing, file chooser interaction, scrolling, confirmations and server latency. They are not browser measurements.
+
+| Goal and starting point | Before | Now |
+| --- | ---: | ---: |
+| Open licence or pharmacist creation from the dashboard via navigation | 3 including More | 2 via sidebar or document chooser, 1 via pending setup |
+| Open team, reminders or QR from the expanded sidebar | 2 | 1 |
+| Open Add Medicine from dashboard | 1 | 1 |
+| Reach list import from dashboard | 1 | 1 |
+| Change one availability-only answer on a visible row | 1 | 1 |
+| Preview an unpublished site from dashboard | 1 | 1 |
+| Apply N reliable extracted values after reading | N individual copies after saving and reopening | 0 copies before explicit save |
+| Open dashboard support content | 0, embedded | 1, dedicated page |
+
+## Private documents
+
+See [media storage](docs/MEDIA_STORAGE.md) for the exact endpoints, schema extensions, worker, cleanup and file limits. New licence and pharmacist forms stage a single signed upload, poll processing, populate editable fields and attach the private original after explicit record save. Existing records keep their manual attached-document review. Both workflows accept JPEG, PNG and PDF. Licence certificates additionally accept WebP. The reader recognizes English labels. It does not certify credentials. Missing information, unclear images, handwriting, mixed languages and unfamiliar formats need manual review. Multiple numbers deliberately suppress shared field assignment. Establishment and premises use private notes. No automatic website visibility changes.
+
+## Changed sources for this pass
+
+- Web under apps/web/app/[identifier]/admin — page.tsx, welcome.tsx, sections.ts, workspace.css, site-summary.tsx, help/page.tsx (reworked from the former untracked simple.tsx), documents/page.tsx, website/page.tsx, imports/page.tsx, inventory/page.tsx, inventory/editor.tsx, profile/page.tsx, records.tsx, controls.tsx and use-editor.ts.
+- Other web — app/[identifier]/assistance.tsx, app/(auth)/client.ts, i18n/en.json and hi.json.
+- API under apps/api/src — dashboard/module.ts and service.ts, onboarding/service.ts, memberships/schema.ts, management/records.ts, inventory/queries.ts and rules.ts, imports/extract.ts, media/module.ts, credentials.ts, intents.ts and intent-schema.ts.
+- Shared contracts under packages/types — dashboard.d.ts, management.d.ts and inventory.d.ts. Dashboard responses add declared active licence and reported/stale listing metrics. The inventory query accepts the three derived listing filters. No destructive migration.
+
+## Evidence and gaps
+
+Both package typechecks, scoped ESLint, Prettier on edited TS/TSX, CSS and locale JSON, Git whitespace checks and both production builds passed. Next required process-local NODE_ENV=production. Manual inspection of the compiled local reader on two in-memory fictional English PDFs returned all six labelled Form 21 values including renewal and all five pharmacist values including qualification. Tesseract warned about PDF raster resolution and used 70 dpi. These clean samples do not measure real-world accuracy.
+
+Source inspection covered role filtering, staged upload ownership, review expiry, manual field preservation, stock filters and post-save attachment failure. No authenticated owner session, real Cloudinary transfer, Redis job, database, customer document, browser, device, animation, accessibility or concurrency verification. Record save and attachment remain separate commits. Check the saved record if attachment fails. No durable credential draft or automatic saving of unreviewed professional data. Existing onboarding and Studio draft handling remains. Dashboard reminders use filtered lists or corrective modules where individual IDs are unavailable. Only the document action uses reversible card expansion. Help uses a dedicated page. No blanket animation or workflow verification is claimed.
+
+Deploy API and BullMQ workers together before the frontend. Keep Redis private. Confirm the database-prefixed credential-reading worker, packaged English language data, PDFium, authenticated raw upload, download and timed cleanup on isolated staging. Check both roles, English and Hindi, narrow screens, keyboard focus, direct links, stock conflicts, revocation and failure recovery before rollout. No new dependency or paid OCR provider.
+
+## Earlier simplified experience and assisted automation report (superseded where noted)
+
+Get Started links to /register, which now shares /pharmahero.png with the landing hero and sign-in page. Other authentication images and animation code are unchanged. Asset existence, scoped ESLint and whitespace checks passed. Browser rendering remains unverified.
+
+## Owner workflows
+
+| Previously | Current implementation |
+| --- | --- |
+| Registration followed by six setup screens | Existing account and verification, consolidated pharmacy details, preview and explicit confirmation. Fewer screens, unchanged mandatory validation. Reuse phone, email and hours. |
+| Detailed administration by default | New owners see Home, My Medicines, My Website and More. Existing owners and staff retain prior navigation. Owners can switch without changing data or role. |
+| Catalogue data entered by hand | Search manually curated master entries or create a custom record. Review fields before committing. Linking and stock remain separate saves. |
+| Stock counts for all inventory | Choose availability only at attachment or import. Confirm individually or reconfirm answered records on a page. Batch and non-batch physical stock stay authoritative. |
+| Manual certificate corrections | Review selected English labels from existing private attachments and copy individually. Normal record validation still applies. |
+| Manual column mapping | Reuse validated mappings on the same device with matching source, mode and headers. |
+| Self-service setup | Request 24-hour topic guidance, revoke or review a suggested next step. Super Admin can claim a request and respond without tenant access. |
+
+## Scope and release
+
+Implementation is partial. No automated tests created or run. Both package typechecks, both production builds and scoped ESLint passed. The web build used process-local NODE_ENV=production after the inherited development value was rejected. Git whitespace checked. Manual source review only. No browser, device, authenticated, database, live OCR, upload, publication, permissions or concurrency verification. Setup and daily operation times are targets only.
+
+Deploy all Nest API and import worker instances together before the Amplify frontend. Drain older writers before enabling listing creation. Verify additive indexes, transactional database support, English OCR resources and private downloads on isolated staging. No backfill or destructive migration. Preserve the upgraded API if rolling back the UI. No deployment, customer record changes, commit, push or Module 19 work.
+
+## Remaining work
+
+- Master data is empty until authorized administrators provide reviewed, legally usable products. No external dataset or vendor API was available. No recent/frequent ranking, live billing integration or remote sync.
+- The immutable listing model prevents unsafe conversions. Opening-stock migration and discontinuation workflows remain deferred. No billing or capability enforcement. Service models are advisory only.
+- Support is guidance only. Delegated drafting, managed edits and a dedicated support role remain deferred. No visiting-card extraction, pre-record credential ingestion, or general invoice parser. Existing table imports remain available.
+- The preview uses existing publication and Studio flows. No automatic publishing. Some detailed screens keep Advanced terminology. Voice input remains disabled by the existing microphone policy. Video guides, full first-run walkthroughs, complete motion additions, localization and accessibility review remain open.
+- Before release manually exercise old drafts, role isolation, expired assistance, stale bulk updates, mixed stock types, public privacy, duplicate uploads, sensitive documents, Hindi, dark mode, mobile navigation, keyboard controls and reduced motion.
+
+## Implementation map
+
+- API under apps/api/src — auth/store, dashboard module and service, tenants and memberships schemas, onboarding service, inventory module/rules/schema/service/queries, websites/directory, imports extract/mapping/planner/template, media module and service, platform module and assistance service/schema.
+- Web under apps/web — auth client, onboarding fields/model/wizard, identifier assistance, Super Admin console, admin welcome/simple/page/workspace styles/records, inventory editor/details/page, import guidance/page/review, public site components/directory and en/hi dictionaries. Shared dashboard, inventory and import declarations under packages/types.
+- See [architecture](docs/ARCHITECTURE.md), [owner UX](docs/ADMIN_UX.md), [inventory](docs/INVENTORY.md), [imports](docs/SMART_IMPORT_FIX.md), [motion](docs/UI_ANIMATION_SYSTEM.md) and [recovery](docs/ERROR_HANDLING.md) for APIs, schema, assumptions and safeguards.
+
 # Module 18 — Security & Performance Hardening
 
 ## Error recovery and stock protection

@@ -27,9 +27,22 @@ notification.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 export const bucket = new Schema(
   {
     ...scope,
-    eventType: { ...required, enum: ["visit", "search", "matched"] },
+    eventType: {
+      ...required,
+      enum: [
+        "visit",
+        "search",
+        "matched",
+        "device",
+        "detail",
+        "call",
+        "whatsapp",
+        "directions",
+        "share",
+      ],
+    },
     section: required,
-    source: { ...required, enum: ["qr", "direct"] },
+    source: { ...required, enum: ["qr", "direct", "referral"] },
     date: { type: Date, required: true },
     count: { type: Number, required: true, min: 0 },
     expiresAt: { type: Date, required: true },

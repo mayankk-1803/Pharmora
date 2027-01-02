@@ -1,4 +1,9 @@
 "use client";
+import { CardGroup, ExpandingCard } from "../_site/expand";
+import Documents from "./documents/page";
+import { AnimatePresence, motion, useIsPresent } from "motion/react";
+import { WebsiteCard } from "./site-summary";
+import { Pill, Boxes, FileUp, Files, LifeBuoy } from "lucide-react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
 import { useRef, useState } from "react";
@@ -12,14 +17,13 @@ import {
   CheckCircle2,
   Circle,
   Clock3,
-  Plus,
   TriangleAlert,
 } from "lucide-react";
 import type { Dashboard } from "@pharmora/types";
 import { Widgets } from "./widgets";
 import { Counter } from "../../motion";
 import { Avatar } from "./uploads";
-import { ViewSite } from "./welcome";
+
 import { websiteState } from "./sections";
 import { useOwner, useResource } from "./controls";
 import { sections } from "./sections";
@@ -43,7 +47,8 @@ type Stock = {
   archived: number;
 };
 function Progress({ setup: s }: { setup: Dashboard["setup"] }) {
-  const ui = useCopy();
+  const ui = useCopy(),
+    { base } = useOwner();
 
   return (
     <>
@@ -77,13 +82,41 @@ function Progress({ setup: s }: { setup: Dashboard["setup"] }) {
                   size={16}
                   className={
                     i.state === "Completed"
-                      ? "text-emerald-700 dark:text-emerald-300"
+                      ? "listing-saved text-emerald-700 dark:text-emerald-300"
                       : "text-secondary"
                   }
                 />
                 {ui(i.label)}
                 <span className="ml-auto text-xs text-secondary">
-                  {ui(i.state)}
+                  {i.state === "Completed" ? (
+                    ui(i.state)
+                  ) : (
+                    <Link
+                      className="accent"
+                      href={
+                        base +
+                        "/" +
+                        (i.label === "Drug licence record"
+                          ? "licences?add=1"
+                          : i.label === "Active pharmacist"
+                            ? "pharmacists?add=1"
+                            : i.label === "Website customization"
+                              ? "appearance"
+                              : i.label === "Website publication"
+                                ? "publishing"
+                                : "profile")
+                      }
+                    >
+                      {ui(
+                        i.label.startsWith("Website")
+                          ? "Review"
+                          : i.label === "Pharmacy profile"
+                            ? "Update"
+                            : "Add",
+                      )}{" "}
+                      ↗
+                    </Link>
+                  )}
                 </span>
               </li>
             );
@@ -126,6 +159,41 @@ export default function DashboardPage() {
           ))}
       </div>
     </div>
+  );
+}
+function Reminder({
+  href,
+  label,
+  count,
+}: {
+  href: string;
+  label: string;
+  count: number;
+}) {
+  const present = useIsPresent();
+  return (
+    <motion.div
+      layout="position"
+      initial={false}
+      exit={{
+        height: 0,
+        opacity: 0,
+        transition: { delay: 0.16, duration: 0.23 },
+      }}
+    >
+      {present ? (
+        <Link className="event" href={href}>
+          {label}
+          <b className="ml-auto">{count}</b>
+          <ArrowUpRight size={16} />
+        </Link>
+      ) : (
+        <div className="event">
+          <CheckCircle2 className="text-emerald-600" />
+          {label}
+        </div>
+      )}
+    </motion.div>
   );
 }
 function Overview() {
@@ -175,15 +243,41 @@ function Overview() {
     ["categories", t("Medicine categories", "दवा श्रेणियाँ")],
     ["expiry", t("Expiry by warning window", "चेतावनी अवधि अनुसार समाप्ति")],
     ["searches", t("Top exact searches", "प्रमुख सटीक खोजें")],
-  ].filter(([k]) => show(k) && (a.count || k === "searches"));
+  ].filter(
+    ([k]) =>
+      show(k) &&
+      (k === "searches"
+        ? !!h?.searches.length
+        : k === "expiry"
+          ? b?.expiry.some((x) => x.soon || x.expired)
+          : !!b?.categories.length),
+  );
   const selected = tabs.find(([k]) => k === detail)?.[0] ?? tabs[0]?.[0];
   const alerts: [string, number | undefined, string][] = [
     [t("Critical findings", "गंभीर निष्कर्ष"), c?.critical, "compliance"],
     [ui("Out of stock"), a.out, "inventory?filter=OUT_OF_STOCK"],
     [ui("Expiring batches"), a.soon, "inventory?filter=soon"],
     [ui("Expired batches"), a.expired, "inventory?filter=expired"],
-    [ui("Drug licences"), c?.licenceExpiries, "licences"],
-    [ui("Pharmacist registrations"), c?.registrationExpiries, "pharmacists"],
+    [
+      ui("Not recently confirmed"),
+      a.staleListings,
+      "inventory?filter=NOT_RECENTLY_CONFIRMED",
+    ],
+    [
+      ui("Due within the reminder window"),
+      data.summary.licences.soon,
+      "licences?dateStatus=Soon",
+    ],
+    [
+      ui("Recorded date passed"),
+      data.summary.licences.passed,
+      "licences?dateStatus=Passed",
+    ],
+    [
+      ui("Pharmacist registrations"),
+      Math.max(data.summary.pharmacists.review, c?.registrationExpiries ?? 0),
+      "pharmacists",
+    ],
     [ui("Low stock"), a.low, "inventory?filter=LOW_STOCK"],
     [
       t("Pending invitations", "लंबित आमंत्रण"),
@@ -207,7 +301,7 @@ function Overview() {
       )
         return;
       const panels = desk.current?.querySelectorAll(
-        ":scope > .kpis, :scope > .duo > section",
+        ":scope .task-card, :scope > .kpis, :scope > .duo > section",
       );
       if (panels?.length)
         gsap.from(panels, {
@@ -221,11 +315,13 @@ function Overview() {
     },
     { scope: desk, dependencies: [reduce], revertOnUpdate: true },
   );
-  const add = (
-    <Link className="primary" href={inv + "?add=1"}>
-      <Plus size={17} />
-      {ui("Add medicine")}
-    </Link>
+  const tickets = useResource<
+    { state: string; expiresAt: string; answer?: string }[]
+  >("dashboard/assistance");
+  const ticket = tickets.value?.find(
+    (x) =>
+      ["OPEN", "ASSIGNED", "ANSWERED"].includes(x.state) &&
+      Date.parse(x.expiresAt) > now.getTime(),
   );
   return (
     <div ref={desk} className="desk">
@@ -243,47 +339,105 @@ function Overview() {
         </div>
         <span className="badge">{ui(websiteState(data.website?.status))}</span>
       </div>
-      <section className="surface">
-        <h2>{ui("Quick actions")}</h2>
-        <div className="cluster">
-          {data.permissions?.includes("manage") && add}
-          {data.permissions?.includes("adjust") && (
-            <Link className="primary" href={inv + "?stock=add"}>
-              {ui("Add Stock")}
-            </Link>
-          )}
-          {[
-            ["imports", "Import medicines"],
-            ["profile", "Edit pharmacy"],
+      <WebsiteCard
+        ready={
+          !!publish.value?.checks.length &&
+          publish.value.checks.every((x) => !x.required || x.ok)
+        }
+      />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {(
+          [
             [
-              "publishing",
-              data.website?.status === "PUBLISHED"
-                ? "Update website"
-                : "Publish website",
+              "inventory?add=1",
+              Pill,
+              "Add Medicine",
+              t(
+                "Search the catalogue or enter details",
+                "सूची में खोजें या विवरण भरें",
+              ),
             ],
-          ].map(([path, title]) => (
+            [
+              "inventory?focus=1",
+              Boxes,
+              "Update availability or stock",
+              t("Find a medicine to update", "दवा खोजकर अपडेट करें"),
+            ],
+            [
+              "imports",
+              FileUp,
+              "Upload Medicine List",
+              t("Review a file before importing", "आयात से पहले फ़ाइल जाँचें"),
+            ],
+            [
+              "documents",
+              Files,
+              "Upload Documents",
+              t("Licences, certificates and photos", "लाइसेंस, प्रमाणपत्र और फ़ोटो"),
+            ],
+          ] as const
+        ).map(([path, Icon, label, desc]) =>
+          path === "documents" ? (
+            <CardGroup key={path} name={ui(label)} phone="" preview>
+              <ExpandingCard
+                code="documents"
+                className="surface task-card document-task"
+                label={ui(label)}
+                actionLabel={ui("Upload Documents")}
+                summary={
+                  <>
+                    <Icon size={36} />
+                    <strong>{ui(label)}</strong>
+                    <small>{desc}</small>
+                  </>
+                }
+              >
+                <Documents />
+              </ExpandingCard>
+            </CardGroup>
+          ) : (
             <Link
-              className="min-h-11 inline-flex items-center underline underline-offset-4"
+              className="surface task-card"
               key={path}
               href={base + "/" + path}
             >
-              {ui(title)}
+              <Icon size={36} />
+              <strong>{ui(label)}</strong>
+              <small>{desc}</small>
             </Link>
-          ))}
-          {data.website?.status === "PUBLISHED" ? (
-            <a
-              className="min-h-11 inline-flex items-center underline"
-              target="_blank"
-              rel="noopener noreferrer"
-              href={data.website.publicPath}
-            >
-              {ui("View live website")}
-            </a>
-          ) : (
-            <ViewSite />
-          )}
-        </div>
-      </section>
+          ),
+        )}
+      </div>
+      <div id="help" className="cluster scroll-mt-24 text-sm">
+        <LifeBuoy size={18} />
+        <Link className="font-semibold underline" href={base + "/help"}>
+          {ui("Help & Support")} ↗
+        </Link>
+        {ticket ? (
+          <>
+            <strong>
+              {ticket.state === "OPEN"
+                ? t("Guidance requested", "मदद माँगी गई")
+                : ticket.state === "ASSIGNED"
+                  ? t("Advisor assigned", "सलाहकार नियुक्त")
+                  : t("Guidance available", "सुझाव मिला")}
+            </strong>
+            <Link href={base + "/" + (ticket.answer ?? "help")}>
+              {t("View next step", "अगला चरण देखें")} ↗
+            </Link>
+          </>
+        ) : (
+          <Link href={base + "/help#request"}>
+            {t("Request setup guidance", "सेटअप के लिए मदद लें")} ↗
+          </Link>
+        )}
+      </div>
+      <details className="surface" open={data.setup.percentage < 100}>
+        <summary>
+          {ui("Pharmacy setup")} · {data.setup.completed}/{data.setup.total}
+        </summary>
+        <Progress setup={data.setup} />
+      </details>
       <div className="cluster">
         <div className="segments">
           {[
@@ -341,7 +495,26 @@ function Overview() {
       <Widgets key={base + profile.id} scope={base + profile.id}>
         {[
           [ui("Medicines"), a.count, inv],
-          [t("Available now", "अभी उपलब्ध"), a.inStock + a.low, inv],
+          [
+            t("Active licences · declared", "सक्रिय लाइसेंस · घोषित"),
+            data.summary.licences.active ?? 0,
+            base + "/licences",
+          ],
+          [
+            ui("Pharmacists"),
+            data.summary.pharmacists.total,
+            base + "/pharmacists",
+          ],
+          [
+            t("Alert categories", "चेतावनी श्रेणियाँ"),
+            issues.length,
+            base + "#alerts",
+          ],
+          [
+            t("Available now", "अभी उपलब्ध"),
+            a.inStock + a.low + (a.reportedAvailable ?? 0),
+            inv,
+          ],
           [ui("Low stock"), a.low, inv + "?filter=LOW_STOCK"],
           [ui("Expiring soon"), a.soon, inv + "?filter=soon"],
         ]
@@ -366,58 +539,104 @@ function Overview() {
             </Link>
           ))}
       </Widgets>
-      {!a.count && (
-        <div className="surface cluster">
-          <p className="mr-auto">
-            {t(
-              "Your inventory is empty. Add a medicine to start tracking stock.",
-              "स्टॉक देखने के लिए पहली दवा जोड़ें।",
-            )}
-          </p>
-          {add}
-        </div>
-      )}
       <div className="duo">
-        {(show("traffic") || show("qr")) && (
-          <section className="surface">
-            <div className="cluster">
-              <h2 className="mr-auto">
-                {chartQr ? ui("QR visits") : ui("Website visits")}
-              </h2>
-              {show("traffic") && show("qr") && (
-                <div className="segments">
-                  {[false, true].map((x) => (
-                    <button
-                      key={String(x)}
-                      aria-pressed={qr === x}
-                      onClick={() => setQr(x)}
-                    >
-                      {x ? "QR" : t("All", "सभी")}
-                    </button>
-                  ))}
-                </div>
-              )}
+        <section className="surface">
+          <h2>
+            <Link href={base + "/activity"}>
+              {ui("Recent Changes")} · {ui("View all")} ↗
+            </Link>
+          </h2>
+          {data.recentActivity.slice(0, 4).map((r, i) => (
+            <div className="event" key={i}>
+              <Activity size={16} />
+              {ui(r.description)}
+              <small>{stamp(new Date(r.at), true)}</small>
             </div>
-            <small>
-              {from} — {to} · IST
-            </small>
-            {h ? (
-              <Chart
-                reduce={reduce}
-                key={String(chartQr) + from + to}
-                rows={h.daily}
-                fields={
-                  chartQr
-                    ? { qr: ui("QR visits") }
-                    : { visits: ui("Website visits") }
-                }
-                mode={chartQr ? "line" : "area"}
-              />
-            ) : (
-              history.pending
-            )}
-          </section>
-        )}
+          ))}
+          {!data.recentActivity.length && ui("No records found")}
+        </section>
+        <section id="alerts" className="surface scroll-mt-24">
+          <h2>
+            <TriangleAlert className="inline text-amber-600" size={19} />{" "}
+            {t("Priority alerts", "प्राथमिक चेतावनियाँ")}
+          </h2>
+          <AnimatePresence initial={false} mode="sync">
+            {issues
+              .filter(
+                ([, , path]) =>
+                  path.startsWith("inventory") || path.startsWith("licences"),
+              )
+              .map(([label, n, path]) => (
+                <Reminder
+                  key={path}
+                  href={base + "/" + path}
+                  label={label}
+                  count={n ?? 0}
+                />
+              ))}
+          </AnimatePresence>
+          {issues
+            .filter(
+              ([, , path]) =>
+                !path.startsWith("inventory") && !path.startsWith("licences"),
+            )
+            .map(([label, n, path]) => (
+              <Link className="event" key={path} href={base + "/" + path}>
+                {label}
+                <b className="ml-auto">{n}</b>
+                <ArrowUpRight size={16} />
+              </Link>
+            ))}
+          {!c && <Link href={base + "/compliance"}>{ui("Not assessed")}</Link>}
+          {!publish.value
+            ? publish.pending
+            : !issues.length &&
+              c &&
+              t("No priority alerts", "कोई प्राथमिक चेतावनी नहीं")}
+        </section>
+      </div>
+      <div className="duo">
+        {(show("traffic") || show("qr")) &&
+          (!h || h.daily.some((day) => day.visits || day.qr)) && (
+            <section className="surface">
+              <div className="cluster">
+                <h2 className="mr-auto">
+                  {chartQr ? ui("QR visits") : ui("Website visits")}
+                </h2>
+                {show("traffic") && show("qr") && (
+                  <div className="segments">
+                    {[false, true].map((x) => (
+                      <button
+                        key={String(x)}
+                        aria-pressed={qr === x}
+                        onClick={() => setQr(x)}
+                      >
+                        {x ? "QR" : t("All", "सभी")}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <small>
+                {from} — {to} · IST
+              </small>
+              {h ? (
+                <Chart
+                  reduce={reduce}
+                  key={String(chartQr) + from + to}
+                  rows={h.daily}
+                  fields={
+                    chartQr
+                      ? { qr: ui("QR visits") }
+                      : { visits: ui("Website visits") }
+                  }
+                  mode={chartQr ? "line" : "area"}
+                />
+              ) : (
+                history.pending
+              )}
+            </section>
+          )}
         {!!a.count && show("stock") && (
           <section className="surface">
             <h2>{t("Availability now", "वर्तमान उपलब्धता")}</h2>
@@ -427,6 +646,21 @@ function Overview() {
                 mode="donut"
                 fields={{ value: ui("Medicines") }}
                 rows={[
+                  {
+                    name: ui("Reported available"),
+                    value: a.reportedAvailable ?? 0,
+                    href: inv + "?filter=REPORTED_AVAILABLE",
+                  },
+                  {
+                    name: ui("Reported unavailable"),
+                    value: a.reportedUnavailable ?? 0,
+                    href: inv + "?filter=REPORTED_UNAVAILABLE",
+                  },
+                  {
+                    name: ui("Not recently confirmed"),
+                    value: a.staleListings ?? 0,
+                    href: inv + "?filter=NOT_RECENTLY_CONFIRMED",
+                  },
                   {
                     name: ui("In stock"),
                     value: a.inStock,
@@ -454,27 +688,29 @@ function Overview() {
             )}
           </section>
         )}
-        {!!a.count && show("movement") && (
-          <section className="surface">
-            <h2>{t("Stock movement", "स्टॉक में बदलाव")}</h2>
-            <small>
-              {from} — {to} · IST
-            </small>
-            {h ? (
-              <Chart
-                reduce={reduce}
-                mode="bars"
-                fields={{
-                  added: t("Added", "जोड़ा"),
-                  deducted: t("Deducted", "घटाया"),
-                }}
-                rows={h.daily}
-              />
-            ) : (
-              history.pending
-            )}
-          </section>
-        )}
+        {!!a.count &&
+          show("movement") &&
+          (!h || h.daily.some((day) => day.added || day.deducted)) && (
+            <section className="surface">
+              <h2>{t("Stock movement", "स्टॉक में बदलाव")}</h2>
+              <small>
+                {from} — {to} · IST
+              </small>
+              {h ? (
+                <Chart
+                  reduce={reduce}
+                  mode="bars"
+                  fields={{
+                    added: t("Added", "जोड़ा"),
+                    deducted: t("Deducted", "घटाया"),
+                  }}
+                  rows={h.daily}
+                />
+              ) : (
+                history.pending
+              )}
+            </section>
+          )}
         {show("readiness") && (
           <section className="surface">
             <h2>
@@ -519,40 +755,6 @@ function Overview() {
             </details>
           </section>
         )}
-      </div>
-      <div className="duo">
-        <section className="surface">
-          <h2>
-            <Link href={base + "/activity"}>{ui("Recent activity")} ↗</Link>
-          </h2>
-          {data.recentActivity.map((r, i) => (
-            <div className="event" key={i}>
-              <Activity size={16} />
-              {ui(r.description)}
-              <small>{stamp(new Date(r.at), true)}</small>
-            </div>
-          ))}
-          {!data.recentActivity.length && ui("No records found")}
-        </section>
-        <section className="surface">
-          <h2>
-            <TriangleAlert className="inline text-amber-600" size={19} />{" "}
-            {t("Priority alerts", "प्राथमिक चेतावनियाँ")}
-          </h2>
-          {issues.map(([label, n, path]) => (
-            <Link key={path} className="event" href={base + "/" + path}>
-              {label}
-              <b className="ml-auto">{n}</b>
-              <ArrowUpRight size={16} />
-            </Link>
-          ))}
-          {!c && <Link href={base + "/compliance"}>{ui("Not assessed")}</Link>}
-          {!publish.value
-            ? publish.pending
-            : !issues.length &&
-              c &&
-              t("No priority alerts", "कोई प्राथमिक चेतावनी नहीं")}
-        </section>
       </div>
       {!!a.low && (
         <section className="surface">
@@ -656,12 +858,6 @@ function Overview() {
           )}
         </details>
       )}
-      <details className="surface" open={data.setup.percentage < 100}>
-        <summary>
-          {ui("Pharmacy setup")} · {data.setup.completed}/{data.setup.total}
-        </summary>
-        <Progress setup={data.setup} />
-      </details>
     </div>
   );
 }

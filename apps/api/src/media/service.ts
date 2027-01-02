@@ -427,12 +427,29 @@ export class Media implements OnModuleInit, OnModuleDestroy {
       ]);
     });
   }
-  async download(o: Owner, kind: Parent, id: string, mediaId: string) {
+  async download(
+    o: Owner,
+    kind: Parent,
+    id: string,
+    mediaId: string,
+    credential = false,
+  ) {
     const scope = await this.linked(o, kind, id);
     const asset = await this.db.assets
       .findOne({ ...scope, _id: objectId(mediaId), phase: "ATTACHED" })
       .select("key bytes mime slot");
-    if (!asset) throw new NotFoundException();
+    if (
+      !asset ||
+      (credential &&
+        !(
+          kind === "licences"
+            ? ["certificate", "renewal"]
+            : kind === "pharmacists"
+              ? ["registration", "qualification", "renewal"]
+              : []
+        ).includes(asset.slot))
+    )
+      throw new NotFoundException();
     const data = await this.cloud.get(asset.key, asset.bytes).catch(() => {
       throw new ServiceUnavailableException();
     });

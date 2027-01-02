@@ -70,7 +70,7 @@ export function Status({ item }: { item: InventoryItem }) {
     <span
       className={
         "inline-block rounded-lg px-2 py-1 font-semibold text-xs " +
-        (item.status === "IN_STOCK"
+        (item.status === "IN_STOCK" || item.status === "REPORTED_AVAILABLE"
           ? "bg-emerald-100 text-emerald-900"
           : item.status === "LOW_STOCK"
             ? "bg-amber-100 text-amber-900"
@@ -261,7 +261,7 @@ function Actions({
   const grants = useOwner().data.permissions;
   const ui = useCopy();
 
-  if (!grants?.includes("adjust")) return null;
+  if (item.availabilityOnly || !grants?.includes("adjust")) return null;
   return (
     <div className="flex flex-wrap gap-1">
       {[
@@ -411,21 +411,31 @@ export function Details({
           <p>
             {m.generic} · {m.manufacturer} · {pack(m)}
           </p>
-          <p className="text-lg font-bold">
-            {india.number(item.available)} {ui("available /")}{" "}
-            {india.number(item.onHand)} {ui("on hand")}
-          </p>
-          <p>
-            {india.number(item.damaged)} {ui("damaged ·")}{" "}
-            {india.number(item.quarantined)} {ui("quarantined ·")} {item.soon}{" "}
-            {ui("expiring batches ·")} {item.expired} {ui("expired batches")}
-          </p>
-          <p>
-            {ui("Low at")} {india.number(item.threshold)} ·{" "}
-            {item.location || ui("Location unset")} ·{" "}
-            {item.visible ? ui("Public") : ui("Hidden")} ·{" "}
-            {item.tracked ? ui("By batch") : ui("Untracked")}
-          </p>
+          {item.availabilityOnly ? (
+            <p>
+              {ui("Availability only")} ·{" "}
+              {item.visible ? ui("Public") : ui("Hidden")}
+            </p>
+          ) : (
+            <>
+              <p className="text-lg font-bold">
+                {india.number(item.available)} {ui("available /")}{" "}
+                {india.number(item.onHand)} {ui("on hand")}
+              </p>
+              <p>
+                {india.number(item.damaged)} {ui("damaged ·")}{" "}
+                {india.number(item.quarantined)} {ui("quarantined ·")}{" "}
+                {item.soon} {ui("expiring batches ·")} {item.expired}{" "}
+                {ui("expired batches")}
+              </p>
+              <p>
+                {ui("Low at")} {india.number(item.threshold)} ·{" "}
+                {item.location || ui("Location unset")} ·{" "}
+                {item.visible ? ui("Public") : ui("Hidden")} ·{" "}
+                {item.tracked ? ui("By batch") : ui("Untracked")}
+              </p>
+            </>
+          )}
           <p>
             {ui("MRP")} {india.currency(item.mrp)} {ui("· Purchase")}{" "}
             {india.currency(item.purchase)} {ui("· Hospital")}{" "}

@@ -38,6 +38,7 @@ export interface WebRecord {
 }
 export interface PharmacySite {
   viewTicket?: string;
+  audienceTicket?: string;
   name: string;
   publication?: import("./studio").Draft;
   slug: string;

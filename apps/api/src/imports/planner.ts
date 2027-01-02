@@ -79,7 +79,7 @@ export class Planner {
     const month = /^(0?[1-9]|1[012])[/-](\d{4})$/.exec(v.expiry ?? "");
     if (month) v.expiry = month[2] + "-" + month[1].padStart(2, "0");
     const scope = o.scope,
-      create = mode === "CREATE",
+      create = mode === "CREATE" || mode === "LISTING",
       update = mode === "UPDATE";
     const name = v.name || v.brand;
     if (!name && !v.sku) fail("name", "Provide a name or SKU.");
@@ -176,6 +176,44 @@ export class Planner {
         },
       };
     }
+    if (mode === "LISTING") {
+      if (
+        [
+          "quantity",
+          "unit",
+          "number",
+          "received",
+          "expiry",
+          "purchase",
+          "mrp",
+          "ptr",
+          "ptc",
+        ].some((k) => v[k])
+      )
+        fail("quantity", "Remove stock columns for availability listings.");
+      return {
+        keys: [base],
+        snapshot: hash([...snapshot, med]),
+        proposal: "Availability only · " + med.name,
+        run: async () => {
+          const saved = await this.catalogue.save(o, med);
+          await this.inventory.add(o, {
+            medicineId: saved.id,
+            availabilityOnly: true,
+            tracked: false,
+            threshold: 0,
+            warningDays: 30,
+            visible: false,
+            mrp: null,
+            purchase: null,
+            hospital: null,
+            ptr: null,
+            ptc: null,
+          });
+        },
+      };
+    }
+    if (item?.availabilityOnly) fail("quantity", "Availability only");
     const tracked = create ? !!v.number : !!item?.tracked;
     if (
       !create &&

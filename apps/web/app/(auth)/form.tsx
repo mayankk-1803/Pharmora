@@ -2,8 +2,13 @@
 import { message as friendly, explanation } from "../errors";
 import { captureSuccess } from "@/app/burst";
 
-import { SuccessTick, shakeOnError, AnimatedButton } from "@/app/action-motion";
-import { flushSync } from "react-dom";
+import {
+  useSuccess,
+  showTick,
+  shakeOnError,
+  AnimatedButton,
+} from "@/app/action-motion";
+import { redirectAfterAction } from "../transitions";
 import { gsap } from "gsap";
 import { useEntrance, RevealText } from "../motion";
 import { useIndia, useCopy } from "@/i18n/copy";
@@ -91,16 +96,18 @@ export function Form({ mode }: { mode: Mode }) {
 function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
   const ui = useCopy(),
     { hindi } = useIndia();
-  const [signedIn, confirmSignIn] = useState(false);
+  const [completed, setCompleted] = useState(false);
   const [pendingEmail, requireEmail] = useState(""),
     [sending, send] = useState(false),
     [sent, mark] = useState("");
+  const resendTick = useSuccess();
   async function resendLogin() {
     if (!pendingEmail || sending) return;
     send(true);
     setMessage("");
     try {
       await api("resend-verification", "POST", { email: pendingEmail }, false);
+      await resendTick.complete();
       mark(pendingEmail);
     } catch (e) {
       setMessage(friendly(e));
@@ -195,6 +202,7 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(schema) });
   const submit = async (values: Record<string, string>) => {
+    if (completed) return;
     setMessage("");
     requireEmail("");
     mark("");
@@ -202,6 +210,7 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
     if (!body.phoneNumber) delete body.phoneNumber;
     if (["verify-email", "reset-password"].includes(mode)) {
       if (!token.current) {
+        shakeOnError(form.current);
         setMessage(explanation("LINK"));
         return;
       }
@@ -209,6 +218,10 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
     }
     try {
       const user = await api(mode, "POST", body, mode === "change-password");
+      if (!form.current?.isConnected) return;
+      setCompleted(true);
+      await showTick();
+      if (!form.current?.isConnected) return;
       if (login) {
         try {
           sessionStorage.setItem(
@@ -219,19 +232,22 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
           /* Optional navigation preference. */
         }
         const target = destination(user);
-        flushSync(() => confirmSignIn(true));
-        location.replace(target);
+        redirectAfterAction(
+          form.current?.querySelector("[data-pop=auth]") ?? null,
+          target,
+        );
         return;
       }
       if (mode === "change-password") {
-        location.replace("/login");
+        redirectAfterAction(form.current, "/login");
         return;
       }
       if (mode === "verify-email" || mode === "reset-password")
         captureSuccess(document.querySelector("[data-pop=auth]"))();
       finish(true);
     } catch (e) {
-      confirmSignIn(false);
+      setCompleted(false);
+
       if (login && e instanceof VerificationRequired) {
         requireEmail(values.email);
         return;
@@ -254,11 +270,7 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
   if (done)
     return (
       <div role="status" className="auth-result">
-        {["verify-email", "reset-password"].includes(mode) ? (
-          <span className="auth-check">
-            <SuccessTick size={44} />
-          </span>
-        ) : (
+        {!["verify-email", "reset-password"].includes(mode) && (
           <Mail size={38} className="mb-5 text-secondary" />
         )}
         <h1 className="font-bold text-3xl mb-4">
@@ -412,15 +424,18 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
                     ? "साइन इन करने से पहले अपने ईमेल की पुष्टि करें।"
                     : "Verify your email before signing in. Open the link in your inbox or request a new one."}
                 </p>
-                <button
+                <AnimatedButton
+                  plain
+                  success={resendTick.success}
+                  busy={sending && !resendTick.success}
                   type="button"
                   className={link}
                   onClick={() => void resendLogin()}
-                  aria-busy={sending}
+
                   disabled={sending || isSubmitting}
                 >
                   {hindi ? "पुष्टि ईमेल फिर भेजें" : "Resend verification email"}
-                </button>
+                </AnimatedButton>
               </>
             )}
           </div>
@@ -440,10 +455,10 @@ function Fields({ mode, resend }: { mode: Mode; resend: () => void }) {
         <AnimatedButton
           data-pop="auth"
           data-liquid={registering ? "full" : "subtle"}
-          success={signedIn}
+          success={completed}
           className="w-full"
-          busy={isSubmitting && !signedIn}
-          disabled={signedIn || isSubmitting || sending}
+          busy={isSubmitting && !completed}
+          disabled={completed || isSubmitting || sending}
         >
           {ui(action)}
           <ArrowRight size={17} />

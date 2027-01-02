@@ -1,4 +1,5 @@
 "use client";
+import { AnimatedButton, useSuccess } from "@/app/action-motion";
 import { Medicines } from "./medicines";
 import Image from "next/image";
 import { BadgeCheck, EyeOff } from "lucide-react";
@@ -48,12 +49,14 @@ function Switch({
   );
 }
 function Business({
+  tick,
   initial,
   save,
   busy,
 }: {
+  tick: ReturnType<typeof useSuccess> & { pending: boolean };
   initial: DisplaySettings;
-  save: (body: object) => Promise<boolean>;
+  save: (body: object, inline?: boolean) => Promise<boolean>;
   busy: boolean;
 }) {
   const ui = useCopy();
@@ -89,20 +92,23 @@ function Business({
       className="grid gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        const persist = () =>
-          save({
-            kind: "profile",
-            version,
-            profileVersion,
-            mediaRevision,
-            about,
-            logo,
-            whatsapp,
-            services: lines(services),
-            servicesHi: servicesHi.split("\n"),
-            facilitiesHi: facilitiesHi.split("\n"),
-            facilities: lines(facilities),
-          });
+        const persist = (inline = false) =>
+          save(
+            {
+              kind: "profile",
+              version,
+              profileVersion,
+              mediaRevision,
+              about,
+              logo,
+              whatsapp,
+              services: lines(services),
+              servicesHi: servicesHi.split("\n"),
+              facilitiesHi: facilitiesHi.split("\n"),
+              facilities: lines(facilities),
+            },
+            inline,
+          );
         if (
           (about && !initial.about) ||
           (logo && !initial.logo) ||
@@ -112,7 +118,7 @@ function Business({
             ui("Share the selected business information publicly?"),
             { run: persist },
           );
-        else void persist();
+        else void persist(true);
       }}
     >
       <h3 className="font-bold">{ui("Business details")}</h3>
@@ -190,9 +196,14 @@ function Business({
           />
         </label>
       </div>
-      <Button disabled={busy || !dirty} className="justify-self-start">
+      <AnimatedButton
+        busy={tick.pending && !tick.success}
+        success={tick.success}
+        disabled={busy || !dirty}
+        className="justify-self-start"
+      >
         {ui("Save public information")}
-      </Button>
+      </AnimatedButton>
     </form>
   );
 }
@@ -507,14 +518,20 @@ export function Display({ updated }: { updated: Saved }) {
   const { request, data } = useOwner();
   const { value, pending, reload } =
     useResource<DisplaySettings>("website/display");
+  const tick = useSuccess(),
+    [pendingSave, track] = useState(false);
   const [revision, refresh] = useState(0);
   const [busy, lock] = useState(false),
     [note, tell] = useState("");
-  async function save(body: object) {
+  async function save(body: object, inline = false) {
+    if (busy) return false;
+    track(inline);
     lock(true);
     tell("");
     try {
       await request("website/display", "PATCH", body);
+      if (inline) await tick.complete();
+      track(false);
       notifyMedia(data.pharmacy.adminCode, data.pharmacy.slug);
       tell("Display preferences saved.");
       if ("kind" in body && body.kind === "profile") reload();
@@ -526,6 +543,7 @@ export function Display({ updated }: { updated: Saved }) {
       tell(message(e));
       return false;
     } finally {
+      track(false);
       lock(false);
     }
   }
@@ -554,7 +572,12 @@ export function Display({ updated }: { updated: Saved }) {
       )}
       {value ? (
         <>
-          <Business initial={value} save={save} busy={busy} />
+          <Business
+            tick={{ ...tick, pending: pendingSave }}
+            initial={value}
+            save={save}
+            busy={busy}
+          />
           <p className="text-secondary">
             {ui("Record choices save immediately.")}
           </p>

@@ -1,4 +1,5 @@
 "use client";
+import { AnimatedButton, useSuccess } from "@/app/action-motion";
 import { swashTab } from "@/app/transitions";
 import { useCopy, useIndia } from "@/i18n/copy";
 
@@ -192,6 +193,7 @@ export default function Compliance() {
     view("");
     tell("");
   }
+  const tick = useSuccess();
   async function assess() {
     if (busy) return;
     lock(true);
@@ -202,6 +204,7 @@ export default function Compliance() {
       const r = await request<{ id: string }>("compliance/assess", "POST", {
         idempotencyKey: key.current,
       });
+      await tick.complete();
       key.current = null;
       view(r.id);
       tell("Assessment saved.");
@@ -223,13 +226,15 @@ export default function Compliance() {
           "Readiness updates when you open this page. It is not government certification.",
         )}
       >
-        <Button
+        <AnimatedButton
+          busy={busy && !tick.success}
+          success={tick.success}
           onClick={assess}
           disabled={busy || data.role !== "PHARMACY_OWNER"}
         >
           <ClipboardCheck size={18} />
-          {busy ? ui("Assessing…") : ui("Save readiness report")}
-        </Button>
+          {ui("Save readiness report")}
+        </AnimatedButton>
       </Title>
       {error && <p role="alert">{ui(error)}</p>}
       {notice && <p role="status">{ui(notice)}</p>}

@@ -95,3 +95,16 @@ Choose a mode for bilingual instructions and matching CSV, blank XLSX and sample
 
 Apply approved medicines shows the mode, changes and count in an application dialog. An accepted request alone does not produce a completed-import tick. Short operations wait for COMPLETED. Longer operations return to normal status polling. Inspect partial outcomes before making any further changes. For the existing ten, open the completed import and choose Manage public visibility. Check each item before confirming. No file is required. See [public visibility](PUBLIC_DISPLAY_VISIBILITY.md).
 
+
+
+## Simplified owner experience
+
+LISTING creates private unconfirmed entries from validated medicine rows. Exclude stock, batch and price fields. CREATE, UPDATE, ADD, BATCH and RECONCILE retain separate meanings. Existing duplicate, review and approval checks still apply. Reusable mapping profiles store column indexes and a save timestamp locally by user, pharmacy, import mode, source label and ordered header digest. Loaded mappings still require review. Source labels are manual selections. No vendor connection, automated reconciliation or sync timestamp is implied. Live synchronization requires licensed API access, representative exports, stable external IDs, a chosen stock authority, conflict policy and replay keys.
+
+## Document reading
+
+Smart Import images and scanned PDFs share compact-image enlargement, EXIF orientation, small-angle deskew, contrast enhancement and the bounded second OCR pass with credential reading. Import keeps the tabular word positions and chooses one pass per page. Mixing passes can duplicate stock rows. Excel and CSV parsing, file limits, broad patient-marker rejection, validation, review, approval and inventory safeguards remain unchanged. Native text scanning is limited to credentials because PDF text alone does not reliably preserve import columns.
+
+POST `pharmacies/:adminCode/:kind/:id/media/:mediaId/suggestions` retains audited owner-only access to eligible saved attachments. It uses the shared credential reader. Both new and saved credential forms fill reliable empty fields and preserve existing answers. See [private credential review](MEDIA_STORAGE.md).
+
+Credential parsing screens for patient-specific labels and identifiers and ignores lines containing general patient or prescription terms. This prevents boilerplate from rejecting the entire credential. Sensitive-data detection is heuristic. Never upload patient records, prescriptions or identity documents.

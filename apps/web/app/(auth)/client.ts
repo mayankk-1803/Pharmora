@@ -12,6 +12,7 @@ export { AccessDenied, FieldError } from "../errors";
 import { withFeedback } from "../feedback";
 import { accountChanged } from "@/pwa/drafts";
 export type Profile = {
+  phoneNumber?: string | null;
   platformDestination?: string;
   id: string;
   pharmacies: { name: string; adminCode: string }[];
@@ -45,6 +46,11 @@ type Options = {
   signal?: AbortSignal;
   binary?: boolean;
   onProgress?: (percent: number) => void;
+  onTransferred?: (data: {
+    intent: string;
+    assetId: string;
+    expiresAt: string;
+  }) => void;
 };
 function request(
   path: string,
@@ -81,7 +87,7 @@ function request(
         ])
       : AbortSignal.any([
           session.controller.signal,
-          AbortSignal.timeout(25000),
+          AbortSignal.timeout(path.endsWith("/suggestions") ? 120000 : 25000),
         ]),
   };
   return fetch(url, init).catch((error: unknown) => {
@@ -192,7 +198,11 @@ async function upload(
       repeatOf: options.repeatOf,
     });
     const result = await transfer(ticket, file, signal, options.onProgress);
-    return await post("complete", result);
+    options.onTransferred?.({ ...result, expiresAt: ticket.expiresAt });
+    const completed = await post("complete", result);
+    return path.endsWith("/draft/media/read")
+      ? { ...result, ...completed }
+      : completed;
   } catch (error) {
     if (signal.aborted) throw new UserError("CANCELLED");
     if (error instanceof TypeError || error instanceof DOMException)

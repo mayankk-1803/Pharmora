@@ -90,6 +90,11 @@ export function Interactions() {
         );
         group.style.setProperty("--tab-w", r.width + "px");
       }
+      function resetSlider(group: HTMLElement) {
+        group.removeAttribute("data-slider");
+        for (const name of ["--tab-x", "--tab-y", "--tab-w"])
+          group.style.removeProperty(name);
+      }
       function tabs() {
         for (const [group, el] of groups)
           if (!el.isConnected || !el.matches(selected)) {
@@ -99,13 +104,15 @@ export function Interactions() {
               !group.querySelector(":scope > :is(" + selected + ")")
             ) {
               groups.delete(group);
-              group.removeAttribute("data-slider");
+              resetSlider(group);
             }
           }
         document.querySelectorAll<HTMLElement>(selected).forEach((el) => {
           const group = el.parentElement;
           if (
             !group ||
+            (group.closest(".marketing") &&
+              !group.hasAttribute("data-tabs-ready")) ||
             group.closest("aside,[data-sidebar]") ||
             (group.closest(".workspace,.platform") &&
               !group.closest("[data-site]") &&
@@ -251,6 +258,7 @@ export function Interactions() {
           "aria-current",
           "aria-selected",
           "data-selected",
+          "data-tabs-ready",
         ],
       });
       return () => {
@@ -260,7 +268,7 @@ export function Interactions() {
         size.disconnect();
         clearTimeout(timer);
         active.forEach((t) => t.revert());
-        groups.forEach((_, g) => g.removeAttribute("data-slider"));
+        groups.forEach((_, g) => resetSlider(g));
       };
     });
     return () => mm.revert();

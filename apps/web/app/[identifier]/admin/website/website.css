@@ -1,0 +1,49 @@
+.website-hub .hub-action {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1rem;
+  background: var(--card);
+  border-radius: 1rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+.website-hub .hub-action svg {
+  color: var(--brand);
+  flex-shrink: 0;
+}
+.website-hub .hub-action:is(:hover, :focus-visible):not(:disabled) {
+  transform: scale(1.025);
+  box-shadow: 0 6px 20px #703c8520;
+}
+.website-hub .surface h3:first-child {
+  margin-top: 0;
+}
+@keyframes grow-bar {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (max-width: 480px) {
+  .website-hub .hub-action {
+    flex-direction: column;
+    align-items: start;
+    padding: 0.85rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .website-hub .hub-action {
+    transform: none !important;
+    transition: none;
+  }
+}
+.workspace[data-reduce="true"] .website-hub * {
+  animation: none !important;
+  transition: none !important;
+  transform: none !important;
+}

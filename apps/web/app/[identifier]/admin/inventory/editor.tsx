@@ -8,7 +8,8 @@ import { problemCode, FieldError } from "@/app/errors";
 import { useLocale } from "next-intl";
 import { useCopy } from "@/i18n/copy";
 
-import { useEffect, useRef, useState } from "react";
+import { Catalogue } from "../../assistance";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@pharmora/ui";
 import type {
   Medicine,
@@ -166,13 +167,17 @@ function describe(
       title: "Add to inventory",
       path: "inventory",
       spec: [
-        ["tracked", "Tracking mode *", ["By batch", "Untracked"]],
+        [
+          "tracked",
+          "Tracking mode *",
+          ["By batch", "Untracked", "Availability only"],
+        ],
         ...settings,
       ],
       note:
         e.med.name +
         ui(
-          " · Tracking mode is permanent. Choose Continue below to enter opening stock.",
+          " · Tracking mode is permanent. Availability only never records quantities.",
         ),
       extra: { medicineId: e.med.id },
     };
@@ -304,6 +309,11 @@ export function Editor({
 
   const hi = useLocale() === "hi";
   const { request, data: workspace, base } = useOwner();
+  const lookup = useCallback(
+    <T,>(path: string) => request<T>("dashboard/" + path),
+    [request],
+  );
+  const editedFields = useRef(new Set<string>());
   const prefs = workspace.inventoryDefaults;
   const ref = useRef<HTMLDialogElement>(null);
   const { spec, title, path, note, record, extra } = describe(
@@ -325,11 +335,16 @@ export function Editor({
       edit.kind === "move" ? edit.type : undefined,
     ),
   );
+  const listing =
+    edit.kind === "attach" && values.tracked === "Availability only";
   const canContinue =
-    (edit.kind === "medicine" && !edit.med) ||
-    (workspace.permissions?.includes("adjust") &&
-      (edit.kind === "attach" || (edit.kind === "batch" && !edit.batch)));
-  const [follow, continueWithStock] = useState(false);
+    !listing &&
+    ((edit.kind === "medicine" && !edit.med) ||
+      (workspace.permissions?.includes("adjust") &&
+        (edit.kind === "attach" || (edit.kind === "batch" && !edit.batch))));
+  const [follow, continueWithStock] = useState(
+    edit.kind === "medicine" && !edit.med,
+  );
   const [dirty, mark] = useState(false),
     [busy, lock] = useState(false),
     [error, fail] = useState<unknown>();
@@ -357,7 +372,8 @@ export function Editor({
     dialog.showModal();
     return () => dialog.close();
   }, []);
-  const tick = useSuccess();
+  const tick = useSuccess(),
+    [drafting, setDrafting] = useState(false);
   async function cancel() {
     if (!busy && (!dirty || (await confirmAction(ui("Discard changes?")))))
       close();
@@ -394,10 +410,30 @@ export function Editor({
     )
       return;
     if (busy) return;
+    setDrafting(!!local);
     lock(true);
     fail(undefined);
     try {
-      const data: Record<string, unknown> = { ...payload(values), ...extra };
+      const data: Record<string, unknown> = {
+        ...payload(
+          listing
+            ? { tracked: values.tracked, visible: values.visible }
+            : values,
+        ),
+        ...extra,
+      };
+      if (listing)
+        Object.assign(data, {
+          availabilityOnly: true,
+          threshold: 0,
+          warningDays: 30,
+          location: "",
+          purchase: null,
+          hospital: null,
+          mrp: null,
+          ptc: null,
+          ptr: null,
+        });
       if (record) data.version = record.version;
       if (edit.kind === "move") {
         data.expectedVersion = edit.item.version;
@@ -433,6 +469,7 @@ export function Editor({
               idempotencyKey: retry.current.key,
             },
           });
+          await tick.complete();
           queued();
           return;
         }
@@ -445,7 +482,7 @@ export function Editor({
         data,
       );
       mark(false);
-      tick.mark();
+      await tick.complete();
       if (edit.kind === "medicine" || edit.kind === "settings")
         captureSuccess(document.querySelector('[data-pop="inventory"]'))(
           edit.kind === "medicine" && !record ? "standard" : "subtle",
@@ -489,6 +526,7 @@ export function Editor({
   }
   const shown = spec.filter(
     ([key]) =>
+      (!listing || key === "visible" || key === "tracked") &&
       (key !== "visible" || workspace.role === "PHARMACY_OWNER") &&
       !(
         edit.kind === "medicine" &&
@@ -519,6 +557,7 @@ export function Editor({
         error={error}
         change={(key, v) => {
           mark(true);
+          editedFields.current.add(key);
           const defaults: Record<string, string> = {
             Tablet: "TABLET",
             Capsule: "CAPSULE",
@@ -532,7 +571,11 @@ export function Editor({
           set({
             ...values,
             [key]: v,
-            ...(key === "form" && defaults[v] ? { baseUnit: defaults[v] } : {}),
+            ...(key === "form" &&
+            !editedFields.current.has("baseUnit") &&
+            defaults[v]
+              ? { baseUnit: defaults[v] }
+              : {}),
           });
         }}
       />
@@ -589,11 +632,40 @@ export function Editor({
         <p className="text-secondary">
           {edit.kind === "batch" || edit.kind === "medicine" ? ui(note) : note}
         </p>
+        {edit.kind === "medicine" &&
+          !edit.med &&
+          workspace.role === "PHARMACY_OWNER" && (
+            <Catalogue
+              call={lookup}
+              pick={(product) => {
+                mark(true);
+                set({
+                  ...initial(spec),
+                  ...Object.fromEntries(
+                    Object.entries(values).filter(([key]) =>
+                      editedFields.current.has(key),
+                    ),
+                  ),
+                  ...Object.fromEntries(
+                    Object.entries(product)
+                      .filter(
+                        ([k, v]) =>
+                          k in values &&
+                          v != null &&
+                          v !== "" &&
+                          !editedFields.current.has(k),
+                      )
+                      .map(([k, v]) => [k, String(v ?? "")]),
+                  ),
+                });
+              }}
+            />
+          )}
         {renderFields(essential)}
         {optional.length > 0 && (
           <details className="rounded-xl bg-muted p-3">
             <summary className="cursor-pointer font-semibold py-2">
-              {ui("Advanced details (optional)")}
+              {ui("Additional details (optional)")}
             </summary>
             {renderFields(optional)}
           </details>
@@ -669,14 +741,16 @@ export function Editor({
             {ui("Cancel")}
           </Button>
           {vault && m && (
-            <Button
+            <AnimatedButton
+              busy={drafting && busy && !tick.success}
+              success={drafting && tick.success}
               variant="ghost"
               type="button"
               disabled={busy}
               onClick={() => void submit(Date.now())}
             >
               {ui("Save local draft")}
-            </Button>
+            </AnimatedButton>
           )}
           <AnimatedButton
             data-pop="inventory"
@@ -685,15 +759,15 @@ export function Editor({
                 ? "subtle"
                 : undefined
             }
-            busy={busy && !tick.success}
-            success={tick.success}
+            busy={!drafting && busy && !tick.success}
+            success={!drafting && tick.success}
             disabled={busy || offline}
           >
             {edit.kind === "state"
               ? ui(edit.row.archivedAt ? "Restore" : "Archive")
               : edit.kind === "move"
                 ? ui("Update stock")
-                : follow
+                : follow && canContinue
                   ? ui("Save and continue")
                   : ui("Save")}
           </AnimatedButton>

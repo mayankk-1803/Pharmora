@@ -78,3 +78,10 @@ Verify owner and staff access, cross-tenant denial, draft and hidden records, ex
 The website image editor shows one preview, server visibility state and switch, replacement and removal. Status is refreshed from the API after changes. Private Documents (Optional) opens a compact list. Add Document exposes unused types. Existing attachments can be downloaded, replaced or removed. Evidence still contributes to Pharmacy Readiness. The optional label describes the upload interface, not legal obligations.
 
 An existing reviewed legacy image can be previewed and withdrawn from the saved record. Withdrawal does not promote a private original to a website image. Use the dedicated picker for subsequent publication.
+
+
+## Unified owner workspace
+
+All owners enter the same dashboard. The expanded rail and mobile drawer use the same permission filters. A saved collapsed preference remains valid. Navigation groups stay open. The two medicine destinations select the catalogue and stock views. The document picker links to the two private credential forms and pharmacy logo. Use My Website for the site overview and Publishing for the review workflow. Help & Support contains search, tips, tour, requests and status. A build-time NEXT_PUBLIC_SUPPORT_WHATSAPP value must be an authorized international number with digits only. Omit it to hide the contact.
+
+Registration and verification precede one pharmacy form, followed by slug preview and confirmation. Old draft steps 1–4 resume on the form and 5–6 resume in review. Existing draft validation, revision checks and the onboarding transaction remain authoritative. Registered contact details are copied only on request. Review suggested hours, including individual Monday copies. Address completion uses browser autofill. Business email, district and locality remain required. A blank description falls back to name, locality and city. The initial preview is illustrative. The real site remains a draft after creation. Choosing help targets the dashboard support card and sends nothing until authorized.

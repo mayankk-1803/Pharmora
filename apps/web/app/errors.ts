@@ -81,6 +81,30 @@ const copy = {
     "Your file exceeds the upload size limit. Choose a smaller file.",
     "फ़ाइल बहुत बड़ी है। छोटी फ़ाइल चुनें।",
   ],
+  SCAN_DAMAGED: [
+    "This document is damaged or unsupported. Choose an intact image or a PDF of up to five pages.",
+    "फ़ाइल खराब या असमर्थित है। सही चित्र या पाँच पृष्ठ तक की PDF चुनें।",
+  ],
+  SCAN_RETRIEVAL: [
+    "Could not retrieve the private file. Retry the scan.",
+    "निजी फ़ाइल नहीं मिल सकी। फिर स्कैन करें।",
+  ],
+  SCAN_INITIALIZATION: [
+    "The text reader could not start. Retry shortly or enter details manually.",
+    "पाठ रीडर शुरू नहीं हुआ। थोड़ी देर में फिर कोशिश करें या विवरण खुद भरें।",
+  ],
+  SCAN_PROCESSING: [
+    "Background reading was interrupted. Retry the scan or enter details manually.",
+    "दस्तावेज़ पढ़ना रुक गया। फिर स्कैन करें या विवरण खुद भरें।",
+  ],
+  SCAN_UNREADABLE: [
+    "No readable text found. Use a well-lit, upright copy or enter details manually.",
+    "पाठ पढ़ नहीं पाए। साफ़ और सीधी प्रति चुनें या विवरण खुद भरें।",
+  ],
+  SCAN_SENSITIVE: [
+    "Possible patient information detected. Replace this file with a credential only.",
+    "संभावित मरीज़ जानकारी मिली। केवल प्रमाणपत्र की फ़ाइल चुनें।",
+  ],
   FILE_TYPE: [
     "This file format is not supported. Choose a supported file.",
     "यह फ़ाइल प्रारूप समर्थित नहीं है। दूसरी फ़ाइल चुनें।",

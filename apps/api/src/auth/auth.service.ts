@@ -289,7 +289,7 @@ export class AuthService {
           ...recentActivity(now.getTime()),
         },
         { $max: { lastActivityAt: now } },
-        { new: true },
+        { returnDocument: "after" },
       )
       .select("sessionFamilyId lastActivityAt createdAt expiresAt")
       .lean();

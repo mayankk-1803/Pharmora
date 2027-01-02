@@ -415,7 +415,15 @@ function Medicine({
           <small>{m.manufacturer}</small>
         </div>
         <span className={styles.status} data-stock={m.status}>
-          {ui(m.status.replaceAll("_", " "))}
+          {ui(
+            m.status
+              .replaceAll("_", " ")
+              .toLowerCase()
+              .replace(/^./, (c) => c.toUpperCase()),
+          ) +
+            (/^(REPORTED_|NOT_RECENTLY)/.test(m.status)
+              ? " · " + ui("Confirm directly with the pharmacy")
+              : "")}
         </span>
       </div>
     </>
@@ -447,7 +455,15 @@ function Medicine({
           </p>
         </div>
         <span className={styles.status} data-stock={m.status}>
-          {ui(m.status.replaceAll("_", " "))}
+          {ui(
+            m.status
+              .replaceAll("_", " ")
+              .toLowerCase()
+              .replace(/^./, (c) => c.toUpperCase()),
+          ) +
+            (/^(REPORTED_|NOT_RECENTLY)/.test(m.status)
+              ? " · " + ui("Confirm directly with the pharmacy")
+              : "")}
         </span>
       </section>
       {m.photo && <Zoom src={m.photo} label={m.name} />}
@@ -476,7 +492,18 @@ function Medicine({
         </h4>
         <Facts
           rows={[
-            [t("Availability", "उपलब्धता"), ui(m.status.replaceAll("_", " "))],
+            [
+              t("Availability", "उपलब्धता"),
+              ui(
+                m.status
+                  .replaceAll("_", " ")
+                  .toLowerCase()
+                  .replace(/^./, (c) => c.toUpperCase()),
+              ) +
+                (/^(REPORTED_|NOT_RECENTLY)/.test(m.status)
+                  ? " · " + ui("Confirm directly with the pharmacy")
+                  : ""),
+            ],
             [
               t("Last stock update", "स्टॉक का अंतिम अपडेट"),
               m.lastUpdate ? india.date(m.lastUpdate) + " IST" : null,

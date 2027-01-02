@@ -19,6 +19,8 @@ export function SuccessTick({ size = 20 }: { size?: number }) {
     </svg>
   );
 }
+export const showTick = () =>
+  new Promise<void>((resolve) => window.setTimeout(resolve, 900));
 export function useSuccess() {
   const [success, set] = useState(false);
   const timer = useRef<number | undefined>(undefined);
@@ -30,7 +32,35 @@ export function useSuccess() {
   function mark(value = true) {
     set(value);
   }
-  return { success, mark };
+  return {
+    success,
+    mark,
+    async complete() {
+      mark();
+      await showTick();
+    },
+  };
+}
+// Only the initiating control in a repeated list receives feedback.
+export function useActionGroup() {
+  const [current, select] = useState("");
+  const tick = useSuccess();
+  return {
+    begin(key: string) {
+      tick.mark(false);
+      select(key);
+    },
+    end() {
+      select("");
+    },
+    complete: tick.complete,
+    props(key: string) {
+      return {
+        busy: current === key && !tick.success,
+        success: current === key && tick.success,
+      };
+    },
+  };
 }
 export function AnimatedButton({
   success,
@@ -43,17 +73,56 @@ export function AnimatedButton({
   success: boolean;
   busy: boolean;
   plain?: boolean;
-  variant?: "ghost";
+  variant?: "ghost" | "default";
 }) {
+  const button = useRef<HTMLButtonElement>(null);
+  const active = busy || success;
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    const el = button.current;
+    if (
+      wasBusy.current &&
+      !active &&
+      el &&
+      (el.form ?? el.closest("dialog,section,main"))?.querySelector(
+        "[role=alert]:not(:empty),[aria-invalid=true]",
+      )
+    )
+      shakeOnError(el);
+    wasBusy.current = busy;
+  }, [busy, active]);
+  useEffect(() => {
+    const el = button.current;
+    if (!el || !active) return;
+    const measure = () =>
+      el.style.setProperty(
+        "--action-radius",
+        Math.min(el.offsetWidth, el.offsetHeight) / 2 + "px",
+      );
+    measure();
+    if (!window.ResizeObserver) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [active]);
   const Root = plain ? "button" : Button;
   return (
     <Root
       {...props}
+      ref={button}
       aria-busy={busy}
-      disabled={disabled || busy}
+      disabled={disabled || active}
       data-action-state={busy ? "busy" : success ? "success" : "idle"}
     >
       <span className="action-label">{children}</span>
+      <span className="sr-only" role="status" aria-live="polite">
+        {success && !busy
+          ? typeof document !== "undefined" &&
+            document.documentElement.lang === "hi"
+            ? "पूरा हुआ"
+            : "Completed"
+          : ""}
+      </span>
       {busy ? (
         <span aria-hidden className="action-spinner" />
       ) : success ? (
@@ -91,6 +160,7 @@ export function CopyButton({
           mark();
           onCopied();
         } catch {
+          shakeOnError(document.activeElement);
           onFailure();
         } finally {
           set(false);

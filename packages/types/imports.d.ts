@@ -1,4 +1,5 @@
-export type Mode = "CREATE" | "UPDATE" | "ADD" | "BATCH" | "RECONCILE";
+export type Mode =
+  "LISTING" | "CREATE" | "UPDATE" | "ADD" | "BATCH" | "RECONCILE";
 export type Values = Record<string, string>;
 export type Mapping = Record<string, number>;
 export interface Line {

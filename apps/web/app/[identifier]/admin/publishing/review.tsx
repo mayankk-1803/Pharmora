@@ -1,4 +1,5 @@
 "use client";
+import { AnimatedButton } from "@/app/action-motion";
 import { useCopy, useIndia } from "@/i18n/copy";
 
 import { useRef, useState } from "react";
@@ -8,7 +9,8 @@ import type { PharmacySite, SitePage } from "@pharmora/types";
 import type { Draft } from "../../../../../../packages/types/studio";
 import { keys, pages, query, type Search } from "../../_site/routes";
 import { Renderer } from "../../_site/renderer";
-import { useResource, control } from "../controls";
+import { CurtainLink as Link } from "@/app/transitions";
+import { useOwner, useResource, control } from "../controls";
 
 export type Summary = {
   slug: string;
@@ -28,7 +30,7 @@ type Check = {
   required: boolean;
   hint: string;
 };
-type Assessment = {
+export type Assessment = {
   checks: Check[];
   ready: boolean;
   revision: number;
@@ -46,6 +48,8 @@ export type Ask = (
   body?: object,
 ) => void;
 type Props = {
+  compact?: boolean;
+  published?: boolean;
   summary: Summary;
   source: string;
   ask: Ask;
@@ -64,6 +68,8 @@ export function Review(props: Props) {
   );
 }
 function Panel({
+  compact,
+  published,
   summary,
   source,
   assessment: a,
@@ -73,6 +79,8 @@ function Panel({
 }: Props & { assessment: Assessment }) {
   const ui = useCopy();
   const india = useIndia();
+  const { base } = useOwner();
+  const [consent, agree] = useState(false);
 
   const modal = useRef<HTMLDialogElement>(null);
   const [opened, show] = useState(false);
@@ -105,6 +113,20 @@ function Panel({
     (!history && !!draft && draft.revision !== summary.draftRevision);
   const available = !!draft && !!data.value && !stale;
   function item(c: Check) {
+    const path =
+      c.code === "LICENCE" || c.code === "STAFF"
+        ? "website-preview?display=credentials"
+        : c.code.startsWith("LICENCE")
+          ? "licences"
+          : /^(STAFF|PHARM)/.test(c.code)
+            ? "pharmacists"
+            : /^(THEME|IMAGES)/.test(c.code)
+              ? "appearance"
+              : c.code === "STATUS"
+                ? "publishing"
+                : c.code.startsWith("WEB_") && c.code !== "WEB_BUSINESS"
+                  ? "website-preview"
+                  : "profile";
     const Icon = c.ok ? CheckCircle2 : AlertCircle;
     return (
       <li
@@ -132,7 +154,14 @@ function Panel({
           </span>
           <strong className="font-medium">{ui(c.label)}</strong>
           {!c.ok && (
-            <span className="block mt-1 text-secondary">{ui(c.hint)}</span>
+            <span className="block mt-1 text-secondary">
+              {india.hindi && c.code === "DETAILS"
+                ? "ज़रूरी प्रोफ़ाइल विवरण भरें।"
+                : ui(c.hint)}{" "}
+              <Link className="underline font-bold" href={base + "/" + path}>
+                {india.hindi ? "सुधारें" : "Review"} ↗
+              </Link>
+            </span>
           )}
         </span>
       </li>
@@ -179,6 +208,7 @@ function Panel({
           <Button
             disabled={!available}
             onClick={() => {
+              agree(false);
               show(true);
               modal.current?.showModal();
             }}
@@ -191,6 +221,7 @@ function Panel({
       {stale && (
         <p role="alert">
           {ui("The publication or draft changed. Refresh before reviewing.")}
+          {compact && <Button onClick={clear}>{ui("Refresh")}</Button>}
         </p>
       )}
       {!data.value && data.pending}
@@ -265,6 +296,9 @@ function Panel({
       <dialog
         aria-label={ui("Final website preview")}
         ref={modal}
+        onCancel={(e) => {
+          if (busy) e.preventDefault();
+        }}
         onClose={() => show(false)}
         className="m-auto w-screen h-dvh max-w-none max-h-none open:flex flex-col bg-card text-foreground"
       >
@@ -291,7 +325,11 @@ function Panel({
               </option>
             ))}
           </select>
-          <Button variant="ghost" onClick={() => modal.current?.close()}>
+          <Button
+            disabled={busy}
+            variant="ghost"
+            onClick={() => modal.current?.close()}
+          >
             <X size={16} />
             {ui("Close")}
           </Button>
@@ -313,12 +351,26 @@ function Panel({
           )}
         </div>
         {!a.current && (
-          <div className="p-3 border-t flex justify-end">
-            <Button
+          <div className="p-3 border-t flex flex-wrap gap-3 justify-end items-center">
+            {compact && (
+              <label className="text-sm flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => agree(e.target.checked)}
+                />
+                {india.hindi
+                  ? "मैंने सार्वजनिक जानकारी और चित्रों की समीक्षा की है और प्रकाशन की अनुमति देता हूँ।"
+                  : "I reviewed the public information and images and approve publication."}
+              </label>
+            )}
+            <AnimatedButton
+              busy={!!compact && busy && !published}
+              success={!!published}
               data-liquid={route === "publish" ? "full" : undefined}
-              disabled={!a.ready || !available || busy}
+              disabled={!a.ready || !available || busy || (compact && !consent)}
               onClick={() => {
-                modal.current?.close();
+                if (!compact) modal.current?.close();
                 ask(
                   route,
                   ui(action) + "?",
@@ -331,8 +383,12 @@ function Panel({
                 );
               }}
             >
-              {ui(action)}
-            </Button>
+              {compact && live
+                ? india.hindi
+                  ? "अपडेट प्रकाशित करें"
+                  : "Publish updates"
+                : ui(action)}
+            </AnimatedButton>
           </div>
         )}
       </dialog>

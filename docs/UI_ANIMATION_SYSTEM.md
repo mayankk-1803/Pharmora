@@ -1,5 +1,91 @@
 # Pharmora UI animation system and delivery report
 
+## Smoke navigation, ink theme changes and button feedback
+
+This section supersedes earlier timings and delivery notes below. The change is frontend-only. No package, API, deployment configuration or data changes are needed for these animations.
+
+### Page transitions
+
+Internal links and history traversal between six-digit owner or Super Admin routes skip smoke. Next handles the navigation and existing drawers close normally. The persistent shell keeps the header and navigation visible. The owner route boundary selects the section without the numeric prefix. Platform record lists use table placeholders, while platform settings use a banner and panel. Existing resource and authorization checks determine when placeholders are needed. There is no minimum display time.
+
+Inside the workspace content area, the existing theme-aware skeletons use a soft 2.2-second shimmer. Reduced motion disables it. The smoke timings below apply outside internal admin navigation, including marketing, public pharmacies and authentication. Verify Email shares the landing hero asset `/pharmahero.png` and responsive cover positioning with sign-in and registration.
+
+- `fluid.ts` generates a reusable seamless fractal noise tile. The smoke field warps distance from the actual pointer or keyboard control center. Two moving noise layers control opacity, local density and wisps. The palette comes from dark background and muted tokens mixed with the nearest site's brand. Canvas is bounded to 420 pixels on its long side, or 240 on lower core counts. No WebGL dependency.
+- `transitions.tsx` retains existing link and theme import names for compatibility. The old GSAP disk, directional curtain exit, workspace exclusions, curtain colors and navigation overlay styles are gone. The marketing footer's data-curtain hook belongs to a separate scroll effect.
+- Cover takes 640 ms, then navigation starts. Smoke holds until a route commit, including a loading boundary, then dissipates over 690 ms. Repeated activation during coverage is ignored. A new navigation during reveal releases the previous layer. A seven-second post-dispatch watchdog releases a stalled overlay. History traversal starts covered. Hard auth redirects use the existing document replacement after the tick and smoke cover. Hash links, local preview controls, tabs, ordinary filters and external destinations retain their behavior.
+- The theme switch still calls next-themes once. A 48-frame alpha sheet uses warped noise and ridges to mask the new View Transition snapshot for 870 ms. This reveals the real light or dark page with its configured colors. The previous circular reveal is removed. Unavailable Canvas or View Transitions and reduced motion fall back to normal operations.
+
+### Async actions and notifications
+
+Use `AnimatedButton` with `busy` and `success` based on operation state. Use `useSuccess().mark()` for in-place saves and await `tick.complete()` before replacing the form. `useActionGroup` selects the initiating control in a list. The original label keeps layout space. The clipped button shrinks over 240 ms, with one spinner, then a white stroke and spring on green. Success is held 900 ms before replacement or 1,050 ms in place. English and Hindi announcements accompany completion. On failure, restore the control and preserve the inline validation or server guidance. The existing confirmation dialog continues to own holds and approval actions.
+
+The shared HTTP feedback wrapper no longer generates generic loading or success toasts, including the stored post-login toast. The burst layer only draws decorative particles. Redundant auth, publishing and platform result checks were removed. Direct archive restores use the button. Undo restoration still has a result notification after its toast button disappears. Keep React Toastify for errors, warnings, recovery, undo, informational requests and background jobs. Registration and recovery confirmation mean the request was accepted, without asserting delivery or account existence. A local stock draft acknowledges local storage only. Smart Import confirmation requires observed COMPLETED. Queued or still-processing work returns to the job progress display, and later completion can notify when the inline confirmation is gone.
+
+### Manual evidence and release checks
+
+Frontend TypeScript, changed-file TS/TSX ESLint and Next production build passed. Local browser inspection used the built frontend on loopback with synthetic verification 204 and recovery 503 responses delayed 1.4 seconds and an artificially delayed registration route. The mock also caused an offline banner. No email, database operation, authenticated account or real backend was used. Observed dark smoke from the tapped link, coverage at delayed handoff, history back/forward, theme changes in both directions, single spinner, one green tick, inline verification instructions, failure and retry without a success toast. English and Hindi recovery errors appeared in the submission language. An existing error retains that language after switching locale until resubmission. Sampled authentication layouts at 320, 360, 390, 430, 768, 1152 and 1440 CSS pixels. No horizontal overflow observed. The final additional row actions and transition cleanup received static validation only.
+
+Before rollout, check real devices and slower hardware, OS and workspace motion preferences, screen-reader announcements, customized published sites, owner and platform drawers, profile buttons, multi-step stock writes, upload retries, public-image consent, draft saves, stale publication, rollback, queued/partial/completed imports and background notifications. Confirm no second spinner or toast, restore keyboard focus after closing dialogs and verify service-worker updates. No automated suites run.
+
+### File inventory and selective staging
+
+Created `apps/web/app/fluid.ts`. The other application paths in the following list were edited. No files removed. This checkout already had substantial uncommitted work, including untracked assistance and website files. Review dependencies first. In PowerShell, select only the intended hunks. For a new file already present before this change, stage it in full only if its prerequisite feature is part of the reviewed release. The following assumes no unrelated changes are already staged.
+
+```powershell
+Set-Location 'D:\Pharmora'
+git status --short
+git diff --cached --stat
+$paths = @(
+  'apps/web/app/(auth)/access.css'
+  'apps/web/app/(auth)/form.tsx'
+  'apps/web/app/[identifier]/admin/appearance/page.tsx'
+  'apps/web/app/[identifier]/admin/compliance/page.tsx'
+  'apps/web/app/[identifier]/admin/imports/review.tsx'
+  'apps/web/app/[identifier]/admin/inventory/editor.tsx'
+  'apps/web/app/[identifier]/admin/inventory/page.tsx'
+  'apps/web/app/[identifier]/admin/notifications/inbox.tsx'
+  'apps/web/app/[identifier]/admin/profile/page.tsx'
+  'apps/web/app/[identifier]/admin/publishing/page.tsx'
+  'apps/web/app/[identifier]/admin/publishing/review.tsx'
+  'apps/web/app/[identifier]/admin/qr/page.tsx'
+  'apps/web/app/[identifier]/admin/records.tsx'
+  'apps/web/app/[identifier]/admin/removal.tsx'
+  'apps/web/app/[identifier]/admin/staff/page.tsx'
+  'apps/web/app/[identifier]/admin/uploads.tsx'
+  'apps/web/app/[identifier]/admin/website-preview/display.tsx'
+  'apps/web/app/[identifier]/admin/website-preview/medicines.tsx'
+  'apps/web/app/[identifier]/admin/website/publish.tsx'
+  'apps/web/app/[identifier]/assistance.tsx'
+  'apps/web/app/[identifier]/super-admin/confirm.tsx'
+  'apps/web/app/[identifier]/super-admin/records.tsx'
+  'apps/web/app/account/invitation/page.tsx'
+  'apps/web/app/action-motion.tsx'
+  'apps/web/app/burst.ts'
+  'apps/web/app/confirmation.tsx'
+  'apps/web/app/effects.css'
+  'apps/web/app/effects.ts'
+  'apps/web/app/feedback.tsx'
+  'apps/web/app/fluid.ts'
+  'apps/web/app/globals.css'
+  'apps/web/app/onboarding/wizard.tsx'
+  'apps/web/app/transitions.tsx'
+  'PROJECT_STATUS.md'
+  'docs/UI_ANIMATION_SYSTEM.md'
+)
+git --literal-pathspecs add -N -- $paths
+git --literal-pathspecs add -p -- $paths
+git diff --cached --check
+git diff --cached --stat
+git diff --cached
+git commit -m "Add procedural smoke navigation, ink theme transitions and confirmed action feedback"
+```
+
+### Manual AWS deployment
+
+After verifying the reviewed commit in a clean checkout, push the approved branch and release that commit through the existing Amplify frontend branch. Use the configured apps/web root and existing adapter. For Gen 3 the project build command is `cd ../.. && node apps/web/lib/amplify.mjs --gen3` with .amplify output. For classic Hosting retain the existing root build command `node apps/web/lib/amplify.mjs`. Keep origins and environment variables unchanged. Verify staging before promoting. Roll back by redeploying the preceding frontend artifact. This animation change alone requires no Lightsail, worker, Redis or Atlas deployment. Earlier unpublished feature changes may have separate dependencies. See [Amplify deployment](AWS_AMPLIFY_DEPLOYMENT.md).
+
+## Historical delivery notes
+
 ## Liquid fill and confirmed success
 
 The data-liquid attribute opts existing buttons and links into two SVG-masked crests. Full rises in 850 ms, subtle in 390 ms. Both reverse from their current position and drain in 590 ms. The foreground stays above the masks. Outlines use the local primary token and solid buttons mix it with black. Hover has no navigation timer.
@@ -223,3 +309,12 @@ Homepage medicine summaries use up to eight public records and one detail dialog
 The homepage and Studio use compact portrait and document frames alongside the summary where space permits. About uses contained uploaded imagery and cropped decorative defaults. Detail dialogs preserve their trigger in the document and reverse from the current animation time if interrupted. Image previews use a separate native modal with contain sizing at the initial zoom. Reduced motion skips geometric expansion.
 
 Visibility changes used to hide the owner workspace, clear the Super Admin user and unmount security forms. Browser history restoration also forced reloads. The updated views retain mounted content during ordinary revalidation and reject superseded responses. User-initiated PWA updates, locale changes and explicit retries retain their own reload paths. No browser timing or device results are implied by these source changes.
+
+
+## Simplified owner experience
+
+Existing animation infrastructure and admin curtain exclusions remain in place. Additions include a short navigation and guidance entrance, confirmation ripple on persisted listing changes, autosave activity and checkmark, a miniature assembly after successful onboarding, and a scanning line only while reading a document. CSS uses reduced-motion media queries and draft assembly uses Motion's preference. No new dependency. Verify keyboard, touch, reduced motion and animation continuity on devices before release.
+
+The unified dashboard reuses GSAP for the first card entrance and ExpandingCard for the reversible document chooser. Motion drives the active sidebar marker and disappearing inventory and licence reminders. Setup checks reuse the listing ripple. Credential results trigger staggered field highlights and OCR ticks. The dedicated help page uses the existing guide entrance. Other quick actions retain route navigation. Verify interrupted transitions, screen-reader announcements and motion preferences on devices.
+
+Landing demo and lab slider groups opt into measurement on the animation frame following their own hydration. The shared observer waits for this signal inside marketing markup, observes later selection changes and clears the indicator attributes and measured properties on disposal. The private scanner uses the existing reversible image viewer and reduced-motion scanning line.

@@ -1,4 +1,9 @@
 import {
+  Images,
+  Boxes,
+  LifeBuoy,
+  Eye,
+  Send,
   LayoutDashboard,
   Store,
   FileBadge,
@@ -112,3 +117,61 @@ export function websiteState(status?: string, changed = false) {
   if (status === "SUSPENDED") return "Suspended";
   return status === "UNPUBLISHED" ? "Unpublished" : "Not Published";
 }
+
+export const navigation = [
+  { path: "", label: "Dashboard", icon: LayoutDashboard, group: "Overview" },
+  {
+    path: "profile",
+    label: "Pharmacy Details",
+    icon: Store,
+    group: "Pharmacy management",
+  },
+  { path: "licences", label: "Drug Licences", icon: FileBadge, group: "" },
+  { path: "pharmacists", label: "Pharmacists", icon: Stethoscope, group: "" },
+  { path: "documents", label: "Photos & Documents", icon: Images, group: "" },
+  { path: "staff", label: "My Team", icon: Users, group: "" },
+  {
+    path: "inventory?kind=medicines",
+    label: "My Medicines",
+    icon: Pill,
+    group: "Medicine Management",
+  },
+  { path: "inventory", label: "Inventory Management", icon: Boxes, group: "" },
+  { path: "imports", label: "Upload Medicine List", icon: ScanLine, group: "" },
+  {
+    path: "website",
+    label: "My Website",
+    icon: Globe,
+    group: "Website management",
+  },
+  { path: "appearance", label: "Customize Website", icon: Palette, group: "" },
+  { path: "website-preview", label: "Website Preview", icon: Eye, group: "" },
+  { path: "publishing", label: "Publishing", icon: Send, group: "" },
+  { path: "qr", label: "My QR Code", icon: QrCode, group: "" },
+  {
+    path: "compliance",
+    label: "Pharmacy Health Check",
+    icon: ShieldCheck,
+    group: "Monitoring & Reports",
+  },
+  {
+    path: "notifications",
+    label: "Important Reminders",
+    icon: Bell,
+    group: "",
+  },
+  {
+    path: "analytics",
+    label: "Analytics & Reports",
+    icon: ChartColumn,
+    group: "",
+  },
+  { path: "activity", label: "Recent Changes", icon: History, group: "" },
+  {
+    path: "settings",
+    label: "Settings",
+    icon: Settings,
+    group: "Preferences & Assistance",
+  },
+  { path: "help", label: "Help & Support", icon: LifeBuoy, group: "" },
+];

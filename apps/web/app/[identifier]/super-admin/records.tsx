@@ -3,7 +3,7 @@ import { message } from "@/app/errors";
 import { LoadingLayout } from "@/app/loading-layout";
 
 import { swashTab } from "@/app/transitions";
-import { SuccessTick } from "../../action-motion";
+
 import { Category } from "../_reports/category";
 import { useState, useEffect, type FormEvent } from "react";
 import { Card } from "@pharmora/ui";
@@ -346,7 +346,6 @@ export function Records({
       )}
       {saved && (
         <p className="flex gap-2 items-center" role="status">
-          <SuccessTick />
           {ui("Changes saved.")}
         </p>
       )}

@@ -1,3 +1,5 @@
+import { Assistance } from "../platform/assistance";
+import { Post, Body } from "@nestjs/common";
 import { Permit, Member, type Owner } from "../management/scope";
 import { Insights } from "./insights";
 import { Query } from "@nestjs/common";
@@ -107,9 +109,26 @@ class DashboardDto implements Dashboard {
 @Controller("pharmacies")
 class DashboardController {
   constructor(
+    private assist: Assistance,
     private service: DashboardService,
     private charts: Insights,
   ) {}
+  @Get(":adminCode/dashboard/catalogue")
+  @TenantRoles("PHARMACY_OWNER")
+  catalogue(@Query() q: unknown) {
+    return this.assist.search(q);
+  }
+  @Get(":adminCode/dashboard/assistance")
+  @TenantRoles("PHARMACY_OWNER")
+  history(@Member() o: Owner) {
+    return this.assist.history(o);
+  }
+  @Post(":adminCode/dashboard/assistance") @TenantRoles("PHARMACY_OWNER") help(
+    @Member() o: Owner,
+    @Body() body: unknown,
+  ) {
+    return this.assist.owner(o, body);
+  }
   @Get(":adminCode/dashboard/analytics")
   @ApiQuery({ name: "from", type: String })
   @ApiQuery({ name: "to", type: String })
@@ -151,6 +170,6 @@ class DashboardController {
 @Module({
   imports: [StoreModule, ComplianceModule, InventoryModule, ManagementModule],
   controllers: [DashboardController],
-  providers: [DashboardService, Insights],
+  providers: [Assistance, DashboardService, Insights],
 })
 export class DashboardModule {}

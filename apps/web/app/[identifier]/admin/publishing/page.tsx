@@ -4,7 +4,7 @@ import { captureSuccess } from "@/app/burst";
 
 import { websiteState } from "../sections";
 import { AnimatedButton, useSuccess } from "@/app/action-motion";
-import { CopyButton, SuccessTick } from "@/app/action-motion";
+import { CopyButton } from "@/app/action-motion";
 import { useCopy, useIndia } from "@/i18n/copy";
 
 import { CurtainLink as Link } from "@/app/transitions";
@@ -67,7 +67,6 @@ export default function Publishing() {
             role="status"
             className="flex gap-2 items-center rounded-xl p-3 bg-muted"
           >
-            <SuccessTick />
             {ui(notice)}
           </p>
         )}
@@ -140,7 +139,7 @@ function Dashboard({
         prompt.path === "slug" ? "PATCH" : "POST",
         { ...prompt.body, confirm: true, revision: s.revision },
       );
-      tick.mark();
+      await tick.complete();
       if (prompt.path === "publish")
         captureSuccess(document.querySelector('[data-pop="publishing"]'))(
           "celebration",

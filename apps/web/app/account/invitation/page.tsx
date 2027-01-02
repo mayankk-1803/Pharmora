@@ -1,10 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { api, type Profile } from "../../(auth)/client";
-import { Button } from "@pharmora/ui";
+import { AnimatedButton, useSuccess } from "@/app/action-motion";
+import { redirectAfterAction } from "@/app/transitions";
 import { useIndia } from "@/i18n/copy";
 export default function Invitation() {
-  const { hindi: h } = useIndia(),
+  const tick = useSuccess(),
+    { hindi: h } = useIndia(),
     token = useRef(""),
     [profile, set] = useState<Profile>(),
     [busy, work] = useState(true),
@@ -41,7 +43,7 @@ export default function Invitation() {
     };
   }, []);
   async function accept() {
-    if (!profile) return;
+    if (!profile || busy) return;
     work(true);
     try {
       const r = await api(
@@ -52,7 +54,11 @@ export default function Invitation() {
         profile.id,
       );
       token.current = "";
-      location.replace("/" + r.adminCode + "/admin");
+      await tick.complete();
+      redirectAfterAction(
+        document.querySelector("[data-invite]"),
+        "/" + r.adminCode + "/admin",
+      );
     } catch {
       fail(true);
       work(false);
@@ -70,14 +76,19 @@ export default function Invitation() {
             ? "सही खाते से ईमेल में लिंक दोबारा खोलें या नया आमंत्रण माँगें।"
             : "Reopen the email link with the invited account or ask the owner for a new invitation."}
         </p>
-      ) : busy ? (
+      ) : busy && !profile ? (
         <progress />
       ) : profile ? (
         <>
           <p>{profile.email}</p>
-          <Button onClick={accept}>
+          <AnimatedButton
+            data-invite=""
+            busy={busy && !tick.success}
+            success={tick.success}
+            onClick={accept}
+          >
             {h ? "स्वीकार करें" : "Accept invitation"}
-          </Button>
+          </AnimatedButton>
         </>
       ) : (
         <>

@@ -22,6 +22,10 @@ html[data-wiping]::view-transition-old(root) {
 }
 html[data-wiping]::view-transition-new(root) {
   z-index: 1;
+  mask-image: var(--ink-sheet);
+  mask-size: var(--ink-size);
+  mask-repeat: no-repeat;
+  mask-position: 0 0;
 }
 [data-action-state] {
   position: relative;
@@ -297,7 +301,7 @@ dialog.record-sheet .sheet-body {
   }
 }
 
-.navigation-curtain {
+.navigation-smoke {
   position: fixed;
   inset: 0;
   z-index: 2147483647;
@@ -308,14 +312,10 @@ dialog.record-sheet .sheet-body {
   margin: 0;
   border: 0;
   padding: 0;
-  background: #24172e;
-  opacity: 1;
+  background: transparent;
+  pointer-events: none;
   transition: none;
   animation: none;
-  will-change: clip-path, transform;
-}
-.dark .navigation-curtain {
-  background: #5c2d70;
 }
 
 .marketing .pharmora-brand,
@@ -709,7 +709,7 @@ body .Toastify__toast-container--bottom-right {
     }
   }
   .undo-content button:active svg,
-  .record-restore[aria-busy="true"] svg {
+  .record-restore[aria-busy="true"] .action-label svg {
     animation: reverse-turn 0.55s ease-out;
   }
   @keyframes reverse-turn {
@@ -724,18 +724,62 @@ body .Toastify__toast-container--bottom-right {
     animation-duration: 320ms;
   }
 }
-[data-action-state="success"] {
-  background: #167447 !important;
-  color: white !important;
-}
-[data-action-state] {
+button[data-action-state] {
+  clip-path: inset(-5px round var(--radius));
   transition:
-    background-color 0.45s,
-    color 0.45s;
+    clip-path 240ms var(--settle, ease),
+    background-color 230ms,
+    color 200ms !important;
 }
-[data-action-state="success"]::before,
-[data-action-state="success"]::after {
+button[data-action-state]:is(
+    [data-action-state="busy"],
+    [data-action-state="success"]
+  ) {
+  clip-path: inset(
+    0 max(0px, calc(50% - var(--action-radius, 20px))) round 999px
+  );
+  background: var(--brand) !important;
+  color: white !important;
+  opacity: 1 !important;
+  pointer-events: none;
+}
+button[data-action-state="success"][disabled] {
+  background: #117549 !important;
+  animation: action-spring 420ms ease-out;
+}
+@keyframes action-spring {
+  0% {
+    scale: 0.94;
+  }
+  50% {
+    scale: 1.06;
+  }
+  100% {
+    scale: 1;
+  }
+}
+button[data-action-state]:not([data-action-state="idle"])::before,
+button[data-action-state]:not([data-action-state="idle"])::after {
   visibility: hidden;
+}
+.action-tick svg {
+  width: 100%;
+  height: 100%;
+  color: white;
+}
+@media (prefers-reduced-motion: reduce) {
+  button[data-action-state] {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+[data-reduce="true"]
+  button[data-action-state]
+  :is(.success-path, .action-tick, .action-spinner),
+[data-reduce="true"] button[data-action-state],
+[data-motion="off"] button[data-action-state] {
+  animation: none !important;
+  transition: none !important;
 }
 .pop-layer {
   position: fixed;
@@ -752,8 +796,7 @@ body .Toastify__toast-container--bottom-right {
   padding: 0;
   margin: 0;
 }
-.pop-layer i,
-.pop-layer b {
+.pop-layer i {
   position: absolute;
   pointer-events: none;
 }

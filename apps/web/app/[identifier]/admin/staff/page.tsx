@@ -1,5 +1,6 @@
 "use client";
 import { FieldError, problemCode } from "@/app/errors";
+import { AnimatedButton, useSuccess, shakeOnError } from "@/app/action-motion";
 import { captureSuccess } from "@/app/burst";
 
 import { Removal } from "../removal";
@@ -163,6 +164,8 @@ export default function Staff() {
     dialog.current?.showModal();
     setDrawer(true);
   }
+  const tick = useSuccess(),
+    [resending, resend] = useState("");
   async function act(
     url: string,
     method: string,
@@ -172,9 +175,12 @@ export default function Staff() {
     identify("");
     if (busy || (confirmText && !(await confirmAction(confirmText)))) return;
     setBusy(true);
+    resend(url.endsWith("/resend") ? url : "");
     setError("");
     try {
       await request(url, method, body);
+      if (dialog.current?.open || url.endsWith("/resend"))
+        await tick.complete();
       if (method === "PATCH" || url === "staff/invitations")
         captureSuccess(
           dialog.current?.querySelector("button.primary") ?? null,
@@ -184,6 +190,7 @@ export default function Staff() {
       if (url === "staff/invitations") switchTab(true);
       if (method === "DELETE") setPage(1);
     } catch (e) {
+      shakeOnError(dialog.current?.querySelector("button.primary"));
       setError(message(e));
       if (
         e instanceof FieldError &&
@@ -198,6 +205,7 @@ export default function Staff() {
         identify("invite");
     } finally {
       setBusy(false);
+      resend("");
       summary.reload();
       list.reload();
       refreshDashboard();
@@ -418,14 +426,23 @@ export default function Staff() {
                                         className="grid gap-2 text-left"
                                       >
                                         {inv ? (
-                                          <button
+                                          <AnimatedButton
+                                            plain
+                                            busy={
+                                              resending === url + "/resend" &&
+                                              !tick.success
+                                            }
+                                            success={
+                                              resending === url + "/resend" &&
+                                              tick.success
+                                            }
                                             disabled={!s?.deliveryEnabled}
                                             onClick={() =>
                                               act(url + "/resend", "POST", body)
                                             }
                                           >
                                             {t("Resend", "फिर भेजें")}
-                                          </button>
+                                          </AnimatedButton>
                                         ) : (
                                           <>
                                             <button onClick={() => open(m)}>
@@ -575,9 +592,15 @@ export default function Staff() {
               {ui(error)} {recovery}
             </div>
           )}
-          <button data-liquid="subtle" className="primary" disabled={busy}>
-            {busy ? ui("Saving…") : edit ? ui("Save changes") : invite}
-          </button>
+          <AnimatedButton
+            plain
+            data-liquid="subtle"
+            className="primary"
+            busy={busy && !tick.success}
+            success={tick.success}
+          >
+            {edit ? ui("Save changes") : invite}
+          </AnimatedButton>
         </form>
       </dialog>
     </div>

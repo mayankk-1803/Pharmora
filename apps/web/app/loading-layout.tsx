@@ -84,6 +84,14 @@ function Stats() {
   );
 }
 function Content({ path: p }: { path: string }) {
+  if (p === "admin/settings")
+    return (
+      <>
+        <Skeleton className="h-40" />
+        <Panel />
+      </>
+    );
+  if (p.startsWith("admin/")) return <Rows table />;
   if (/credential-status/.test(p)) return <Skeleton className="h-32" />;
   if (/detail|history|^(medicines|pharmacists|licences)\/[a-f0-9]{24}/.test(p))
     return <Panel />;
@@ -154,7 +162,7 @@ function Content({ path: p }: { path: string }) {
         <Cards kind="medicine" />
       </>
     );
-  if (/pharmacists?|licences?/.test(p) && !p.includes("admin/"))
+  if (/pharmacists?|licences?/.test(p))
     return <Cards kind={p.includes("licence") ? "licence" : "pharmacist"} />;
   if (/dashboard|admin$|compliance|readiness/.test(p))
     return (
@@ -192,14 +200,19 @@ export function LoadingLayout({
 export default function RouteLoading() {
   const path = usePathname(),
     parts = path.split("/").filter(Boolean);
-  const admin = /\/(super-)?admin(\/|$)/.test(path);
+  const admin = /^\/[1-9]\d{5}\/(super-)?admin(\/|$)/.test(path);
+  const section = parts.slice(2).join("/");
   return (
     <div className={admin ? "min-w-0" : "mx-auto max-w-6xl px-5 py-10"}>
       <LoadingLayout
         header
         path={
           admin
-            ? path
+            ? !section
+              ? "dashboard"
+              : parts[1] === "super-admin"
+                ? "admin/" + section
+                : section
             : parts[1] ||
               (/login|register|reset|verify|password|onboarding/.test(path)
                 ? path

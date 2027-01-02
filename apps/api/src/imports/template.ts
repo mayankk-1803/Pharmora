@@ -18,6 +18,17 @@ const products = [
 const stock = ["number", "expiry", "quantity", "unit"];
 const batch = [...stock, "received", "mrp", "ptr", "ptc", "purchase"];
 const columns: Record<Mode, string[]> = {
+  LISTING: [
+    "generic",
+    "composition",
+    "manufacturer",
+    "category",
+    "form",
+    "packaging",
+    "baseUnit",
+    "stripSize",
+    "boxSize",
+  ],
   CREATE: [
     "generic",
     "composition",
@@ -47,7 +58,7 @@ export async function sample(mode: Mode) {
     },
   });
   const required = new Set(
-    mode === "CREATE"
+    mode === "CREATE" || mode === "LISTING"
       ? [
           "name",
           "composition",

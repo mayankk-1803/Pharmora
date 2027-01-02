@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import { parse as csv } from "csv-parse/sync";
 import { inflateRawSync } from "node:zlib";
 import { zipSync } from "fflate";
+import { access } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import sharp from "sharp";
 import { createWorker, PSM } from "tesseract.js";
@@ -201,39 +202,166 @@ async function excel(bytes: Buffer) {
   });
   return lines;
 }
-async function scan(
-  bytes: Buffer,
-  ext: string,
-  progress: (n: number) => Promise<void>,
-) {
-  const lines: Line[] = [];
-  const worker = await createWorker("eng", 1, {
-    langPath: join(dirname(require.resolve("@tesseract.js-data/eng")), "4.0.0"),
+// Estimate small baseline tilt on a bounded thumbnail by maximizing row contrast.
+async function prepare(image: sharp.Sharp) {
+  const base = image
+    .timeout({ seconds: 12 })
+    .rotate()
+    .flatten({ background: "white" })
+    .greyscale();
+  const {
+    data,
+    info: { width: w, height: h },
+  } = await base
+    .clone()
+    .resize({
+      width: 780,
+      height: 780,
+      fit: "inside",
+      withoutEnlargement: true,
+    })
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const xs: number[] = [],
+    ys: number[] = [];
+  for (let y = Math.ceil(h * 0.05); y < h * 0.95; y += 2)
+    for (let x = Math.ceil(w * 0.05); x < w * 0.95; x += 2)
+      if (data[y * w + x] < 155) {
+        xs.push(x);
+        ys.push(y);
+      }
+  let best = 0,
+    level = 0,
+    tilt = 0;
+  if (xs.length > 120 && xs.length < 50000)
+    for (let i = -10; i <= 10; i++) {
+      const bins = new Uint32Array(h + 180),
+        slope = Math.tan((i * 0.4 * Math.PI) / 180);
+      for (let j = 0; j < xs.length; j++)
+        bins[80 + ys[j] + Math.round(xs[j] * slope)]++;
+      const score = bins.reduce((v, b) => v + b * b, 0);
+      if (!i) level = score;
+      if (score > best) {
+        best = score;
+        tilt = i * 0.4;
+      }
+    }
+  const oriented = await base.png().toBuffer({ resolveWithObject: true });
+  const longest = Math.max(oriented.info.width, oriented.info.height);
+  const result = sharp(oriented.data, { limitInputPixels: 16000000 }).timeout({
+    seconds: 12,
+  });
+  if (level && best > level * 1.14 && tilt)
+    result.rotate(tilt, { background: "white" });
+  if (longest < 2200)
+    result.resize({
+      width: Math.min(2200, longest * 3),
+      height: Math.min(2200, longest * 3),
+      fit: "inside",
+    });
+  return result.greyscale().normalize().sharpen({ sigma: 1 }).png().toBuffer();
+}
+async function alternate(png: Buffer) {
+  const {
+    data,
+    info: { width, height },
+  } = await sharp(png)
+    .timeout({ seconds: 10 })
+    .resize({
+      width: 2600,
+      height: 3000,
+      fit: "inside",
+      withoutEnlargement: true,
+    })
+    .median(3)
+    .greyscale()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const mean = await sharp(data, { raw: { width, height, channels: 1 } })
+    .blur(14)
+    .greyscale()
+    .raw()
+    .toBuffer();
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      data[i] =
+        x < width * 0.018 ||
+        x > width * 0.982 ||
+        y < height * 0.012 ||
+        y > height * 0.988 ||
+        data[i] > mean[i] - 12
+          ? 255
+          : 0;
+    }
+  return sharp(data, { raw: { width, height, channels: 1 } })
+    .png()
+    .toBuffer();
+}
+async function english() {
+  const langPath = join(
+    dirname(require.resolve("@tesseract.js-data/eng")),
+    "4.0.0",
+  );
+  await access(join(langPath, "eng.traineddata.gz"));
+  const pending = createWorker("eng", 1, {
+    langPath,
     cacheMethod: "none",
     gzip: true,
     errorHandler: () => undefined,
   });
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await worker.setParameters({
-      tessedit_pageseg_mode: PSM.SINGLE_BLOCK,
-      preserve_interword_spaces: "1",
-    });
-    async function read(image: sharp.Sharp) {
-      const png = await image
-        .timeout({ seconds: 10 })
-        .rotate()
-        .resize({ width: 2600, height: 3000, fit: "inside" })
-        .flatten({ background: "white" })
-        .greyscale()
-        .normalize()
-        .sharpen()
-        .png()
-        .toBuffer();
+    return await Promise.race([
+      pending,
+      new Promise<never>((_, fail) => {
+        timer = setTimeout(
+          () => fail(new ScanFailure("initialization")),
+          20000,
+        );
+      }),
+    ]);
+  } catch {
+    void pending.then((w) => w.terminate()).catch(() => undefined);
+    throw new ScanFailure("initialization");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function scan(
+  bytes: Buffer,
+  ext: string,
+  progress: (n: number) => Promise<void>,
+  credential?: { licence: boolean; phase?: (stage: Phase) => Promise<void> },
+) {
+  const lines: Line[] = [];
+  const phase = credential?.phase;
+  // Geometry is transient and never part of the stored scan results.
+  const regions = new Map<string, { top: number; bottom: number }>();
+
+  let worker: Awaited<ReturnType<typeof english>> | undefined;
+  try {
+    async function recognize(png: Buffer, mode: PSM, region = false) {
+      if (!worker) {
+        await phase?.("initializing");
+        try {
+          worker = await english();
+        } catch {
+          throw new ScanFailure("initialization");
+        }
+      }
+      await phase?.(region ? "refining" : "reading");
+      await worker.setParameters({
+        tessedit_pageseg_mode: mode,
+        preserve_interword_spaces: "1",
+        user_defined_dpi: "300",
+      });
+      const lines: Line[] = [];
       let timer: ReturnType<typeof setTimeout> | undefined;
       const { data } = await Promise.race([
         worker.recognize(png, {}, { blocks: true, text: true }),
         new Promise<never>((_, fail) => {
-          timer = setTimeout(() => fail(reject()), 45000);
+          timer = setTimeout(() => fail(new ScanFailure("processing")), 45000);
         }),
       ]).finally(() => clearTimeout(timer));
       for (const block of data.blocks ?? [])
@@ -250,17 +378,158 @@ async function scan(
               else cells[cells.length - 1] += " " + w.text;
               right = w.bbox.x1;
             }
-            if (cells.length === 1)
+            if (credential) {
+              const text = line.text.trim();
+              cells.splice(0, cells.length, text);
+              if (credential.licence && !region && mode === PSM.AUTO) {
+                const key = /\blicen[cs]e\s*(?:no|n0|number|#)/i.test(text)
+                  ? "number"
+                  : /\bforms?\b/i.test(text)
+                    ? "category"
+                    : "";
+                if (key && !regions.has(key))
+                  regions.set(key, { top: line.bbox.y0, bottom: line.bbox.y1 });
+              }
+              // Decorative flourishes often appear as words. Score only the complete matched span.
+              if (credential.licence && !patientMarker.test(text)) {
+                const words = line.words;
+                const start = words.findIndex((w) => /^forms?$/i.test(w.text));
+                if (start >= 0) {
+                  const tail = words.slice(start);
+                  const match = formPattern.exec(
+                    tail.map((w) => w.text).join(" "),
+                  );
+                  if (match) {
+                    const tokens = tail.slice(
+                      0,
+                      match[0].trim().split(/\s+/).length,
+                    );
+                    lines.push({
+                      cells: [match[0]],
+                      confidence: Math.floor(
+                        Math.min(...tokens.map((w) => w.confidence)),
+                      ),
+                    });
+                  }
+                }
+              }
+            } else if (cells.length === 1)
               cells.splice(
                 0,
                 1,
                 ...line.text.trim().split(/\s*[;,\t|]\s*|\s{2,}/),
               );
-            if (lines.length > 101)
+            if (lines.length >= (credential ? 500 : 102))
               throw reject("Split this scan into smaller files.");
             if (cells.length)
               lines.push({ cells, confidence: Math.round(line.confidence) });
           }
+      return lines;
+    }
+    function quality(rows: Line[]) {
+      if (credential)
+        return rows.length
+          ? credentialFields(rows, credential.licence).reduce(
+              (n, h) => n + (h.confidence >= 85 ? 3 : 1),
+              0,
+            )
+          : 0;
+      return rows.filter((r) => r.cells.length > 1 && (r.confidence ?? 0) > 65)
+        .length;
+    }
+    async function read(image: sharp.Sharp) {
+      await phase?.("preparing");
+      regions.clear();
+      const png = await prepare(image);
+      const first = await recognize(
+        png,
+        credential ? PSM.AUTO : PSM.SINGLE_BLOCK,
+      );
+      const score = quality(first);
+      let chosen = first;
+      if (score < (credential ? 15 : 2)) {
+        try {
+          await phase?.("preparing");
+          const second = await recognize(
+            await alternate(png),
+            credential ? PSM.SPARSE_TEXT : PSM.AUTO,
+          );
+          if (
+            !credential &&
+            [...first, ...second].some((l) =>
+              patientMarker.test(l.cells.join(" ")),
+            )
+          )
+            throw reject("Remove patient information before uploading.");
+          const secondScore = quality(second);
+          // Keep independent credential candidates from both passes. Do not combine stock rows.
+          if (credential && score && secondScore)
+            chosen = [...first, ...second];
+          else if (secondScore > score) chosen = second;
+        } catch (e) {
+          // Keep a usable first credential pass when optional enhancement fails.
+          if (
+            !credential ||
+            !score ||
+            (e instanceof ScanFailure && e.category === "sensitive")
+          )
+            throw e;
+        }
+      }
+      if (credential?.licence) {
+        const hits = chosen.length ? credentialFields(chosen, true) : [];
+        const { width, height } = await sharp(png).metadata();
+        // Bound retries to the header and the identifier row, with a broad fallback for missed labels.
+        for (const key of ["category", "number"]) {
+          if (hits.some((h) => h.key === key && h.confidence >= 85)) continue;
+          const band = regions.get(key);
+          const margin = band ? Math.ceil((band.bottom - band.top) * 0.42) : 0;
+          const top = band
+            ? Math.max(0, band.top - margin)
+            : key === "category"
+              ? 0
+              : Math.floor(height * 0.23);
+          const bottom = band
+            ? Math.min(height, band.bottom + margin)
+            : Math.floor(height * (key === "category" ? 0.4 : 0.7));
+          if (bottom <= top) continue;
+          try {
+            const crop = await sharp(png)
+              .extract({ left: 0, top, width, height: bottom - top })
+              .resize({
+                width: Math.min(3000, width * 2),
+                height: 2200,
+                fit: "inside",
+              })
+              .png()
+              .toBuffer();
+            const local = await recognize(
+              crop,
+              band ? PSM.SINGLE_LINE : PSM.SPARSE_TEXT,
+              true,
+            );
+            if (!local.length) continue;
+            // Screen every region before retaining identifiers. Do not merge unrelated row fragments.
+            const extra = credentialFields(local, true);
+            for (const item of extra.filter((x) => x.key === key))
+              chosen.push({
+                cells: [
+                  key === "number" ? "Licence No: " + item.value : item.value,
+                ],
+                confidence: item.confidence,
+              });
+          } catch (e) {
+            // A failed optional crop must not discard reliable full-page results.
+            if (
+              !hits.length ||
+              (e instanceof ScanFailure && e.category === "sensitive")
+            )
+              throw e;
+            break;
+          }
+        }
+      }
+      lines.push(...chosen);
     }
     if (ext === "pdf") {
       await inspect(
@@ -276,16 +545,48 @@ async function scan(
         const doc = await lib.loadDocument(bytes);
         try {
           const pages = doc.getPageCount();
+          if (credential && (!pages || pages > 5))
+            throw new ScanFailure("damaged");
           if (!pages || pages > 5)
             throw reject("Use one to five unencrypted scanned PDF pages.");
           for (let i = 0; i < pages; i++) {
             const page = doc.getPage(i);
             try {
+              if (credential) {
+                await phase?.("reading");
+                let text = "";
+                try {
+                  text = page.getText();
+                } catch {
+                  /* Missing text layer. Continue with bounded rasterization. */
+                }
+                if (text.length > 120000) throw new ScanFailure("damaged");
+                const native = text
+                  .split(/\r?\n/)
+                  .map((v) => v.trim())
+                  .filter(Boolean)
+                  .map((v) => ({ cells: [v], confidence: 100 }));
+                if (native.length > 500) throw new ScanFailure("damaged");
+                if (
+                  quality(native) >= 6 &&
+                  (!credential.licence ||
+                    ["number", "category"].every((k) =>
+                      credentialFields(native, true).some(
+                        (h) => h.key === k && h.confidence >= 85,
+                      ),
+                    ))
+                ) {
+                  lines.push(...native);
+                  await progress(Math.round((100 * (i + 1)) / pages));
+                  continue;
+                }
+                if (native.length) lines.push(...native);
+              }
               const { originalWidth: w, originalHeight: h } =
                 page.getOriginalSize();
               if (!(w > 0 && h > 0 && w < 5000 && h < 5000)) throw reject();
               const bitmap = await page.render({
-                scale: Math.min(3, 2800 / Math.max(w, h)),
+                scale: Math.min(4, 3400 / Math.max(w, h)),
                 render: "bitmap",
                 colorSpace: "RGBA",
                 renderFormFields: false,
@@ -302,7 +603,11 @@ async function scan(
             } finally {
               page.close();
             }
-            await progress(10 + Math.round((45 * (i + 1)) / pages));
+            await progress(
+              credential
+                ? Math.round((100 * (i + 1)) / pages)
+                : 10 + Math.round((45 * (i + 1)) / pages),
+            );
           }
         } finally {
           doc.destroy();
@@ -324,7 +629,7 @@ async function scan(
       await read(image);
     }
   } finally {
-    await worker.terminate();
+    await worker?.terminate();
   }
   return lines;
 }
@@ -355,6 +660,8 @@ export async function extract(
       lines = rows.map((cells) => ({ cells }));
     } else lines = await scan(bytes, ext, progress);
     lines = lines.filter((l) => l.cells.some((c) => c.trim()));
+    if (lines.some((line) => patientMarker.test(line.cells.join(" "))))
+      throw reject("Remove patient information before uploading.");
     if (!lines.length || lines.every((l) => l.cells.length < 2))
       throw reject(
         "No readable table detected. Use the spreadsheet template or a clearer scan.",
@@ -387,4 +694,273 @@ export async function extract(
       );
     throw reject();
   }
+}
+
+// Imports retain the broad document exclusion. Credentials separately screen patient labels and skip sensitive lines.
+const patientMarker =
+  /\b(patient(?:\s*(?:name|id|address|phone))?|prescription|uhid|diagnosis|aadhaar)\b|मरीज|रोगी/i;
+
+export type Phase =
+  "refining" | "preparing" | "initializing" | "reading" | "identifying";
+export type CredHit = { key: string; value: string; confidence: number };
+export class ScanFailure extends Error {
+  constructor(
+    readonly category:
+      "sensitive" | "unreadable" | "initialization" | "damaged" | "processing",
+  ) {
+    super(category);
+  }
+}
+function dateValue(input: string) {
+  const value = input
+    .replace(/(\d)(?:st|nd|rd|th)\b/gi, "$1")
+    .replace(/[,./\s-]+/g, "-")
+    .replace(/-$/, "");
+  const parts = value.split("-");
+  if (parts.length !== 3) return;
+  const [d, m, y] = parts[0].length === 4 ? parts.reverse() : parts;
+  const month = /^\d{1,2}$/.test(m)
+    ? Number(m)
+    : [
+        "jan",
+        "feb",
+        "mar",
+        "apr",
+        "may",
+        "jun",
+        "jul",
+        "aug",
+        "sep",
+        "oct",
+        "nov",
+        "dec",
+      ].indexOf(m.slice(0, 3).toLowerCase()) + 1;
+  if (!/^\d{4}$/.test(y) || !/^\d{1,2}$/.test(d) || !month) return;
+  const iso = [y, String(month).padStart(2, "0"), d.padStart(2, "0")].join("-");
+  return Number.isFinite(Date.parse(iso)) &&
+    new Date(iso).toISOString().slice(0, 10) === iso
+    ? iso
+    : undefined;
+}
+const privateRecord =
+  /\b(?:patient(?:'s)?\s*(?:name|id|address|phone|age|details|number)|patient\s*[:#]|prescription\s*(?:id|no\b|number|date|for\b|[:#])|uhid|diagnosis|aadh?aar)\b|मरीज|रोगी/i;
+const formPattern =
+  /\bforms?\s*(?:no\.?\s*)?[: -]*((?:20[BFG]?|21B?)\b(?:\s*(?:&|and|,|\/)\s*(?:form\s*)?(?:20[BFG]?|21B?)\b)*)(?!\s*(?:&|and|,|\/)\s*(?:form\s*)?\d)/i;
+function credentialFields(lines: Line[], licence: boolean) {
+  const rows = lines
+    .flatMap((l) =>
+      l.cells
+        .join(" ")
+        .normalize("NFKC")
+        .split(
+          /\s+(?=(?:date of issue|issue date|issued on|validity period|(?:drug )?licen[cs]e (?:no\.?|number)|expiry date|registration date)\s*[:–-])/i,
+        )
+        .map((text) => ({
+          text: text.replace(/\s+/g, " ").trim(),
+          score: l.confidence ?? 0,
+        })),
+    )
+    .filter((x) => x.text);
+  if (!rows.length) throw new ScanFailure("unreadable");
+  if (
+    privateRecord.test(rows.map((x) => x.text).join(" ")) ||
+    rows.some((x) => /^(?:patient|prescription)\s*(?:[:#]|$)/i.test(x.text))
+  )
+    throw new ScanFailure("sensitive");
+  const rules: Record<string, RegExp> = {
+    number: licence
+      ? /^(?:drug\s*)?l[i1l]cen[cs]e\s*(?:no\.?|n0\.?|number|#)\s*/i
+      : /^(?:registration|regn?\.?)\s*(?:no\.?|n0\.?|number|#)\s*/i,
+    authority:
+      /^(?:issuing authority|licen[cs]ing authority|registration council|(?:state )?pharmacy council|registration authority|issued by)\b/i,
+    name: licence
+      ? /^(?:licen[cs]e holder|name of (?:the )?licen[cs]ee|licensee)\b/i
+      : /^(?:(?:registered )?pharmacist name|name of (?:the )?(?:registered )?pharmacist|name(?=\s*[:–-]|$))\b/i,
+    state: /^(?:issuing state|registration state)\b/i,
+    issued: licence
+      ? /^(?:date of [i1l]ssue|[i1l]ssue date|issued on)\b/i
+      : /^(?:registration date|date of registration|registered on)\b/i,
+    due: /^(?:valid until|expiry date|date of expiry|valid up\s*to|valid till|valid to|validity upto)\b/i,
+    renewal:
+      /^(?:renewal due date|renewal due on|next renewal date|retention due date|renewal date|date of next renewal)\b/i,
+    validityPeriod: /^(?:validity period|valid from|period of validity)\b/i,
+  };
+  if (licence) {
+    rules.establishment =
+      /^(?:pharmacy name|establishment name|name of (?:the )?(?:firm|pharmacy|establishment))\b/i;
+    rules.premises =
+      /^(?:registered premises(?: address)?|premises address|address of (?:the )?premises)\b/i;
+    rules.pharmacist =
+      /^(?:registered pharmacist(?: name| registration no\.?)?|name of (?:the )?registered pharmacist)\b/i;
+  } else rules.qualification = /^(?:professional )?qualification[s]?\b/i;
+  const found: CredHit[] = [];
+  const label = (v: string) =>
+    Object.entries(rules).find(([, re]) => re.test(v));
+  for (let i = 0; i < rows.length; i++) {
+    const { text, score } = rows[i];
+    if (
+      !Number.isFinite(score) ||
+      text.length > 800 ||
+      /[<>\x00-\x1f]/.test(text) ||
+      patientMarker.test(text)
+    )
+      continue;
+    const form = licence && formPattern.exec(text);
+    if (
+      licence &&
+      i < 12 &&
+      /^(?=.{10,160}$)(?=.*\b(?:drug|pharmaceutical|medicines?)\b)[a-z &.,()-]+\blicen[cs]ing authority$/i.test(
+        text,
+      )
+    ) {
+      found.push({ key: "authority", value: text, confidence: score });
+      continue;
+    }
+    if (licence && /^licen[cs]ing authority$/i.test(text) && i >= 12) continue;
+    if (form) {
+      found.push({
+        key: "category",
+        value: form[1]
+          .toUpperCase()
+          .match(/20[BFG]?|21B?/g)!
+          .map((v) => "Form " + v)
+          .join(" & ")
+          .replaceAll(" & Form ", " & "),
+        confidence: score,
+      });
+      continue;
+    }
+    if (!licence && /^[a-z .&]{3,90} pharmacy council$/i.test(text)) {
+      found.push({ key: "authority", value: text, confidence: score });
+      continue;
+    }
+    const match = label(text);
+    if (!match) continue;
+    const [key, re] = match;
+    let value = text
+        .replace(re, "")
+        .replace(/^[\s:–#.-]+/, "")
+        .trim(),
+      confidence = score;
+    for (
+      let j = i + 1;
+      j < rows.length &&
+      j <= i + 2 &&
+      (!value ||
+        (key === "premises" &&
+          (/[,;-]$/.test(value) ||
+            /^(?:near|opposite|floor|sector|district|plot|block|road|street|pin code)\b/i.test(
+              rows[j].text,
+            ))));
+      j++
+    ) {
+      const next = rows[j];
+      if (
+        label(next.text) ||
+        /[:<>]|^form\b/i.test(next.text) ||
+        patientMarker.test(next.text) ||
+        !Number.isFinite(next.score)
+      )
+        break;
+      value = (value + " " + next.text).trim();
+      confidence = Math.min(confidence, next.score);
+    }
+    if (!value || value.length > (key === "premises" ? 250 : 120)) continue;
+    if (key === "number") {
+      const ids = value
+        .split(/\s+(?:and|&)\s+|[,;]|\s+\/\s+(?=[a-z]+[-.]\w*\d)/i)
+        .map((x) =>
+          x
+            .trim()
+            .replace(/\s*([.-])\s*/g, "$1")
+            .replace(/\s*\/\s*/g, " / "),
+        );
+      if (
+        ids.every(
+          (id) =>
+            /^[a-z0-9][a-z0-9 ./-]{1,98}[a-z0-9]$/i.test(id) && /\d/.test(id),
+        )
+      )
+        for (const id of ids)
+          found.push({
+            key,
+            value: id,
+            confidence:
+              /\b(?:date|issued|form|pharmacist|registration|validity)\b/i.test(
+                id,
+              )
+                ? Math.min(confidence, 70)
+                : confidence,
+          });
+      continue;
+    }
+    if (key === "pharmacist") {
+      const reg =
+        /^(.+?)(?:,\s*R\.?\s*Ph\.?)?\s*\(\s*(?:reg(?:istration|n)?\.?)\s*(?:no\.?|number|#)\s*[:.-]?\s*([a-z0-9./-]{3,80})\s*\)$/i.exec(
+          value,
+        );
+      if (reg && /\d/.test(reg[2])) {
+        found.push(
+          { key, value: reg[1].trim(), confidence },
+          { key: "pharmacistRegistration", value: reg[2], confidence },
+        );
+      } else found.push({ key, value, confidence });
+      continue;
+    }
+    if (key === "validityPeriod") {
+      const [start, end] = value
+        .replace(/^from\s+/i, "")
+        .split(/\s+(?:to|until|till|through|–|-)\s+/i);
+      const a = dateValue(start),
+        b = end && dateValue(end);
+      if (a && (end || /^valid from/i.test(text) || /^from\s/i.test(value)))
+        found.push({ key: "validFrom", value: a, confidence });
+      if (a && b && a <= b) found.push({ key: "due", value: b, confidence });
+      continue;
+    }
+    if (["issued", "due", "renewal"].includes(key)) {
+      const iso = dateValue(value);
+      if (!iso) continue;
+      value = iso;
+    } else if (value.length < 2 || !/\p{L}/u.test(value)) continue;
+    found.push({ key, value, confidence });
+  }
+  const unique = [
+    ...new Map(
+      found
+        .sort((a, b) => a.confidence - b.confidence)
+        .map((h) => [h.key + "|" + h.value, h]),
+    ).values(),
+  ];
+  const multiple = unique.filter((h) => h.key === "number").length > 1;
+  return unique.map((h) =>
+    unique.some(
+      (x) =>
+        x !== h &&
+        (x.key === h.key ||
+          (["due", "renewal"].includes(x.key) &&
+            ["due", "renewal"].includes(h.key))),
+    ) ||
+    (multiple && ["issued", "due", "renewal", "category"].includes(h.key))
+      ? { ...h, confidence: Math.min(h.confidence, 70) }
+      : h,
+  );
+}
+export async function credentialSuggestions(
+  bytes: Buffer,
+  mime: string,
+  licence: boolean,
+  progress?: (n: number) => Promise<void>,
+  phase?: (s: Phase) => Promise<void>,
+) {
+  const ext = Object.keys(types).find(
+    (k) => ["png", "webp", "jpg", "pdf"].includes(k) && types[k].includes(mime),
+  );
+  if (!ext || bytes.length > 2 * limit) throw new ScanFailure("damaged");
+  const lines = await scan(bytes, ext, progress ?? (async () => {}), {
+    licence,
+    phase,
+  });
+  await phase?.("identifying");
+  return credentialFields(lines, licence);
 }

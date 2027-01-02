@@ -28,6 +28,7 @@ import { TenantRoles } from "../common/decorators/auth";
 import { type Owner } from "../management/scope";
 import { InventoryService, CatalogueService } from "./service";
 import {
+  confirmation,
   attach,
   settings,
   medicine,
@@ -171,6 +172,12 @@ class InventoryController {
   @ApiOperation({ summary: "Inventory details" })
   detail(@Member() o: Owner, @Param("id") id: string) {
     return this.service.read(o, id);
+  }
+  @Post("availability")
+  @Permit("adjust")
+  @body(confirmation)
+  confirm(@Member() o: Owner, @Body() input: unknown) {
+    return this.service.confirm(o, input);
   }
   @Patch(":id")
   @Permit("manage")

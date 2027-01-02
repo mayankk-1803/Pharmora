@@ -220,7 +220,7 @@ export default function SmartImport() {
     <MotionConfig reducedMotion="user">
       <div className="grid gap-5 min-w-0">
         <Title
-          title={ui("Smart Import")}
+          title={ui("Upload Medicine List")}
           subtitle={ui(
             "1. Upload a file · 2. Review medicines · 3. Import medicines",
           )}

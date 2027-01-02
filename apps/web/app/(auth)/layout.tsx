@@ -46,7 +46,10 @@ const stories: Record<string, string[]> = {
   ],
 };
 function Story({ title, copy }: { title: string; copy: string }) {
-  const isLogin = usePathname() === "/login";
+  const pathname = usePathname();
+  const useHeroImage = ["/login", "/register", "/verify-email"].includes(
+    pathname,
+  );
   const ref = useRef<HTMLElement>(null);
   useEntrance(() => {
     const el = ref.current!,
@@ -97,7 +100,7 @@ function Story({ title, copy }: { title: string; copy: string }) {
         priority
         fill
         sizes="(min-width: 960px) 55vw, 100vw"
-        src={isLogin ? "/pharmahero.png" : "/auth-pharmacy.png"}
+        src={useHeroImage ? "/pharmahero.png" : "/auth-pharmacy.png"}
         alt=""
       />
       <svg

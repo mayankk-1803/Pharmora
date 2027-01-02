@@ -1,6 +1,7 @@
 import { useIndia, useCopy } from "@/i18n/copy";
 import type { Mode } from "../../../../../../packages/types/imports";
 export const modes: Record<Mode, string> = {
+  LISTING: "Availability only",
   CREATE: "Create medicines & opening stock",
   UPDATE: "Update catalogue details",
   ADD: "Add to existing stock",
@@ -23,6 +24,10 @@ export function useGuide(mode: Mode) {
     "निजी सक्रिय दवा का सटीक sku या अनूठा name दें। ट्रैक किए स्टॉक के लिए ही बैच number दें।",
   );
   const description = {
+    LISTING: t(
+      "Create hidden listings without physical stock.",
+      "बिना स्टॉक के निजी सूची बनाएँ।",
+    ),
     CREATE: t(
       "Create private medicines and opening stock. Example: Paracetamol, 100 tablets.",
       "निजी दवा और शुरुआती स्टॉक बनाएँ। उदाहरण: पैरासिटामोल की 100 गोलियाँ।",
@@ -45,6 +50,10 @@ export function useGuide(mode: Mode) {
     ),
   }[mode];
   const rules = {
+    LISTING: t(
+      "Use the medicine template. Omit quantities, prices and batches. Confirm availability after saving.",
+      "दवा टेम्पलेट भरें। मात्रा, मूल्य और बैच छोड़ें। सहेजने के बाद उपलब्धता की पुष्टि करें।",
+    ),
     CREATE: t(
       "New name or brand, composition (or generic + strength), manufacturer, category, form, packaging and baseUnit required. Optional sku, quantity (default 0), unit, stripSize and boxSize. A batch number enables tracking and requires expiry.",
       "नया name या brand, composition (या generic + strength), manufacturer, category, form, packaging और baseUnit अनिवार्य। sku, quantity (डिफ़ॉल्ट 0), unit, stripSize और boxSize वैकल्पिक। बैच number देने पर ट्रैकिंग और expiry आवश्यक।",
@@ -69,9 +78,9 @@ export function useGuide(mode: Mode) {
   return {
     description,
     rules: [
-      mode !== "CREATE" && match,
+      mode !== "LISTING" && mode !== "CREATE" && match,
       rules,
-      mode !== "UPDATE" && stock,
+      mode !== "LISTING" && mode !== "UPDATE" && stock,
       ["CREATE", "BATCH"].includes(mode) && prices,
       t(
         "Duplicate targets fail validation. Review every row before applying.",

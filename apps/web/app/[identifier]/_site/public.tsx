@@ -142,7 +142,14 @@ export async function PublicPage(props: Params) {
         />
       )}
       <MediaRefresh slug={site.slug} />
-      {site.viewTicket && <Impression ticket={site.viewTicket} />}
+      {site.viewTicket && (
+        <Impression
+          audienceTicket={site.audienceTicket}
+          slug={site.slug}
+          key={site.viewTicket}
+          ticket={site.viewTicket}
+        />
+      )}
       <Renderer {...{ site, page, search }} draft={site.publication} />
     </>
   );

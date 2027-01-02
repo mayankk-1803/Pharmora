@@ -16,7 +16,7 @@ import { useIndia, useCopy } from "@/i18n/copy";
 import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import { LockKeyhole, Upload, Download, Trash2 } from "lucide-react";
-import { Button } from "@pharmora/ui";
+import { Button, Tooltip } from "@pharmora/ui";
 import type { FileInfo } from "@pharmora/types";
 import { useOwner, refreshDashboard, message, useResource } from "./controls";
 
@@ -368,7 +368,7 @@ function Picker({
               : "Image updated successfully."
             : ui("Uploaded privately."),
         );
-        tick.mark();
+        await tick.complete();
         const host = document.querySelector(
           '[data-image-control="' + path + "/" + slot + '"]',
         );
@@ -516,19 +516,17 @@ function Picker({
                   }}
                 />
               ) : (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => act("remove")}
-                >
-                  <Trash2 size={16} />
-                  {website
-                    ? hindi
-                      ? "चित्र हटाएँ"
-                      : "Remove Image"
-                    : ui("Remove")}
-                </Button>
+                <Tooltip label={ui("Remove")}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy}
+                    aria-label={ui("Remove") + " · " + current.filename}
+                    onClick={() => act("remove")}
+                  >
+                    <Trash2 size={18} />
+                  </Button>
+                </Tooltip>
               ))}
           </>
         )}
@@ -653,7 +651,7 @@ function Picker({
               )}
             </div>
           )}
-          {file && !busy && (
+          {file && (
             <div className="flex gap-2 mt-3 items-center flex-wrap">
               {preview && !website && !portrait && !certificate && (
                 <Image
@@ -667,7 +665,7 @@ function Picker({
               )}
               {file.name}
               <AnimatedButton
-                busy={busy && percent == null && !tick.success}
+                busy={busy && !tick.success}
                 success={tick.success}
                 type="button"
                 disabled={busy || editing || (website && !preview)}

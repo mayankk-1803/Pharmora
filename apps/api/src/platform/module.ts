@@ -1,3 +1,4 @@
+import { Assistance } from "../platform/assistance";
 import { Reports } from "../activity/reports";
 import {
   Body,
@@ -80,10 +81,29 @@ const input = (schema: z.ZodType) =>
 @Controller("admin")
 class PlatformController {
   constructor(
+    private assist: Assistance,
     private data: Directory,
     private reports: Reports,
     private actions: Actions,
   ) {}
+  @Get("assistance") queue(@CurrentUser() actor: Identity) {
+    return this.assist.queue(actor.id);
+  }
+  @Post("assistance") respond(
+    @CurrentUser() actor: Identity,
+    @Body() body: unknown,
+  ) {
+    return this.assist.reply(actor.id, body);
+  }
+  @Get("catalogue") catalogue(@Query() q: unknown) {
+    return this.assist.search(q);
+  }
+  @Post("catalogue") manage(
+    @CurrentUser() actor: Identity,
+    @Body() body: unknown,
+  ) {
+    return this.assist.manage(actor.id, body);
+  }
   @Get("analytics")
   @ApiOperation({
     summary: "Aggregate platform activity by India business date",
@@ -146,6 +166,6 @@ class PlatformController {
 @Module({
   imports: [StoreModule, DatabaseModule, RedisModule],
   controllers: [PlatformController],
-  providers: [Reports, Actions, Directory, PlatformRoute],
+  providers: [Assistance, Reports, Actions, Directory, PlatformRoute],
 })
 export class PlatformModule {}

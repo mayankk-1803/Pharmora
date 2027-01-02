@@ -47,7 +47,14 @@ const aliases: Record<string, string[]> = {
   received: ["receiveddate"],
 };
 export const fields = Object.keys(aliases);
-export const modes = z.enum(["CREATE", "UPDATE", "ADD", "BATCH", "RECONCILE"]);
+export const modes = z.enum([
+  "LISTING",
+  "CREATE",
+  "UPDATE",
+  "ADD",
+  "BATCH",
+  "RECONCILE",
+]);
 const revision = z.int().nonnegative();
 export const action = z.strictObject({ revision });
 export const approval = action.extend({

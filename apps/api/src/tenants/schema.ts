@@ -13,6 +13,10 @@ export const active = {
 export const tenant = new Schema(
   {
     name: { type: String, required: true },
+    serviceModel: {
+      type: String,
+      enum: ["BASIC", "PROFESSIONAL", "FULLY_MANAGED"],
+    },
     createdByUserId: id,
     status: active,
   },

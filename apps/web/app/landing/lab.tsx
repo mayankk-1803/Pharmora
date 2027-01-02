@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useIndia } from "@/i18n/copy";
 import {
   FileSpreadsheet,
@@ -40,6 +40,11 @@ const matrix = [
 ];
 const size = matrix.length + 8;
 export function ProductLab() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const { hindi: h } = useIndia();
   const [format, pick] = useState("Excel"),
     [phase, move] = useState(0),
@@ -64,7 +69,10 @@ export function ProductLab() {
                 ? "Excel या CSV में कॉलम मिलाएँ। स्कैन किए गए PDF या फ़ोटो के लिए OCR चुनें। बदलाव लागू करने से पहले हर पंक्ति जाँचें।"
                 : "Match columns from Excel or CSV. Use OCR for a scanned PDF or photo, then check each row before applying changes."}
             </p>
-            <div className="lab-switch">
+            <div
+              data-tabs-ready={mounted ? "" : undefined}
+              className="lab-switch"
+            >
               {["Excel", "CSV", "PDF", "OCR"].map((x) => (
                 <button
                   key={x}
@@ -130,7 +138,10 @@ export function ProductLab() {
                 </span>
               </div>
             </div>
-            <div className="flex gap-2 flex-wrap justify-between">
+            <div
+              data-tabs-ready={mounted ? "" : undefined}
+              className="flex gap-2 flex-wrap justify-between"
+            >
               {stages.map((x, i) => (
                 <button
                   key={x}
@@ -214,7 +225,10 @@ export function ProductLab() {
               </li>
             ))}
           </ol>
-          <div className="lab-switch">
+          <div
+            data-tabs-ready={mounted ? "" : undefined}
+            className="lab-switch"
+          >
             {["#402B4E", "#115e59", "#285333"].map((color, i) => (
               <button
                 key={color}

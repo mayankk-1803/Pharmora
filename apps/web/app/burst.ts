@@ -38,48 +38,10 @@ export function captureSuccess(
         layer.removeAttribute("popover");
       }
     }
-    const box = document.createElement("b");
-    Object.assign(box.style, {
-      left: rect.left + "px",
-      top: rect.top + "px",
-      width: rect.width + "px",
-      height: rect.height + "px",
-      borderRadius: style.borderRadius,
-      display: "grid",
-      placeItems: "center",
-      background: "#167447",
-      color: "white",
-    });
-    box.innerHTML =
-      '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path class="success-path" pathLength="1" d="M4 12.5 9.5 18 20 6"/></svg>';
-    layer.append(box);
     if (!motion) {
-      setTimeout(clear, 850);
+      clear();
       return;
     }
-    box.animate(
-      [
-        { opacity: 0 },
-        { opacity: 1, scale: "1.04", offset: 0.24 },
-        { opacity: 1, scale: "1", offset: 0.68 },
-        { opacity: 0 },
-      ],
-      { duration: 1700, fill: "forwards" },
-    );
-    const ring = box.cloneNode(false) as HTMLElement;
-    Object.assign(ring.style, {
-      background: "transparent",
-      border: "2px solid #34d399",
-      opacity: "0",
-    });
-    layer.append(ring);
-    ring.animate(
-      [
-        { opacity: 0.85, scale: "1" },
-        { opacity: 0, scale: "1.28" },
-      ],
-      { duration: 750, delay: 310, easing: "ease-out" },
-    );
     const [count, radius] =
       size === "celebration"
         ? [40, 90]

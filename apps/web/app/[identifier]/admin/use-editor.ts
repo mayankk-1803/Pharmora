@@ -76,5 +76,5 @@ export function useEditor(kind: Kind | "profile", initial: Values) {
       document.getElementById(key)?.focus();
     });
   }
-  return { values: getValues(), change, reset, validate };
+  return { getValues, values: getValues(), change, reset, validate };
 }

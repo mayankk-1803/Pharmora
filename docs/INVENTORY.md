@@ -33,3 +33,12 @@ Relative to `/api/v1/pharmacies/:adminCode`. Requests use the existing session a
 Lists accept page and limit (default 15, maximum 50). Catalogue and inventory support q, form, archived and sort. Inventory adds stock and visibility filters. History accepts type and batchId. Responses contain items, page, limit and total. Field errors identify invalid inputs. Conflicts include duplicate identities, stale versions and insufficient stock.
 
 Use [Smart Import](MODULE_11_REPORT.md) at `/[identifier]/admin/imports` for private stock sheets and scanned inventory. Review mapped values and quantity conversions before approving. Application is a separate owner action. The same catalogue, batch and movement services handle approved rows. Optional PTR and PTC prices use INR per base unit alongside the existing price fields.
+
+
+## Simplified owner experience
+
+The existing tracked flag selects batch versus non-batch physical inventory. Both use the movement ledger. A new immutable availabilityOnly flag on newly attached non-batch records distinguishes listings. Absent means physical. POST pharmacies/:adminCode/inventory/availability requires adjust permission, 1–50 distinct IDs, current versions and explicit booleans. Every row must be active, in scope, availability-only and free of physical or held quantities. A stale target aborts the transaction. Confirmation updates listedAvailable and confirmedAt and audits each change. Bulk action reconfirms previously answered listings on the current page. No quantities are inferred.
+
+After seven days, the next projection shows an unconfirmed status. Reported availability is indicative. Public visibility remains an independent owner decision. Physical movements and stock imports reject listings. No in-place tracking conversion is offered. Verify the intended model before attaching a product. Retain any existing ledger and use existing archive safeguards. Do not roll back to an older API that treats listings as physical inventory.
+
+The dashboard adds recently reported available listings to physical in-stock and low-stock counts. Inventory filters REPORTED_AVAILABLE, REPORTED_UNAVAILABLE and NOT_RECENTLY_CONFIRMED use existing derived statuses. No quantity is created by reporting availability. The catalogue picker fills a selected product and preserves user-edited fields. Choosing a different result replaces previous unedited suggestions.

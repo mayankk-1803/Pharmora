@@ -8,17 +8,6 @@ import { useEffect, useRef } from "react";
 import { useLocale } from "next-intl";
 type Level = "success" | "warning" | "error" | "info";
 export function Feedback() {
-  const locale = useLocale();
-  useEffect(() => {
-    try {
-      const time = Number(sessionStorage.getItem("pharmora:signin-feedback"));
-      sessionStorage.removeItem("pharmora:signin-feedback");
-      if (time > 0 && Date.now() - time < 15000)
-        notify("success", locale === "hi" ? "साइन इन हुआ" : "Signed in");
-    } catch {
-      /* Storage can be disabled. */
-    }
-  }, [locale]);
   return (
     <ToastContainer
       position="bottom-right"
@@ -54,14 +43,22 @@ export function useImportFeedback(
   useEffect(() => {
     if (!status) return;
     const completed = pendingStage.current === status;
+    const inline =
+      document
+        .querySelector("dialog[open] [data-import-confirm]")
+        ?.getAttribute("data-import-confirm") === id;
     if (!ongoing) {
-      if (completed)
+      if (completed && !inline)
         captureSuccess(document.querySelector("[data-import-stage]"))(
           status === "COMPLETED" ? "celebration" : "standard",
         );
       pendingStage.current = undefined;
     }
-    if ((previous.current === id || completed) && !ongoing)
+    if (
+      (previous.current === id || completed) &&
+      !ongoing &&
+      !(status === "COMPLETED" && inline)
+    )
       notify(
         status.includes("FAIL")
           ? "error"
@@ -84,7 +81,7 @@ export async function withFeedback<T>(
   method: string,
   task: Promise<T>,
   signal?: AbortSignal,
-  upload = false,
+  _upload = false,
   accepted = () => false,
 ) {
   if (
@@ -98,97 +95,18 @@ export async function withFeedback<T>(
     return task;
   const hi = document.documentElement.lang === "hi";
   const draft = path === "onboarding/draft";
-  const [pending, done] =
-    path.includes("/publishing/") && !path.endsWith("/unpublish")
-      ? [
-          hi ? "वेबसाइट अपडेट हो रही है…" : "Updating website…",
-          hi ? "वेबसाइट अपडेट हुई" : "Website updated",
-        ]
-      : path.includes("/qr/download")
-        ? [
-            hi ? "क्यूआर बन रहा है…" : "Generating QR…",
-            hi ? "क्यूआर तैयार है" : "QR ready",
-          ]
-        : path.endsWith("/compliance/assess")
-          ? [
-              hi ? "जाँच चल रही है…" : "Running assessment…",
-              hi ? "जाँच पूरी हुई" : "Assessment complete",
-            ]
-          : path.endsWith("/profile")
-            ? [
-                hi ? "प्रोफ़ाइल सहेज रहे हैं…" : "Saving profile…",
-                hi ? "प्रोफ़ाइल सहेजी गई" : "Profile saved",
-              ]
-            : path.endsWith("/publishing/unpublish")
-              ? [
-                  hi ? "वेबसाइट हटा रहे हैं…" : "Unpublishing…",
-                  hi ? "वेबसाइट का प्रकाशन बंद हुआ" : "Website unpublished",
-                ]
-              : upload
-                ? [
-                    hi ? "अपलोड हो रहा है…" : "Uploading…",
-                    hi ? "फ़ाइल अपलोड हुई" : "File uploaded",
-                  ]
-                : path === "login"
-                  ? [
-                      hi ? "साइन इन हो रहा है…" : "Signing in…",
-                      hi ? "साइन इन हुआ" : "Signed in",
-                    ]
-                  : path.startsWith("pharmacies/") &&
-                      !path.includes("/imports/")
-                    ? [
-                        hi ? "सहेज रहे हैं…" : "Saving…",
-                        hi ? "अपडेट पूरा हुआ" : "Update complete",
-                      ]
-                    : [
-                        hi ? "अनुरोध भेज रहे हैं…" : "Submitting…",
-                        hi ? "अनुरोध स्वीकार हुआ" : "Request accepted",
-                      ];
-  let id: ReturnType<typeof toast.loading> | undefined;
-  const timer = setTimeout(() => {
-    const inline =
-      path.startsWith("pharmacies/") &&
-      (upload ||
-        document.querySelector(
-          'dialog[open] [data-action-state="busy"],main [data-action-state="busy"]',
-        ));
-    if (!draft && !inline) id = toast.loading(pending);
-  }, 400);
-  function finish(type: Level, message: string) {
-    if (id !== undefined)
-      toast.update(id, {
-        render: message,
-        ...(type === "success" ? { icon: <SuccessTick /> } : {}),
-        type,
-        isLoading: false,
-        autoClose: type === "success" ? 2800 : 3500,
-        closeButton: true,
-        role: type === "error" ? "alert" : "status",
-      });
-    else notify(type, message);
-  }
   try {
     const result = await task;
-    if (path === "login") {
-      try {
-        sessionStorage.setItem("pharmora:signin-feedback", String(Date.now()));
-        if (id !== undefined) toast.dismiss(id);
-        return result;
-      } catch {
-        /* Fall back to immediate feedback. */
-      }
-    }
-    if (path === "verify-email")
-      finish("success", hi ? "ईमेल की पुष्टि हुई" : "Email verified");
-    else if (path === "reset-password")
-      finish("success", hi ? "पासवर्ड अपडेट हुआ" : "Password updated");
-    else if (accepted())
-      finish("info", hi ? "अनुरोध स्वीकार हुआ" : "Request accepted");
-    else if (!draft)
-      finish(path.includes("/imports/") ? "info" : "success", done);
+    if (
+      accepted() &&
+      !draft &&
+      !path.includes("/imports/") &&
+      !["register", "forgot-password", "resend-verification"].includes(path) &&
+      !document.querySelector('[data-action-state="busy"]')
+    )
+      notify("info", hi ? "अनुरोध स्वीकार हुआ" : "Request accepted");
     return result;
   } catch (error) {
-    if (id !== undefined) toast.dismiss(id);
     // Let a form, dialog or inline alert take ownership before falling back to a toast.
     if (
       !signal?.aborted &&
@@ -203,7 +121,5 @@ export async function withFeedback<T>(
       }, 0);
     }
     throw error;
-  } finally {
-    clearTimeout(timer);
   }
 }

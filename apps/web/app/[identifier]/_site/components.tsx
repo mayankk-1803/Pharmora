@@ -625,7 +625,15 @@ function HomeMedicineCard({
                 : "bg-muted")
           }
         >
-          {ui(m.status.replaceAll("_", " "))}
+          {ui(
+            m.status
+              .replaceAll("_", " ")
+              .toLowerCase()
+              .replace(/^./, (c) => c.toUpperCase()),
+          ) +
+            (/^(REPORTED_|NOT_RECENTLY)/.test(m.status)
+              ? " · " + ui("Confirm directly with the pharmacy")
+              : "")}
         </span>
       </div>
       <div>
@@ -669,7 +677,15 @@ function HomeMedicineCard({
                 : "bg-muted")
           }
         >
-          {ui(m.status.replaceAll("_", " "))}
+          {ui(
+            m.status
+              .replaceAll("_", " ")
+              .toLowerCase()
+              .replace(/^./, (c) => c.toUpperCase()),
+          ) +
+            (/^(REPORTED_|NOT_RECENTLY)/.test(m.status)
+              ? " · " + ui("Confirm directly with the pharmacy")
+              : "")}
         </span>
       </div>
       <div>

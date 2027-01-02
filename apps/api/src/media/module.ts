@@ -1,4 +1,14 @@
 import {
+  diagnostic,
+  Credentials,
+  CredentialWorker,
+  credentialQueue,
+} from "./credentials";
+import { BullModule } from "@nestjs/bullmq";
+import { ConfigService } from "@nestjs/config";
+import { RedisModule } from "../redis/redis";
+import { credentialSuggestions, ScanFailure } from "../imports/extract";
+import {
   Injectable,
   HttpException,
   type NestInterceptor,
@@ -31,7 +41,7 @@ import {
 } from "@nestjs/swagger";
 import { TenantRoles } from "../common/decorators/auth";
 import { StoreModule } from "../auth/store";
-import { CurrentOwner, type Owner } from "../management/scope";
+import { InputError, CurrentOwner, type Owner } from "../management/scope";
 import { Media, parent } from "./service";
 import { documentLimit, type Upload } from "./files";
 import { UploadIntents } from "./intents";
@@ -57,6 +67,7 @@ export class UploadCapacity implements NestInterceptor {
 @Controller("pharmacies/:adminCode/:kind/:id/media")
 class MediaController {
   constructor(
+    private credentials: Credentials,
     private media: Media,
     private intents: UploadIntents,
   ) {}
@@ -69,6 +80,17 @@ class MediaController {
     @Headers("x-replace") replace: string | undefined,
     @Body() body: unknown,
   ) {
+    if (
+      id === "draft" &&
+      slot === "read" &&
+      ["licences", "pharmacists"].includes(k)
+    )
+      return this.intents.issue(
+        o,
+        "read/" + k,
+        k === "licences" ? "certificate" : "document",
+        body,
+      );
     const purpose = await this.media.purpose(o, parent(k), id, slot, replace);
     return this.intents.issue(
       o,
@@ -91,10 +113,56 @@ class MediaController {
     @Headers("x-replace") replace: string | undefined,
     @Body() body: unknown,
   ) {
+    if (
+      id === "draft" &&
+      slot === "read" &&
+      ["licences", "pharmacists"].includes(k)
+    )
+      return this.intents.finish(o, "read/" + k, body, (file, intent) =>
+        this.credentials.stage(o, k, intent, file),
+      );
     const kind = parent(k);
     const purpose = await this.media.purpose(o, kind, id, slot, replace);
     return this.intents.finish(o, purpose, body, (file) =>
       this.media.save(o, kind, id, slot, file, replace),
+    );
+  }
+  @Get("read/:intent")
+  status(
+    @CurrentOwner() o: Owner,
+    @Param("kind") k: string,
+    @Param("id") id: string,
+    @Param("intent") intent: string,
+  ) {
+    if (id !== "draft" || !["licences", "pharmacists"].includes(k))
+      throw new HttpException("Unavailable", 404);
+    return this.credentials.status(o, k, intent);
+  }
+  @Post("read/:intent/retry")
+  retry(
+    @CurrentOwner() o: Owner,
+    @Param("kind") k: string,
+    @Param("id") id: string,
+    @Param("intent") intent: string,
+  ) {
+    if (id !== "draft" || !["licences", "pharmacists"].includes(k))
+      throw new HttpException("Unavailable", 404);
+    return this.credentials.retry(o, k, intent);
+  }
+  @Post("attach/review")
+  @UseInterceptors(UploadCapacity)
+  async attach(
+    @CurrentOwner() o: Owner,
+    @Param("kind") k: string,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    if (k !== "licences" && k !== "pharmacists")
+      throw new HttpException("Unavailable", 404);
+    const slot = k === "licences" ? "certificate" : "registration";
+    await this.media.purpose(o, k, id, slot);
+    return this.intents.finish(o, "review/" + k, body, (file) =>
+      this.media.save(o, k, id, slot, file),
     );
   }
   @Post(":slot")
@@ -168,6 +236,63 @@ class MediaController {
   ) {
     return this.media.remove(o, parent(k), id, mediaId, input);
   }
+  private reading = false;
+  @Post(":mediaId/suggestions")
+  @HttpCode(200)
+  async suggestions(
+    @CurrentOwner() o: Owner,
+    @Param("kind") k: string,
+    @Param("id") id: string,
+    @Param("mediaId") mediaId: string,
+  ) {
+    if (this.reading) throw new HttpException("Busy", 429);
+    this.reading = true;
+    let phase = "retrieving",
+      started = Date.now();
+    try {
+      const { data, mime } = await this.media.download(
+        o,
+        parent(k),
+        id,
+        mediaId,
+        true,
+      );
+      diagnostic(phase, started);
+      phase = "preparing";
+      started = Date.now();
+      try {
+        const hits = await credentialSuggestions(
+          data,
+          mime,
+          k === "licences",
+          undefined,
+          async (next) => {
+            diagnostic(phase, started);
+            started = Date.now();
+            phase = next;
+          },
+        );
+        diagnostic(phase, started, "none", hits.length);
+        return hits;
+      } catch (e) {
+        diagnostic(
+          phase,
+          started,
+          e instanceof ScanFailure ? e.category : "processing",
+        );
+        throw new InputError(
+          "file",
+          "Document scan unavailable.",
+          400,
+          e instanceof ScanFailure
+            ? "SCAN_" + e.category.toUpperCase()
+            : "SCAN_PROCESSING",
+        );
+      }
+    } finally {
+      this.reading = false;
+    }
+  }
   @Get(":mediaId")
   async download(
     @CurrentOwner() o: Owner,
@@ -184,8 +309,18 @@ class MediaController {
   }
 }
 @Module({
-  imports: [StoreModule],
-  providers: [Media, Cloud, UploadIntents],
+  imports: [
+    StoreModule,
+    RedisModule,
+    BullModule.registerQueueAsync({
+      name: credentialQueue,
+      inject: [ConfigService],
+      useFactory: (c: ConfigService) => ({
+        prefix: "pharmora-" + c.getOrThrow<string>("DB_NAME"),
+      }),
+    }),
+  ],
+  providers: [Media, Cloud, UploadIntents, Credentials, CredentialWorker],
   exports: [Cloud, UploadIntents],
   controllers: [MediaController],
 })

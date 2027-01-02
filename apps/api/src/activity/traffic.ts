@@ -6,12 +6,47 @@ import { Store } from "../auth/store";
 import { windowDates } from "../management/rules";
 import type { Scope } from "../management/scope";
 import type { SitePage } from "../../../../packages/types/website";
+import { z } from "zod";
+export const observation = z.discriminatedUnion("event", [
+  z.strictObject({
+    ticket: z.uuid(),
+    event: z.literal("view"),
+    device: z.enum(["mobile", "desktop", "tablet"]).optional(),
+    referral: z.boolean().optional(),
+  }),
+  z.strictObject({
+    ticket: z.uuid(),
+    event: z.literal("audience"),
+    visitor: z.uuid(),
+    session: z.uuid(),
+  }),
+  z.strictObject({
+    ticket: z.uuid(),
+    event: z.literal("detail"),
+    index: z.int().min(0).max(99),
+  }),
+  z.strictObject({
+    ticket: z.uuid(),
+    event: z.enum(["call", "whatsapp", "directions", "share"]),
+  }),
+]);
+export function audienceKey(db: string, scope: Scope, date: Date) {
+  return [
+    "pharmora",
+    db,
+    "audience",
+    scope.tenantId,
+    scope.pharmacyId,
+    date.toISOString(),
+  ].join(":");
+}
 interface Grant extends Scope {
   section: SitePage;
   version: string;
   slug: string;
   search: boolean;
   qr: boolean;
+  items?: string[];
   matched?: string;
 }
 @Injectable()
@@ -24,6 +59,18 @@ export class Traffic {
   private prefix() {
     return "pharmora:" + this.config.getOrThrow<string>("DB_NAME") + ":view:";
   }
+  async issueAudience(data: Scope & { slug: string; version: string }) {
+    const ticket = randomUUID();
+    try {
+      await this.redis.issueView(
+        this.prefix() + "aud:" + ticket,
+        JSON.stringify(data),
+      );
+      return ticket;
+    } catch {
+      return undefined;
+    }
+  }
   async issue(data: Grant) {
     const ticket = randomUUID();
     try {
@@ -33,8 +80,11 @@ export class Traffic {
       return undefined;
     }
   }
-  async count(ticket: string) {
-    const raw = await this.redis.takeView(this.prefix() + ticket);
+  async count(input: z.infer<typeof observation>) {
+    const raw = await this.redis.claimView(
+      this.prefix() + (input.event === "audience" ? "aud:" : "") + input.ticket,
+      input.event === "detail" ? "detail" + input.index : input.event,
+    );
     if (typeof raw !== "string") return;
     const {
       tenantId,
@@ -44,6 +94,7 @@ export class Traffic {
       version,
       search,
       qr,
+      items,
       matched,
     }: Grant = JSON.parse(raw);
     const scope = { tenantId, pharmacyId };
@@ -82,19 +133,51 @@ export class Traffic {
       date.getTime() +
         86400000 * (1 + this.config.getOrThrow<number>("ANALYTICS_DAYS")),
     );
-    for (const eventType of search
-      ? matched
-        ? (["visit", "search", "matched"] as const)
-        : (["visit", "search"] as const)
-      : (["visit"] as const)) {
+    if (input.event === "audience") {
+      await this.redis.audience(
+        audienceKey(this.config.getOrThrow<string>("DB_NAME"), scope, date),
+        input.visitor,
+        input.session,
+        Math.ceil((expiresAt.getTime() - Date.now()) / 1000),
+      );
+      return;
+    }
+    const events: [
+      (
+        | "visit"
+        | "device"
+        | "search"
+        | "matched"
+        | "detail"
+        | "share"
+        | "whatsapp"
+        | "call"
+        | "directions"
+      ),
+      string,
+    ][] = [];
+    if (input.event === "view") {
+      events.push(["visit", section]);
+      if (input.device) events.push(["device", input.device]);
+      if (search) events.push(["search", section]);
+      if (search && matched) events.push(["matched", matched]);
+    } else if (input.event === "detail") {
+      const name = items?.[input.index];
+      if (name) events.push(["detail", name]);
+    } else events.push([input.event, section]);
+    for (const [eventType, label] of events) {
       const key = {
         ...scope,
         date,
         eventType,
-        section: eventType === "matched" && matched ? matched : section,
+        section: label,
         source:
-          qr && section === "home" ? ("qr" as const) : ("direct" as const),
-      };
+          eventType === "visit" && qr && section === "home"
+            ? "qr"
+            : eventType === "visit" && input.event === "view" && input.referral
+              ? "referral"
+              : "direct",
+      } as const;
       try {
         await this.db.analytics.updateOne(
           key,

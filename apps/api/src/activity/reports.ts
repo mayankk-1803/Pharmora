@@ -1,3 +1,6 @@
+import { ConfigService } from "@nestjs/config";
+import { RedisService } from "../redis/redis";
+import { audienceKey } from "./traffic";
 import { Injectable } from "@nestjs/common";
 import { z } from "zod";
 import { Store } from "../auth/store";
@@ -18,7 +21,130 @@ export const range = z
 type Series = Record<string, Record<string, number>>;
 @Injectable()
 export class Reports {
-  constructor(private db: Store) {}
+  constructor(
+    private db: Store,
+    private redis: RedisService,
+    private config: ConfigService,
+  ) {}
+  async website(o: Owner, input: unknown) {
+    const { from, to } = parse(range, input),
+      start = date(from).getTime(),
+      end = date(to).getTime() + day;
+    const period = async (a: number, b: number) => {
+      const days = Array.from(
+        { length: (b - a) / day },
+        (_, i) => new Date(a + i * day),
+      );
+      const keys = days.map((d) =>
+        audienceKey(this.config.getOrThrow<string>("DB_NAME"), o.scope, d),
+      );
+      const top = (eventType: string) => [
+        { $match: { eventType } },
+        { $group: { _id: "$section", value: { $sum: "$count" } } },
+        { $sort: { value: -1 as const, _id: 1 as const } },
+        { $limit: 6 },
+      ];
+      type Rank = { _id: string; value: number };
+      const [[result], estimates] = await Promise.all([
+        this.db.analytics.aggregate<{
+          rows: {
+            _id: { day: string; event: string; label: string; source: string };
+            value: number;
+          }[];
+          matched: Rank[];
+          detail: Rank[];
+        }>([
+          {
+            $match: {
+              ...scopeIds(o.scope),
+              date: { $gte: new Date(a), $lt: new Date(b) },
+            },
+          },
+          {
+            $facet: {
+              matched: top("matched"),
+              detail: top("detail"),
+              rows: [
+                {
+                  $group: {
+                    _id: {
+                      day: {
+                        $dateToString: {
+                          date: "$date",
+                          timezone: zone,
+                          format: "%Y-%m-%d",
+                        },
+                      },
+                      event: "$eventType",
+                      label: {
+                        $cond: [
+                          { $in: ["$eventType", ["visit", "device"]] },
+                          "$section",
+                          "",
+                        ],
+                      },
+                      source: "$source",
+                    },
+                    value: { $sum: "$count" },
+                  },
+                },
+              ],
+            },
+          },
+        ]),
+        this.redis.estimates(keys).catch(() => null),
+      ]);
+      const totals: Record<string, number> = {},
+        pages: Record<string, number> = {},
+        devices: Record<string, number> = {},
+        sources: Record<string, number> = {},
+        views: Record<string, number> = {};
+      const add = (r: Record<string, number>, k: string, n: number) => {
+        r[k] = (r[k] ?? 0) + n;
+      };
+      for (const { _id: k, value } of result.rows) {
+        add(totals, k.event, value);
+        if (k.event === "visit") {
+          add(pages, k.label, value);
+          add(sources, k.source, value);
+          add(views, k.day, value);
+        }
+        if (k.event === "device") add(devices, k.label, value);
+      }
+      if (estimates && (estimates.at(-2) || !totals.visit)) {
+        totals.sessions = estimates.pop()!;
+        totals.unique = estimates.pop()!;
+      }
+      totals.qr = sources.qr ?? 0;
+      const daily = days.map((d, i) => {
+        const name = new Date(d.getTime() + 19800000)
+          .toISOString()
+          .slice(0, 10);
+        return {
+          name,
+          views: views[name] ?? 0,
+          visitors:
+            estimates?.[i] || (views[name] ? undefined : estimates?.[i]),
+        };
+      });
+      return {
+        daily,
+        totals,
+        pages,
+        devices,
+        sources,
+        matched: result.matched,
+        detail: result.detail,
+      };
+    };
+    const current = await period(start, end);
+    const previous =
+      start - (end - start) >=
+      Date.now() - (this.config.getOrThrow<number>("ANALYTICS_DAYS") + 1) * day
+        ? (await period(start - (end - start), start)).totals
+        : null;
+    return { ...current, previous };
+  }
   async report(input: unknown, owner?: Owner, stock = true) {
     const { from, to } = parse(range, input);
     const start = date(from),

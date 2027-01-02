@@ -16,7 +16,7 @@ export const initial = {
   locality: "",
   city: "",
   district: "",
-  state: "Uttar Pradesh",
+  state: "",
   pinCode: "",
   country: "India",
   businessEmail: "",

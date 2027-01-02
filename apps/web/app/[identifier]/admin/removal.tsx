@@ -1,4 +1,5 @@
 "use client";
+import { AnimatedButton, useSuccess } from "@/app/action-motion";
 import { Trash2, Undo2, Check } from "lucide-react";
 import { toast } from "react-toastify";
 import { useState } from "react";
@@ -101,7 +102,8 @@ export function Removal({
   media?: (restore: boolean) => void;
   disabled?: boolean;
 }) {
-  const { request, data, profile } = useOwner(),
+  const tick = useSuccess(),
+    { request, data, profile } = useOwner(),
     hi = useLocale() === "hi",
     [busy, set] = useState(false);
   const kind = path.split("/")[0],
@@ -207,6 +209,11 @@ export function Removal({
             { quiet: true },
           );
         if (!valid()) return;
+        if (archived) {
+          await tick.complete();
+          if (valid()) refresh(true);
+          return;
+        }
         refresh(true);
         toast.success(
           <div>
@@ -482,13 +489,15 @@ export function Removal({
   const label =
     (archived ? (hi ? "बहाल करें" : "Restore") : title) + " · " + name;
   return (
-    <button
+    <AnimatedButton
+      plain
+      busy={archived && busy && !tick.success}
+      success={archived && tick.success}
       type="button"
       className={archived ? "record-restore" : "record-trash"}
       title={label}
       aria-label={label}
       disabled={busy || disabled}
-      aria-busy={busy}
       onClick={async (e) => {
         set(true);
         try {
@@ -506,6 +515,6 @@ export function Removal({
       ) : (
         <Trash2 size={19} />
       )}
-    </button>
+    </AnimatedButton>
   );
 }

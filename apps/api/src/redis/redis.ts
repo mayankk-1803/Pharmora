@@ -33,12 +33,35 @@ export class RedisService {
     if ((await this.client.set(key, grant, "EX", 300, "NX")) !== "OK")
       throw Error("Ticket unavailable");
   }
-  async takeView(key: string) {
+  async claimView(key: string, event: string) {
     return this.client.eval(
-      "local v=redis.call('GET',KEYS[1]); if v then redis.call('DEL',KEYS[1]) end; return v",
-      1,
+      "local v=redis.call('GET',KEYS[1]); if v and redis.call('SET',KEYS[2],1,'NX','EX',300) then return v end; return nil",
+      2,
       key,
+      key + ":" + event,
     );
+  }
+  async audience(
+    key: string,
+    visitor: string,
+    session: string,
+    seconds: number,
+  ) {
+    await this.client
+      .multi()
+      .pfadd(key, visitor)
+      .expire(key, seconds)
+      .pfadd(key + ":sessions", session)
+      .expire(key + ":sessions", seconds)
+      .exec();
+  }
+  async estimates(keys: string[]) {
+    const p = this.client.pipeline();
+    for (const key of keys) p.pfcount(key);
+    p.pfcount(...keys).pfcount(...keys.map((k) => k + ":sessions"));
+    const rows = await p.exec();
+    if (!rows || rows.some(([error]) => error)) return null;
+    return rows.map(([, n]) => Number(n));
   }
   async reserveMailSlot(key: string) {
     return (await this.client.set(key, "1", "PX", 1100, "NX")) === "OK";

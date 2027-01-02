@@ -1,4 +1,5 @@
 "use client";
+import { AnimatedButton, useActionGroup } from "@/app/action-motion";
 import { Removal } from "../removal";
 
 import { confirmAction } from "@/app/confirmation";
@@ -85,6 +86,45 @@ function Results({
   const { value, pending, reload } = useResource<
     StockPage<Medicine | InventoryItem>
   >((catalogue ? "medicines" : "inventory") + "?" + search);
+  const action = useActionGroup();
+  async function confirmListings(items: InventoryItem[], available?: boolean) {
+    if (changing) return;
+    lock(true);
+    say("");
+    try {
+      if (
+        available === undefined &&
+        !(await confirmAction(
+          ui("Confirm unchanged availability on this page?") +
+            " (" +
+            items.length +
+            ")",
+          { label: ui("Confirm") },
+        ))
+      )
+        return;
+      action.begin(
+        available === undefined ? "all" : items[0].id + String(available),
+      );
+      await request("inventory/availability", "POST", {
+        rows: items.map((item) => ({
+          id: item.id,
+          version: item.version,
+          available: available ?? item.listedAvailable,
+        })),
+      });
+      say(ui("Saved"));
+      await action.complete();
+      notifyMedia(data.pharmacy.adminCode);
+      refreshDashboard();
+      reload();
+    } catch (e) {
+      say(message(e));
+    } finally {
+      action.end();
+      lock(false);
+    }
+  }
   async function visibility(item: InventoryItem) {
     if (changing) return;
     lock(true);
@@ -102,21 +142,31 @@ function Results({
         ))
       )
         return;
+      action.begin("visibility" + item.id);
       await request("website/medicines", "PATCH", {
         visible: !item.visible,
         rows: [{ id: item.id, version: item.version }],
       });
       say(ui("Display preferences saved."));
+      await action.complete();
       notifyMedia(data.pharmacy.adminCode);
       refreshDashboard();
       reload();
     } catch (e) {
       say(message(e));
     } finally {
+      action.end();
       lock(false);
     }
   }
   if (!value) return pending;
+  const listings = value.items.filter(
+    (item): item is InventoryItem =>
+      "medicine" in item &&
+      !!item.availabilityOnly &&
+      !item.archivedAt &&
+      typeof item.listedAvailable === "boolean",
+  );
   if (!value.items.length)
     return (
       <Card className="p-6 text-center">
@@ -131,7 +181,24 @@ function Results({
     );
   return (
     <>
-      {feedback && <p role="status">{feedback}</p>}
+      {!!listings.length && data.permissions?.includes("adjust") && (
+        <AnimatedButton
+          {...action.props("all")}
+          disabled={changing || listings.length > 50}
+          onClick={() => void confirmListings(listings)}
+        >
+          {ui("Confirm unchanged availability on this page?")} (
+          {listings.length})
+        </AnimatedButton>
+      )}
+      {feedback && (
+        <p
+          className={feedback === ui("Saved") ? "listing-saved" : ""}
+          role="status"
+        >
+          {feedback}
+        </p>
+      )}
       <div className="min-w-0">
         <table
           aria-label={ui(catalogue ? "Catalogue" : "Inventory")}
@@ -182,35 +249,53 @@ function Results({
                   {item && (
                     <>
                       <td>
-                        <Status item={item} />
-                        <p className="font-bold my-1">
-                          {india.number(item.available)} {ui("available")}
-                        </p>
-                        <p>
-                          {india.number(item.onHand)} {ui("on hand")}
-                        </p>
+                        <Status key={item.confirmedAt} item={item} />
+                        {item.availabilityOnly ? (
+                          <p>
+                            {item.confirmedAt
+                              ? india.stamp(item.confirmedAt)
+                              : ui("Not recently confirmed")}
+                          </p>
+                        ) : (
+                          <>
+                            <p className="font-bold my-1">
+                              {india.number(item.available)} {ui("available")}
+                            </p>
+                            <p>
+                              {india.number(item.onHand)} {ui("on hand")}
+                            </p>
+                          </>
+                        )}
                         <p>{item.visible ? ui("Public") : ui("Hidden")}</p>
                       </td>
                       <td>
-                        {item.tracked ? (
-                          <>
-                            <p>
-                              {item.soon} {ui("expiring ·")} {item.expired}{" "}
-                              {ui("expired")}
-                            </p>
-                            {item.fefo && (
-                              <p>
-                                {ui("FEFO ·")} {item.fefo}
-                              </p>
-                            )}
-                          </>
+                        {item.availabilityOnly ? (
+                          ui("Availability only")
                         ) : (
-                          <p>{ui("Untracked")}</p>
+                          <>
+                            {" "}
+                            {item.tracked ? (
+                              <>
+                                <p>
+                                  {item.soon} {ui("expiring ·")} {item.expired}{" "}
+                                  {ui("expired")}
+                                </p>
+                                {item.fefo && (
+                                  <p>
+                                    {ui("FEFO ·")} {item.fefo}
+                                  </p>
+                                )}
+                              </>
+                            ) : (
+                              <p>{ui("Untracked")}</p>
+                            )}
+                            <p>
+                              {india.number(item.damaged)} {ui("damaged ·")}{" "}
+                              {india.number(item.quarantined)}{" "}
+                              {ui("quarantined")}
+                            </p>
+                          </>
                         )}
-                        <p>
-                          {india.number(item.damaged)} {ui("damaged ·")}{" "}
-                          {india.number(item.quarantined)} {ui("quarantined")}
-                        </p>
                       </td>
                     </>
                   )}
@@ -234,7 +319,8 @@ function Results({
                       {item &&
                         !item.archivedAt &&
                         data.role === "PHARMACY_OWNER" && (
-                          <Button
+                          <AnimatedButton
+                            {...action.props("visibility" + item.id)}
                             variant="ghost"
                             disabled={changing}
                             onClick={() => void visibility(item)}
@@ -244,7 +330,7 @@ function Results({
                                 ? "Hide from website"
                                 : "Show on website",
                             )}
-                          </Button>
+                          </AnimatedButton>
                         )}
                       {data.permissions?.includes("manage") && (
                         <Removal
@@ -262,7 +348,21 @@ function Results({
                       {row.archivedAt ||
                       !data.permissions?.includes(
                         item ? "adjust" : "manage",
-                      ) ? null : item ? (
+                      ) ? null : item?.availabilityOnly ? (
+                        <div className="grid gap-1">
+                          {[true, false].map((v) => (
+                            <AnimatedButton
+                              {...action.props(item.id + String(v))}
+                              key={String(v)}
+                              disabled={changing}
+                              variant="ghost"
+                              onClick={() => void confirmListings([item], v)}
+                            >
+                              {ui(v ? "Available" : "Unavailable")}
+                            </AnimatedButton>
+                          ))}
+                        </div>
+                      ) : item ? (
                         <>
                           <Button
                             className="px-3"
@@ -317,6 +417,10 @@ function Results({
   );
 }
 export default function Inventory() {
+  const q = useSearchParams();
+  return <InventoryView key={q.toString()} />;
+}
+function InventoryView() {
   const ui = useCopy();
 
   const { data, base } = useOwner();
@@ -354,6 +458,9 @@ export default function Inventory() {
         "IN_STOCK",
         "LOW_STOCK",
         "OUT_OF_STOCK",
+        "REPORTED_AVAILABLE",
+        "REPORTED_UNAVAILABLE",
+        "NOT_RECENTLY_CONFIRMED",
         "expired",
         "soon",
         "visible",
@@ -404,7 +511,7 @@ export default function Inventory() {
     reload((n) => n + 1);
     refreshDashboard();
     if (edit?.kind === "medicine") {
-      navigate("Catalogue");
+      if (!edit.med) navigate("Catalogue");
       select({ kind: "medicines", id });
     }
     if (edit?.kind === "attach") {
@@ -437,7 +544,9 @@ export default function Inventory() {
   return (
     <div className="stock-workspace grid min-w-0 gap-5 wrap-anywhere">
       <Title
-        title={ui("Medicines & Inventory")}
+        title={ui(
+          tab === "Catalogue" ? "My Medicines" : "Inventory Management",
+        )}
         subtitle={ui("Manage your catalogue, stock and batch expiry.")}
       >
         <div className="flex gap-2 flex-wrap">
@@ -583,7 +692,9 @@ export default function Inventory() {
                   </span>
                   <input
                     id="stock-search"
-                    autoFocus={q.get("stock") === "add"}
+                    autoFocus={
+                      q.get("stock") === "add" || q.get("focus") === "1"
+                    }
                     autoComplete="off"
                     type="search"
                     className={control}
@@ -652,6 +763,9 @@ export default function Inventory() {
                     >
                       <option value="">{ui("All stock")}</option>
                       {[
+                        "REPORTED_AVAILABLE",
+                        "REPORTED_UNAVAILABLE",
+                        "NOT_RECENTLY_CONFIRMED",
                         ...metrics.slice(1).map((x) => x[2]),
                         "damaged",
                         "quarantined",

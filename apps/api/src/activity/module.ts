@@ -66,6 +66,10 @@ class ActivityController {
   ) {
     return this.reports.report(q, o, !!req.grants?.includes("inventory"));
   }
+  @Get("analytics/website")
+  website(@CurrentOwner() o: Owner, @Query() q: unknown) {
+    return this.reports.website(o, q);
+  }
   @Get("activity")
   @ApiOperation({ summary: "Scoped audit event summaries" })
   events(@CurrentOwner() o: Owner, @Query() q: unknown) {

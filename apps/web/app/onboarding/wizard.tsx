@@ -1,13 +1,15 @@
 "use client";
+import { AnimatedButton, useSuccess } from "../action-motion";
 import { captureSuccess } from "@/app/burst";
 
-import { captureTab, CurtainLink } from "../transitions";
+import { captureTab, CurtainLink, redirectAfterAction } from "../transitions";
 import { RevealText } from "../motion";
+import { useLocale } from "next-intl";
 import { useCopy } from "@/i18n/copy";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { ArrowRight, Check, Cloud, CheckCircle2 } from "lucide-react";
+import { ArrowRight, Check, Cloud } from "lucide-react";
 import { Button, Card } from "@pharmora/ui";
 import { api, type Profile } from "../(auth)/client";
 import { Private } from "../private";
@@ -33,6 +35,10 @@ const snapshot = (currentStep: number, formData: Data) =>
   JSON.stringify({ currentStep, formData });
 function Setup({ draft, p }: { draft: Draft; p: Profile }) {
   const ui = useCopy();
+  const hi = useLocale() === "hi";
+  const tick = useSuccess(),
+    [posting, post] = useState("");
+  const [assisted, assist] = useState(false);
 
   const [d, set] = useState<Data>(() => ({
     ...initial,
@@ -43,7 +49,7 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
     ),
   }));
   const [direction, slide] = useState(1);
-  const [step, go] = useState(draft.currentStep),
+  const [step, go] = useState(draft.currentStep >= 5 ? 5 : 1),
     [issues, show] = useState<Record<string, string>>({}),
     [busy, lock] = useState(false),
     [error, fail] = useState(""),
@@ -135,7 +141,10 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
       : "Checking availability…";
   useEffect(() => {
     if (done) {
-      const timer = setTimeout(() => location.replace(done), 1800);
+      const timer = setTimeout(
+        () => redirectAfterAction(document.body, done),
+        1200,
+      );
       return () => clearTimeout(timer);
     }
   }, [done]);
@@ -145,11 +154,11 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
   ) {
     if (busy) return;
     if (action === "next" || action === "finish") {
-      for (let n = action === "finish" ? 1 : step; n <= step; n++) {
+      for (let n = 1; n <= (step === 1 ? 4 : 5); n++) {
         const invalid = errors(n, d);
         if (Object.keys(invalid).length) {
           slide(n < step ? -1 : 1);
-          go(n);
+          go(n >= 5 ? 5 : 1);
           show(invalid);
           heading.current?.focus();
           return;
@@ -160,6 +169,7 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
         return;
       }
     }
+    post(action);
     const navigateStep = captureTab();
     lock(true);
     fail("");
@@ -167,7 +177,8 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
       await save(next, d, true);
       if (action === "leave") {
         await api("logout", "POST", undefined, true, p.id);
-        location.replace("/login");
+        await tick.complete();
+        redirectAfterAction(document.querySelector("[data-leave]"), "/login");
         return;
       }
       if (action === "finish") {
@@ -180,10 +191,11 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
         );
         if (!/^[1-9]\d{5}$/.test(result.adminCode))
           throw Error("Reload to confirm setup.");
+        await tick.complete();
         captureSuccess(document.querySelector("[data-pop=setup]"))(
           "celebration",
         );
-        finish("/" + result.adminCode + "/admin");
+        finish("/" + result.adminCode + "/admin" + (assisted ? "#help" : ""));
         return;
       }
       navigateStep("onboarding:" + next, () => {
@@ -203,7 +215,23 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
   if (done)
     return (
       <Card className="text-center p-12">
-        <CheckCircle2 size={54} className="mx-auto text-plum-500" />
+        <div
+          aria-hidden
+          className="mx-auto mb-4 max-w-48 rounded-xl border p-2"
+        >
+          {[1, 2, 3, 4].map((n) => (
+            <motion.div
+              key={n}
+              className={
+                "my-1 rounded bg-plum-300 " + (n === 2 ? "h-8" : "h-2")
+              }
+              initial={reduce ? false : { opacity: 0, y: 5 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, delay: n * 0.12 }}
+            />
+          ))}
+        </div>
+
         <h1 className="font-bold text-2xl my-4">
           <RevealText>{ui("Pharmacy created")}</RevealText>
         </h1>
@@ -219,11 +247,17 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
         <strong className="text-lg">{ui("Pharmacy setup")}</strong>
         <span
           role="status"
-          aria-busy={status === ui("Saving…")}
+          aria-busy={!busy && status === ui("Saving…")}
           data-saved={persisted === snapshot(step, d)}
           className="text-secondary text-sm flex items-center gap-2"
         >
-          <Cloud size={17} />
+          {status === ui("Saving…") ? (
+            <Cloud size={17} className="motion-safe:animate-spin" />
+          ) : persisted === snapshot(step, d) && status === ui("Saved") ? (
+            <Check size={17} />
+          ) : (
+            <Cloud size={17} />
+          )}
           {ui(
             status === ui("Saving…") || persisted === snapshot(step, d)
               ? status
@@ -232,42 +266,22 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
         </span>
       </div>
       <ol className="hidden md:flex items-center mb-8">
-        {steps.map((title, i) => (
-          <li
-            className={
-              "flex items-center gap-2 text-sm font-semibold " +
-              (step === i + 1
-                ? "text-plum-700 dark:text-plum-300"
-                : "text-secondary") +
-              (i < 5 ? " flex-1" : "")
-            }
-            key={title}
-            aria-current={step === i + 1 ? "step" : undefined}
-          >
-            <span
-              className={
-                "size-8 grid place-items-center rounded-full border " +
-                (step >= i + 1
-                  ? "bg-primary border-plum-600 text-white"
-                  : "bg-card")
-              }
+        {["Create your account", steps[0], "Preview website"].map(
+          (title, i) => (
+            <li
+              key={title}
+              className="flex-1 flex items-center gap-2"
+              aria-current={i === (step === 1 ? 1 : 2) ? "step" : undefined}
             >
-              {step > i + 1 ? <Check size={16} /> : i + 1}
-            </span>
-            {ui(title)}
-            {i < 5 && <span className="grow border-t mr-2" />}
-          </li>
-        ))}
+              {i < (step === 1 ? 1 : 2) ? <Check size={16} /> : i + 1}{" "}
+              {ui(title)}
+            </li>
+          ),
+        )}
       </ol>
-      <div className="md:hidden mb-5 text-sm">
-        {ui("Step")} {step} {ui("of 6 ·")} {ui(steps[step - 1])}
-        <div className="h-1.5 mt-2 rounded-full bg-muted">
-          <div
-            className="bg-primary h-full rounded-full"
-            style={{ width: (step / 6) * 100 + "%" }}
-          />
-        </div>
-      </div>
+      <p className="md:hidden mb-4">
+        {ui("Step")} {step === 1 ? 2 : 3} / 3
+      </p>
       <Card className="p-5 sm:p-9">
         <h1
           ref={heading}
@@ -277,14 +291,38 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
           <RevealText>{ui(headings[step - 1])}</RevealText>
         </h1>
         <p className="text-secondary mt-2 mb-7 text-sm">
-          {ui(hints[step - 1])}
+          {ui(hints[step - 1])}{" "}
+          {step === 1 &&
+            (hi
+              ? "वैकल्पिक लिखे फ़ील्ड छोड़ सकते हैं।"
+              : "All fields are required unless marked optional.")}
         </p>
+        <fieldset className="mb-5 grid gap-2">
+          <legend className="font-semibold">{hi ? "सेटअप" : "Setup"}</legend>
+          {[false, true].map((v) => (
+            <label className="py-2" key={String(v)}>
+              <input
+                type="radio"
+                name="help"
+                checked={assisted === v}
+                onChange={() => assist(v)}
+              />{" "}
+              {v
+                ? hi
+                  ? "मुझे मदद चाहिए। फ़ार्मेसी बनाने के बाद सहायता खोलें।"
+                  : "I need help. Open support after creating my pharmacy."
+                : hi
+                  ? "मैं खुद सेटअप करूँगा"
+                  : "I will set it up myself"}
+            </label>
+          ))}
+        </fieldset>
         <form
           data-setup=""
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            void (step === 6 ? move(6, "finish") : move(step + 1, "next"));
+            void (step === 5 ? move(6, "finish") : move(5, "next"));
           }}
         >
           <fieldset disabled={busy} className="min-w-0">
@@ -295,20 +333,48 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
               transition={{ duration: 0.18 }}
               className="space-y-6"
             >
-              <Fields
-                d={d}
-                change={(patch) => {
-                  show({});
-                  if ("slug" in patch) offer({ slug: "", label: "" });
-                  set({ ...d, ...patch });
-                }}
-                email={p.email}
-                step={step}
-                issues={issues}
-                availability={availability}
-                edit={(n) => move(n, "edit")}
-              />
-              {step === 6 && (
+              {(step === 1 ? [1, 2, 3, 4] : [5, 6]).map((n) => (
+                <section key={n} className="space-y-4">
+                  {n !== step && (
+                    <h2 className="font-semibold text-lg">
+                      {ui(headings[n - 1])}
+                    </h2>
+                  )}
+                  {n === 3 && p.phoneNumber && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() =>
+                        set({ ...d, businessPhone: p.phoneNumber! })
+                      }
+                    >
+                      {ui("Use registered mobile number")}
+                    </Button>
+                  )}
+                  {n === 4 && (
+                    <p>
+                      {ui(
+                        "Suggested hours. Check every day before continuing.",
+                      )}
+                    </p>
+                  )}
+                  <Fields
+                    d={d}
+                    change={(patch) => {
+                      show({});
+                      confirm(false);
+                      if ("slug" in patch) offer({ slug: "", label: "" });
+                      set({ ...d, ...patch });
+                    }}
+                    email={p.email}
+                    step={n}
+                    issues={issues}
+                    availability={availability}
+                    edit={(n) => move(n === 5 ? 5 : 1, "edit")}
+                  />
+                </section>
+              ))}
+              {step === 5 && (
                 <label className="flex gap-3 items-start text-sm">
                   <input
                     type="checkbox"
@@ -339,34 +405,39 @@ function Setup({ draft, p }: { draft: Draft; p: Profile }) {
                 <Button
                   type="button"
                   variant="ghost"
-                  onClick={() => move(step - 1, "edit")}
+                  onClick={() => move(1, "edit")}
                 >
                   {ui("Previous")}
                 </Button>
               )}
-              <Button
+              <AnimatedButton
+                success={posting === "finish" && tick.success}
+                busy={posting === "finish" && busy && !tick.success}
                 data-pop="setup"
-                data-liquid={step === 6 ? "full" : "subtle"}
+                data-liquid={step === 5 ? "full" : "subtle"}
                 className="ml-auto"
                 type="submit"
                 disabled={
                   busy ||
-                  (step === 6 && !confirmed) ||
+                  (step === 5 && !confirmed) ||
                   (step === 5 && availability !== "Available")
                 }
               >
-                {step === 6 ? ui("Create pharmacy") : ui("Next")}
+                {step === 5 ? ui("Complete setup") : ui("Preview website")}
                 <ArrowRight size={16} />
-              </Button>
+              </AnimatedButton>
             </div>
-            <Button
+            <AnimatedButton
+              data-leave=""
+              success={posting === "leave" && tick.success}
+              busy={posting === "leave" && busy && !tick.success}
               className="block mx-auto mt-3 text-secondary"
               type="button"
               variant="ghost"
               onClick={() => move(step, "leave")}
             >
               {ui("Save and continue later")}
-            </Button>
+            </AnimatedButton>
           </fieldset>
         </form>
       </Card>

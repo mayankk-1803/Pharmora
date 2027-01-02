@@ -1,3 +1,4 @@
+import { listedPhotos, medicineCount } from "../websites/directory";
 import {
   Injectable,
   NotFoundException,
@@ -107,7 +108,7 @@ export class Publishing {
       )
       .lean();
     // Only include derivatives for currently approved, displayable records.
-    const approvals = (
+    const credentialImages = (
       await Promise.all(
         (["licences", "pharmacists"] as const).map(async (kind) => {
           const staff = kind === "pharmacists";
@@ -116,19 +117,27 @@ export class Publishing {
             ...credentialFilter(staff),
           });
           if (!owners.length) return [];
-          return this.db.assets.distinct("credentialApproval", {
-            ...o.scope,
-            kind,
-            owner: { $in: owners.map(String) },
-            slot: staff ? "photo" : "certificate",
-            phase: "ATTACHED",
-            publicThumbnail: { $type: "string" },
-            credentialApproval: { $type: "string" },
-          });
+          return this.db.assets
+            .find({
+              ...o.scope,
+              kind,
+              owner: { $in: owners.map(String) },
+              slot: { $in: ["website", staff ? "photo" : "certificate"] },
+              phase: "ATTACHED",
+              publicThumbnail: { $type: "string" },
+              $or: [
+                { credentialApproval: { $type: "string" } },
+                { credentialApproval: { $exists: false } },
+              ],
+            })
+            .select("credentialApproval")
+            .lean();
         }),
       )
-    )
-      .flat()
+    ).flat();
+    const approvals = credentialImages
+      .map((i) => i.credentialApproval)
+      .filter((id) => id !== "website")
       .filter((id): id is string => typeof id === "string" && id.length > 0)
       .sort();
     const token = hash([
@@ -148,32 +157,126 @@ export class Publishing {
       theme.draftRevision,
       draft,
     ]);
-    return { site, p, theme, draft, revision, current, token, approvals };
+    return {
+      site,
+      p,
+      theme,
+      draft,
+      revision,
+      current,
+      token,
+      approvals,
+      credentialImages,
+      licences,
+      people,
+    };
   }
   async status(o: Owner) {
-    const { site, p, theme, draft, revision, current, approvals } =
-      await this.state(o);
+    const {
+      site,
+      p,
+      theme,
+      draft,
+      revision,
+      current,
+      approvals,
+      credentialImages,
+      licences,
+      people,
+    } = await this.state(o);
     const aliases = await this.db.aliases
       .find({ ...o.scope, retiredAt: { $type: "date" } })
       .sort({ retiredAt: -1 })
       .select("slug retiredAt -_id")
       .lean();
+    const [
+      photos,
+      listed,
+      hidden,
+      approvedLicences,
+      approvedStaff,
+      images,
+      logo,
+    ] = await Promise.all([
+      listedPhotos(this.db, o.scope),
+      medicineCount(this.db, o.scope),
+      this.db.inventory.countDocuments({
+        ...o.scope,
+        archivedAt: null,
+        visible: false,
+      }),
+      this.db.licences.countDocuments({
+        ...o.scope,
+        ...credentialFilter(false),
+      }),
+      this.db.pharmacists.countDocuments({
+        ...o.scope,
+        ...credentialFilter(true),
+      }),
+      draft
+        ? resolveImages(this.db, o.scope, String(site.themeId), draft, false)
+        : {},
+      this.db.assets
+        .findOne({
+          ...o.scope,
+          owner: p._id,
+          kind: "profile",
+          slot: "logo",
+          phase: "ATTACHED",
+        })
+        .select("+publicThumbnail")
+        .lean(),
+    ]);
+    const last = current
+      ? checked(current.publishedConfiguration, current.draftRevision)
+      : null;
+    const pending = approvals.filter(
+      (id) => !current?.credentialApprovals?.includes(id),
+    ).length;
+    const selected = slots.filter((k) => k in images);
+    const approvedDesignImages = draft
+      ? await resolveImages(this.db, o.scope, String(site.themeId), draft, true)
+      : {};
+    const pendingImages =
+      pending + selected.filter((k) => draft?.[k] !== last?.[k]).length;
+    const designChanged = hash(last) !== hash(draft);
+    const latest = Math.max(
+      ...[
+        theme.updatedAt,
+        site.updatedAt,
+        p.updatedAt,
+        ...[...licences, ...people].map((r) => r.updatedAt),
+      ].map((d) => (d ? new Date(d).getTime() : 0)),
+    );
     return {
+      overview: {
+        listed,
+        hidden,
+        approvedLicences,
+        approvedStaff,
+        approvedImages:
+          credentialImages.length +
+          photos +
+          Object.keys(approvedDesignImages).length +
+          Number(!!logo?.publicThumbnail),
+        pendingImages,
+        pendingRecords: [...licences, ...people].filter(
+          (r) => r.status === "ACTIVE" && r.version !== r.publicVersion,
+        ).length,
+        updated: latest || null,
+        designChanged,
+        qrSaved: !!site.qrRevision,
+        logo: logo?.publicThumbnail,
+      },
       status: site.status,
       slug: p.slug,
       revision,
       aliases,
       version: site.versionNumber ?? 0,
-      publishedAt: site.publishedAt ?? null,
+      publishedAt: site.publishedAt ?? current?.publishedAt ?? null,
       draftRevision: theme.draftRevision ?? 0,
-      pendingCredentialImages: approvals.filter(
-        (id) => !current?.credentialApprovals?.includes(id),
-      ).length,
-      changed:
-        !current ||
-        approvals.some((id) => !current.credentialApprovals?.includes(id)) ||
-        hash(checked(current.publishedConfiguration, current.draftRevision)) !==
-          hash(draft),
+      pendingCredentialImages: pending,
+      changed: !current || pending > 0 || designChanged,
     };
   }
   async readiness(o: Owner, source?: string) {

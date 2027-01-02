@@ -34,7 +34,7 @@ export function Zoom({
       <button
         type="button"
         aria-label={label}
-        className="relative group block w-full"
+        className="preview-trigger relative group block w-full"
         onClick={(e) => {
           e.stopPropagation();
           const el = ref.current;
@@ -62,10 +62,9 @@ export function Zoom({
             className="w-full rounded-2xl object-contain max-h-80"
           />
         </picture>
-        <ZoomIn
-          className="absolute bottom-3 right-3 bg-card rounded-full p-2 shadow"
-          size={40}
-        />
+        <span className="preview-zoom" aria-hidden="true">
+          <ZoomIn size={16} />
+        </span>
       </button>
       <dialog
         ref={ref}

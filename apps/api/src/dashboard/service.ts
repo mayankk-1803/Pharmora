@@ -82,6 +82,7 @@ export function setup(
   profileComplete: boolean,
   licence = false,
   pharmacist = false,
+  website?: { customized: boolean; live: boolean },
 ): Dashboard["setup"] {
   // Registration, verification and onboarding are prerequisites for this endpoint.
   const items: Dashboard["setup"]["items"] = [
@@ -96,10 +97,18 @@ export function setup(
     },
     { label: "Drug licence record", state: licence ? "Completed" : "Pending" },
     { label: "Active pharmacist", state: pharmacist ? "Completed" : "Pending" },
-    ...["Website customization", "Website publication"].map((label) => ({
-      label,
-      state: "Unavailable" as const,
-    })),
+    {
+      label: "Website customization",
+      state: !website
+        ? "Unavailable"
+        : website.customized
+          ? "Completed"
+          : "Pending",
+    },
+    {
+      label: "Website publication",
+      state: !website ? "Unavailable" : website.live ? "Completed" : "Pending",
+    },
   ];
   const total = items.filter((i) => i.state !== "Unavailable").length;
   const completed = items.filter((i) => i.state === "Completed").length;
@@ -111,6 +120,27 @@ export function setup(
   };
 }
 
+const services = {
+  BASIC: ["website", "availability", "selfSetup"],
+  PROFESSIONAL: [
+    "website",
+    "availability",
+    "inventory",
+    "studio",
+    "reports",
+    "guidedSetup",
+  ],
+  FULLY_MANAGED: [
+    "website",
+    "availability",
+    "inventory",
+    "studio",
+    "reports",
+    "guidedSetup",
+    "managedSetup",
+    "assistedLists",
+  ],
+} as const;
 @Injectable()
 export class DashboardService {
   constructor(
@@ -127,7 +157,7 @@ export class DashboardService {
   ) {
     const owner = role === "PHARMACY_OWNER",
       who = { ...o.scope, userId: o.userId };
-    const [prefs, settings, pending] = await Promise.all([
+    const [prefs, settings, pending, tenant] = await Promise.all([
       owner ? this.db.preferences.findOne(who).lean() : null,
       permissions.includes("inventory")
         ? this.db.workspaceSettings.findOne(o.scope).lean()
@@ -138,6 +168,12 @@ export class DashboardService {
             status: "PENDING",
             expiresAt: { $gt: new Date() },
           })
+        : null,
+      owner
+        ? this.db.tenants
+            .findById(o.scope.tenantId)
+            .select("serviceModel")
+            .lean()
         : null,
     ]);
     await this.db.memberships.updateOne(
@@ -170,6 +206,14 @@ export class DashboardService {
         ...(await this.read(o.scope.tenantId, adminCode, o.userId)),
         ...common,
         pending,
+
+        service: tenant?.serviceModel
+          ? {
+              model: tenant.serviceModel,
+              capabilities:
+                services[tenant.serviceModel as keyof typeof services],
+            }
+          : null,
         preferences: prefs ? general.parse(prefs.values) : null,
       };
     const p = await this.db.pharmacies
@@ -297,6 +341,14 @@ export class DashboardService {
         profileComplete,
         summary.licences.total > 0,
         summary.pharmacists.active > 0,
+        site
+          ? {
+              customized:
+                !!theme?._id.equals(site.themeId) &&
+                !!(theme.draft?.preset ?? theme.preset),
+              live: site.status === "PUBLISHED",
+            }
+          : undefined,
       ),
       metrics: {
         inventory,

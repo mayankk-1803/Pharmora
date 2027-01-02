@@ -62,7 +62,18 @@ export function Fields({
           id={k}
           type={type}
           maxLength={limit}
-          autoComplete="off"
+          autoComplete={
+            (
+              {
+                addressLine1: "address-line1",
+                addressLine2: "address-line2",
+                city: "address-level2",
+                state: "address-level1",
+                pinCode: "postal-code",
+                name: "organization",
+              } as Record<string, string>
+            )[k] ?? "off"
+          }
           inputMode={k === "pinCode" ? "numeric" : undefined}
           placeholder={ui(placeholder)}
           value={d[k]}
@@ -187,6 +198,15 @@ export function Fields({
           }
           return (
             <div key={h.day} className="py-3">
+              {i > 0 && (
+                <button
+                  type="button"
+                  className="min-h-11 underline text-sm"
+                  onClick={() => update({ ...d.openingHours[0], day: h.day })}
+                >
+                  {ui("Copy Monday hours")} · {ui(h.day)}
+                </button>
+              )}
               <div className="grid grid-cols-2 sm:grid-cols-4 items-center gap-2">
                 <strong className="text-sm">{ui(h.day)}</strong>
                 <select
@@ -241,7 +261,9 @@ export function Fields({
           </div>
           <div className="bg-linear-to-r from-[#713B85] to-[#713B85] text-white p-6">
             <strong className="text-xl">{d.name}</strong>
-            <p className="mt-2 text-plum-100">{d.description}</p>
+            <p className="mt-2 text-plum-100">
+              {d.description || [d.name, d.locality, d.city].join(", ")}
+            </p>
             <p className="flex gap-2 items-center text-sm mt-4">
               <MapPin size={16} />
               {d.city}
@@ -250,7 +272,7 @@ export function Fields({
             </p>
           </div>
           <div className="flex gap-2 items-center p-4 text-sm">
-            {ui("Clinical Premium · Preview")}{" "}
+            {ui("Plum & Lavender · Preview")}{" "}
             <span className="ml-auto rounded-full size-4 bg-[#713B85]" />
             <span className="rounded-full size-4 bg-[#713B85]" />
             <span className="rounded-full size-4 bg-[#D8B4FE]" />
@@ -265,7 +287,7 @@ export function Fields({
         address.map((k) => d[k]),
         [d.businessEmail, d.businessPhone, d.alternatePhone],
         d.openingHours.map((h) => ui(h.day) + " · " + hours(h)),
-        [url, ui("Clinical Premium · Draft")],
+        [url, ui("Plum & Lavender · Draft")],
       ].map((values, i) => (
         <section key={i} className="border-b pb-4">
           <div className="flex items-center justify-between">

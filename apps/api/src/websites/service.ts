@@ -587,12 +587,18 @@ export class WebsiteService {
       site.currentVersionId
     ) {
       const search = page === "medicines" ? parse(directoryQuery, input) : null;
+      data.audienceTicket = await this.traffic.issueAudience({
+        ...scope,
+        slug: p.slug,
+        version: String(site.currentVersionId),
+      });
       data.viewTicket = await this.traffic.issue({
         ...scope,
         slug: p.slug,
         section: page,
         qr,
         version: String(site.currentVersionId),
+        items: data.medicines?.items.map((m) => m.name),
         matched:
           search?.q.trim() && search.page === 1
             ? data.medicines?.items.find(

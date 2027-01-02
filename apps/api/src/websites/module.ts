@@ -1,7 +1,8 @@
-import { Traffic } from "../activity/traffic";
+import { Traffic, observation } from "../activity/traffic";
 import { RedisModule } from "../redis/redis";
 import { z } from "zod";
 import {
+  Headers,
   Body,
   Post,
   HttpCode,
@@ -34,10 +35,19 @@ class PublishedController {
   @Public()
   @Post("activity/view")
   @HttpCode(204)
-  @ApiOperation({ summary: "Redeem a single published page impression" })
-  async visit(@Body() body: unknown) {
-    const data = parse(z.strictObject({ ticket: z.uuid() }), body);
-    await this.traffic.count(data.ticket);
+  @ApiOperation({ summary: "Record a validated public site event" })
+  async visit(@Body() body: unknown, @Headers("user-agent") agent?: string) {
+    if (
+      !agent ||
+      /bot|spider|crawl|headless|preview|lighthouse|curl|wget/i.test(agent)
+    )
+      return;
+    const legacy = z.strictObject({ ticket: z.uuid() }).safeParse(body);
+    await this.traffic.count(
+      legacy.success
+        ? { ...legacy.data, event: "view" }
+        : parse(observation, body),
+    );
   }
   @Public()
   @Get("index/slugs")

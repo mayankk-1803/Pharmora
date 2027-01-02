@@ -103,6 +103,9 @@ export class Onboarding {
           const tenantId = await this.tenants.create(userId, data.name);
           const p = await this.db.pharmacies.create({
             ...data,
+            description:
+              data.description?.trim() ||
+              [data.name, data.address.locality, data.address.city].join(", "),
             slug,
             adminCode,
             tenantId,

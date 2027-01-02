@@ -45,3 +45,14 @@ The directory joins visible inventory to active catalogue records in the same te
 ## Module 09
 
 ComplianceModule reads scoped pharmacy, credential and media metadata, reuses inventory balance calculations and website preferences, and selects the newest version of each internal rule. Typed evaluators run on the server. Live reads do not persist findings. Assessment creation uses the existing Redis limiter, unique scoped request and time-window indexes and an Atlas transaction for report and audit creation. DashboardService consumes a limited readiness summary. No public website service consumes assessment data. See the [readiness API](COMPLIANCE.md) and [scoring](COMPLIANCE_RULES.md).
+
+
+## Unified owner experience
+
+All routes below live under /api/v1. Existing session, origin, tenant and role guards remain in place. Under pharmacies/:adminCode/dashboard, GET catalogue searches active shared products, and GET/POST assistance reads and updates the current owner's requests. The optional tenant.serviceModel returns advisory capabilities for BASIC (site, availability and self-service), PROFESSIONAL (also inventory, studio, reports and guided setup) and FULLY_MANAGED (also managed setup and assisted lists). These are configuration metadata only. No entitlement or billing changes.
+
+Platform GET/POST admin/catalogue and admin/assistance use the existing Super Admin and platform route guards. The catalogue stores only manually submitted, source-attributed products with an administrator rights acknowledgement. Use revision 0 to create, the current revision for same-identity updates, and retire an entry to remove it from results. Search uses normalized text, returns up to eight products and has no external data feed. Review large-catalogue search costs before scaling. Selection copies data into the tenant form. No tenant catalogue is used as a shared source.
+
+New collections are master_medicines (unique identity) and assistance_requests (state + expiresAt, and tenantId + pharmacyId + userId + descending createdAt). Startup creates the indexes. Expiry closes access and preserves history. Support sees a ticket ID, topic, state and deadline. An assigned administrator can suggest a predefined destination. Owner acceptance does not change records. No password, impersonation, media grant or delegated editing is involved. Assignment, answer, request, acceptance and revocation use audit events. See PROJECT_STATUS.md for rollout constraints.
+
+The dashboard no longer consumes a presentation preference. Existing membership values can remain in MongoDB. No migration is needed. Website configuration and publication count toward progress when a website exists. The licence active count is owner-declared. Readiness and publication rules stay independent. See [private credential staging](MEDIA_STORAGE.md).

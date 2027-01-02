@@ -19,7 +19,13 @@ export type FileInfo = {
   bytes: number;
 };
 export type Summary = {
-  licences: { total: number; soon: number; passed: number; unknown: number };
+  licences: {
+    active?: number;
+    total: number;
+    soon: number;
+    passed: number;
+    unknown: number;
+  };
   pharmacists: {
     total: number;
     active: number;

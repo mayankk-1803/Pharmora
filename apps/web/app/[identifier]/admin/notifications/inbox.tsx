@@ -1,4 +1,5 @@
 "use client";
+import { AnimatedButton, useActionGroup } from "@/app/action-motion";
 import { LoadingLayout } from "@/app/loading-layout";
 import { useState, useEffect, useRef } from "react";
 import { CurtainLink as Link } from "@/app/transitions";
@@ -106,14 +107,19 @@ export function Inbox({ compact = false }: { compact?: boolean }) {
       document.removeEventListener("visibilitychange", load);
     };
   }, [page, severity, unread, request]);
+  const action = useActionGroup();
   async function patch(path: string, body: unknown) {
+    if (busy) return;
+    if (path !== "preferences") action.begin(path);
     lock(true);
     try {
       await request("notifications/" + path, "PATCH", body);
+      if (path !== "preferences") await action.complete();
       window.dispatchEvent(new Event(update));
     } catch {
       fail(true);
     } finally {
+      action.end();
       lock(false);
     }
   }
@@ -124,14 +130,16 @@ export function Inbox({ compact = false }: { compact?: boolean }) {
         <strong className="mr-auto">
           {ui("Unread")} · {data ? india.number(total) : "—"}
         </strong>
-        <button
+        <AnimatedButton
+          plain
+          {...action.props("all/read")}
           className="inline-flex items-center gap-2 underline min-h-11 disabled:opacity-50"
           disabled={busy || !total}
           onClick={() => void patch("all/read", { read: true })}
         >
           <CheckCheck size={16} />
           {ui("Mark all as read")}
-        </button>
+        </AnimatedButton>
       </div>
       {!compact && (
         <div className="flex items-end flex-wrap gap-4">
@@ -215,13 +223,15 @@ export function Inbox({ compact = false }: { compact?: boolean }) {
                 ? " · " + india.number(r.safeMetadata?.count ?? 0)
                 : ""}
           </Link>
-          <button
+          <AnimatedButton
+            plain
+            {...action.props(r._id + "/read")}
             className="min-h-10 underline text-xs"
             disabled={busy}
             onClick={() => void patch(r._id + "/read", { read: !r.readAt })}
           >
             {ui(r.readAt ? "Mark unread" : "Mark as read")}
-          </button>
+          </AnimatedButton>
         </article>
       ))}
       {compact ? (

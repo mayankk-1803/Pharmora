@@ -1,4 +1,5 @@
 "use client";
+import { AnimatedButton, useSuccess, shakeOnError } from "../../action-motion";
 import { message } from "@/app/errors";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { Button } from "@pharmora/ui";
@@ -13,7 +14,8 @@ export function Confirm({
   call: Call;
   close: (saved: boolean) => void;
 }) {
-  const ui = useCopy(),
+  const tick = useSuccess(),
+    ui = useCopy(),
     ref = useRef<HTMLDialogElement>(null);
   const [busy, lock] = useState(false),
     [error, fail] = useState("");
@@ -51,8 +53,10 @@ export function Confirm({
             group === "websites" ? (r.publicationRevision ?? 0) : undefined,
           action: kind,
         });
+      await tick.complete();
       close(true);
     } catch (cause) {
+      shakeOnError(ref.current);
       fail(message(cause));
       lock(false);
     }
@@ -183,9 +187,9 @@ export function Confirm({
           >
             {ui("Cancel")}
           </button>
-          <Button aria-busy={busy} disabled={busy}>
-            {ui(busy ? "Saving…" : "Confirm")}
-          </Button>
+          <AnimatedButton busy={busy && !tick.success} success={tick.success}>
+            {ui("Confirm")}
+          </AnimatedButton>
         </div>
       </form>
     </dialog>

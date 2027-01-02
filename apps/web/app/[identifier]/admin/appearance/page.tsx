@@ -72,7 +72,9 @@ function Editor({
   const ui = useCopy();
 
   const { request } = useOwner();
-  const tick = useSuccess();
+  const tick = useSuccess(),
+    resetTick = useSuccess(),
+    [resetting, setResetting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, save] = useState(initial),
     [draft, set] = useState(initial),
@@ -318,6 +320,8 @@ function Editor({
       return;
     void perform(async () => {
       tick.mark(false);
+      resetTick.mark(false);
+      setResetting(reset);
       setSaving(!reset);
       try {
         const revision = saved.revision;
@@ -327,12 +331,14 @@ function Editor({
           reset ? { revision, preset: d.preset } : { revision, design: d },
         );
         save(next);
-        if (!reset) tick.mark();
+        if (reset) resetTick.mark();
+        else tick.mark();
         if (!reset)
           captureSuccess(document.querySelector('[data-pop="appearance"]'))();
         set(next);
         notify(reset ? ui("Preset defaults saved.") : ui("Draft saved."));
       } finally {
+        setResetting(false);
         setSaving(false);
       }
     });
@@ -414,7 +420,7 @@ function Editor({
           <div className="flex flex-wrap gap-2 items-center">
             <span
               role="status"
-              aria-busy={busy}
+              aria-busy={busy && !saving && !resetting}
               className={
                 "rounded-full px-3 py-1.5 text-xs font-semibold " +
                 (dirty ? "bg-amber-100 text-amber-950" : "bg-muted")
@@ -426,14 +432,16 @@ function Editor({
                   ? ui("Unsaved changes")
                   : ui("Saved design")}
             </span>
-            <Button
+            <AnimatedButton
+              busy={resetting}
+              success={resetTick.success}
               variant="ghost"
               disabled={busy}
               onClick={() => commit(true)}
             >
               <RotateCcw size={16} />
               {ui("Reset to default")}
-            </Button>
+            </AnimatedButton>
             <AnimatedButton
               data-pop="appearance"
               data-liquid="subtle"

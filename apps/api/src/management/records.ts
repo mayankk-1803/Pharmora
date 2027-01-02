@@ -117,6 +117,7 @@ export class Records {
           $group: {
             _id: null,
             total: { $sum: 1 },
+            active: count({ $eq: ["$status", "ACTIVE"] }),
             soon: count(soon),
             passed: count(passed),
             unknown: count(unknown),

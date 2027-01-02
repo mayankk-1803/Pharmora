@@ -57,10 +57,42 @@ function visibleMedicines(scope: Scope) {
         quarantined: 1,
         warningDays: 1,
         tracked: 1,
+        availabilityOnly: 1,
+        confirmedAt: 1,
+        listedAvailable: 1,
       },
     },
   ];
   return stages;
+}
+export async function listedPhotos(db: Store, scope: Scope) {
+  const [result] = await db.inventory.aggregate<{ n: number }>([
+    ...visibleMedicines(scope),
+    {
+      $lookup: {
+        from: "media_assets",
+        localField: "medicineId",
+        foreignField: "owner",
+        pipeline: [
+          {
+            $match: {
+              ...scopeIds(scope),
+              kind: "medicines",
+              slot: "photo",
+              phase: "ATTACHED",
+              publicThumbnail: { $type: "string" },
+            },
+          },
+          { $project: { _id: 1 } },
+          { $limit: 1 },
+        ],
+        as: "image",
+      },
+    },
+    { $match: { "image.0": { $exists: true } } },
+    { $count: "n" },
+  ]);
+  return result?.n ?? 0;
 }
 export async function medicineCount(db: Store, scope: Scope) {
   const [row] = await db.inventory.aggregate<{ total: number }>([
@@ -122,6 +154,8 @@ export async function directory(
               medicineId: 1,
               medicine: 1,
               status: 1,
+              availabilityOnly: 1,
+              confirmedAt: 1,
               lastStockUpdatedAt: 1,
               visible: 1,
             },

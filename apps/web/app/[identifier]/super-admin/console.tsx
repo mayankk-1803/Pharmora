@@ -1,4 +1,5 @@
 "use client";
+import { Assistance, Catalogue } from "../assistance";
 import { Button } from "@pharmora/ui";
 import { message } from "@/app/errors";
 import { LoadingLayout } from "@/app/loading-layout";
@@ -298,7 +299,8 @@ function Overview({ call, settings }: { call: Call; settings: boolean }) {
         </Button>
       </div>
     );
-  if (!summary) return <LoadingLayout path="dashboard" />;
+  if (!summary)
+    return <LoadingLayout path={settings ? "admin/settings" : "dashboard"} />;
   return (
     <>
       <section className="rounded-3xl p-6 bg-gradient-to-br from-plum-950 to-plum-700 text-white flex flex-wrap items-center gap-5">
@@ -351,6 +353,10 @@ function Overview({ call, settings }: { call: Call; settings: boolean }) {
               </div>
             ))}
           </div>
+          <Assistance call={call} />
+          <Card className="p-5">
+            <Catalogue call={call} />
+          </Card>
           <Analytics call={call} platform />
           <Card className="p-5">
             <h2 className="font-bold mb-3">{ui("Recent platform activity")}</h2>

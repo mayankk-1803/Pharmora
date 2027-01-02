@@ -39,7 +39,7 @@ const inventoryFields = {
     base +
       " " +
       price +
-      " medicine archivedAt visible threshold tracked location hospital warningDays lastStockUpdatedAt status soon expired fefo",
+      " medicine archivedAt availabilityOnly confirmedAt listedAvailable visible threshold tracked location hospital warningDays lastStockUpdatedAt status soon expired fefo",
   ),
 };
 const tally = (cond: object) => ({ $sum: { $cond: [cond, 1, 0] } });
@@ -115,6 +115,33 @@ export function balances(
           $switch: {
             branches: [
               { case: "$archivedAt", then: "UNAVAILABLE" },
+              {
+                case: {
+                  $and: [
+                    "$availabilityOnly",
+                    { $eq: ["$tracked", false] },
+                    { $eq: ["$onHand", 0] },
+                  ],
+                },
+                then: {
+                  $cond: [
+                    {
+                      $gte: [
+                        { $ifNull: ["$confirmedAt", new Date(0)] },
+                        new Date(now.getTime() - 7 * 86400000),
+                      ],
+                    },
+                    {
+                      $cond: [
+                        "$listedAvailable",
+                        "REPORTED_AVAILABLE",
+                        "REPORTED_UNAVAILABLE",
+                      ],
+                    },
+                    "NOT_RECENTLY_CONFIRMED",
+                  ],
+                },
+              },
               { case: { $eq: ["$available", 0] }, then: "OUT_OF_STOCK" },
               {
                 case: { $lte: ["$available", "$threshold"] },
@@ -139,6 +166,9 @@ export async function metrics(db: Store, scope: Scope): Promise<StockSummary> {
       $group: {
         _id: null,
         count: { $sum: 1 },
+        reportedUnavailable: eq("REPORTED_UNAVAILABLE"),
+        reportedAvailable: eq("REPORTED_AVAILABLE"),
+        staleListings: eq("NOT_RECENTLY_CONFIRMED"),
         inStock: eq("IN_STOCK"),
         low: eq("LOW_STOCK"),
         out: eq("OUT_OF_STOCK"),
@@ -297,6 +327,8 @@ export function publicAvailability(item: InventoryItem) {
     stripSize: item.medicine.stripSize,
     boxSize: item.medicine.boxSize,
     status: item.status,
-    lastUpdate: item.lastStockUpdatedAt ?? null,
+    lastUpdate:
+      (item.availabilityOnly ? item.confirmedAt : item.lastStockUpdatedAt) ??
+      null,
   };
 }

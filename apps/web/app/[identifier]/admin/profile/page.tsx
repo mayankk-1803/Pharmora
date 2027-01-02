@@ -29,7 +29,8 @@ export default function Profile() {
   return value ? <Editor initial={value} /> : pending;
 }
 function Editor({ initial }: { initial: Business }) {
-  const tick = useSuccess();
+  const tick = useSuccess(),
+    [origin, choose] = useState("top");
   const ui = useCopy();
   const india = useIndia();
 
@@ -100,7 +101,11 @@ function Editor({ initial }: { initial: Business }) {
       });
       reset(result);
       tick.mark();
-      captureSuccess(document.querySelector('[data-pop="profile"]'))();
+      captureSuccess(
+        document.querySelector(
+          '[data-pop={"profile-"+position} onClick={()=>choose(position)}]',
+        ),
+      )();
       info(ui("Profile saved."));
       refreshDashboard();
     } catch (e) {
@@ -118,7 +123,7 @@ function Editor({ initial }: { initial: Business }) {
       fail(null);
     },
   };
-  const actions = (
+  const actions = (position: string) => (
     <div className="flex flex-wrap gap-2 items-center">
       {dirty && (
         <Button
@@ -137,9 +142,9 @@ function Editor({ initial }: { initial: Business }) {
         data-pop="profile"
         data-liquid="subtle"
         type="submit"
-        success={tick.success && !dirty}
-        busy={busy}
-        disabled={!dirty}
+        success={origin === position && tick.success && !dirty}
+        busy={origin === position && busy}
+        disabled={busy || !dirty}
       >
         <Save size={16} />
         {ui("Save changes")}
@@ -152,7 +157,7 @@ function Editor({ initial }: { initial: Business }) {
         title={ui("Pharmacy Profile")}
         subtitle={ui("Keep your business details and weekly hours up to date.")}
       >
-        {actions}
+        {actions("top")}
       </Title>
       <div className="rounded-2xl bg-muted p-4">
         <strong>
@@ -313,6 +318,7 @@ function Editor({ initial }: { initial: Business }) {
           </Block>
         </fieldset>
         <div className="grid gap-5 content-start min-w-0">
+          <div id="logo" className="scroll-mt-24" />
           <Block title={ui("Pharmacy logo")}>
             <Uploads
               initial={initial.files}
@@ -351,7 +357,7 @@ function Editor({ initial }: { initial: Business }) {
             {dirty ? ui("Unsaved changes") : notice || ui("All changes saved")}
           </p>
         </div>
-        {actions}
+        {actions("bottom")}
       </div>
     </form>
   );

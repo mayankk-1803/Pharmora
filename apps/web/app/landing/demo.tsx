@@ -1,7 +1,7 @@
 "use client";
 import { useCopy } from "@/i18n/copy";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Monitor, Smartphone, Search, MapPin, Plus, Check } from "lucide-react";
 const samples = [
   ["Paracetamol", "Available"],
@@ -15,6 +15,11 @@ const colors = [
   ["Hospital Professional", "#334155"],
 ];
 export function Demo() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const ui = useCopy();
 
   const [compact, resize] = useState(false),
@@ -26,7 +31,10 @@ export function Demo() {
   return (
     <div className="mt-9">
       <div className="flex flex-wrap justify-center gap-x-8 gap-y-3 items-center mb-6">
-        <div className="flex border rounded-xl p-1 bg-card">
+        <div
+          data-tabs-ready={mounted ? "" : undefined}
+          className="flex border rounded-xl p-1 bg-card"
+        >
           {[Monitor, Smartphone].map((Icon, i) => (
             <button
               className={
@@ -42,7 +50,10 @@ export function Demo() {
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap justify-center items-center">
+        <div
+          data-tabs-ready={mounted ? "" : undefined}
+          className="flex flex-wrap justify-center items-center"
+        >
           <strong className="text-sm mr-3">
             {colors.find(([, v]) => v === color)?.[0]}
           </strong>

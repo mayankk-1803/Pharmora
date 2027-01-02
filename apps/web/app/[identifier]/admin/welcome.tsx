@@ -1,6 +1,7 @@
 "use client";
 import { themeWipe, useSwipe } from "@/app/transitions";
 import "./workspace.css";
+import { Avatar } from "./uploads";
 import { Inbox } from "./notifications/inbox";
 import { useCopy } from "@/i18n/copy";
 
@@ -12,7 +13,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { CurtainLink as Link } from "@/app/transitions";
 import {
   Plus,
@@ -24,7 +25,6 @@ import {
   ChevronDown,
   Moon,
   Sun,
-  Store,
   ExternalLink,
 } from "lucide-react";
 import { motion, MotionConfig, useReducedMotion } from "motion/react";
@@ -33,7 +33,7 @@ import type { Dashboard } from "@pharmora/types";
 import { Private } from "../../private";
 import { api, type Profile } from "../../(auth)/client";
 import { websiteState } from "./sections";
-import { sections } from "./sections";
+import { navigation } from "./sections";
 export const Workspace = createContext<{
   data: Dashboard;
   profile: Profile;
@@ -97,7 +97,27 @@ function Frame({
   const { resolvedTheme, setTheme } = useTheme();
   const base = "/" + data.pharmacy.adminCode + "/admin",
     path = usePathname(),
-    active = sections.find((s) => path === base + (s.path ? "/" + s.path : ""));
+    query = useSearchParams(),
+    section = path.slice(base.length + 1),
+    active = navigation.find(
+      (s) =>
+        s.path ===
+        (section === "inventory" && query.get("kind") === "medicines"
+          ? "inventory?kind=medicines"
+          : section),
+    );
+  useEffect(() => {
+    for (const item of document.querySelectorAll<HTMLElement>(
+      "[data-sidebar] [aria-current]",
+    )) {
+      const rail = item.closest<HTMLElement>("[data-sidebar]");
+      if (!rail || !rail.clientHeight) continue;
+      const r = rail.getBoundingClientRect(),
+        b = item.getBoundingClientRect();
+      if (b.top < r.top || b.bottom > r.bottom)
+        rail.scrollTop += b.top - r.top - r.height / 2;
+    }
+  }, [active, compact]);
   const reduced = useReducedMotion() || data.preferences?.reduce;
   const owner = data.role === "PHARMACY_OWNER";
   const allowed = (part: string) =>
@@ -130,6 +150,7 @@ function Frame({
     }
     if (
       path === base &&
+      !location.hash &&
       data.preferences?.landing &&
       onEntry &&
       Date.now() - Number(onEntry) < 15000
@@ -167,7 +188,7 @@ function Frame({
   function nav(mobile: boolean) {
     const small = !mobile && compact;
     return (
-      <div className="flex flex-col h-full overflow-y-auto p-3 gap-3">
+      <div className="flex flex-col h-full overflow-hidden p-3 gap-3">
         <div className="flex items-center gap-2 px-1">
           {!small && (
             <>
@@ -198,7 +219,10 @@ function Frame({
         </div>
         {!small && (
           <div className="rounded-xl bg-muted p-3 flex items-center gap-3">
-            <Store className="shrink-0" size={20} />
+            <Avatar
+              name={data.pharmacy.name}
+              path={data.logo ? "profile/self/media/" + data.logo : undefined}
+            />
             <div className="truncate">
               <strong>{data.pharmacy.name}</strong>
               <p className="font-mono text-xs text-secondary">
@@ -207,19 +231,29 @@ function Frame({
             </div>
           </div>
         )}
-        <nav data-sidebar="" aria-label={ui("Workspace")} className="flex-1">
-          {sections
-            .filter((s) => allowed(s.path))
+        <nav
+          data-sidebar=""
+          aria-label={ui("Workspace")}
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden motion-safe:scroll-smooth"
+        >
+          {navigation
+            .filter((s) => allowed(s.path.split("?")[0]))
             .map((s) => {
               const label = ui(s.label);
               const link = (
                 <Link
-                  aria-label={ui(label)}
+                  aria-label={label}
                   aria-current={active === s ? "page" : undefined}
-                  className="flex items-center gap-2.5 rounded-xl px-3 min-h-10 text-secondary font-medium hover:bg-muted aria-[current]:bg-primary aria-[current]:text-white"
+                  className="relative flex items-center gap-2.5 rounded-xl px-3 min-h-10 text-secondary font-medium hover:bg-muted aria-[current]:bg-primary aria-[current]:text-white"
                   href={base + (s.path ? "/" + s.path : "")}
                 >
-                  <s.icon size={18} />
+                  {active === s && (
+                    <motion.span
+                      layoutId={mobile ? "drawer-current" : "rail-current"}
+                      className="absolute left-0 h-5 w-1 rounded-full bg-plum-300"
+                    />
+                  )}
+                  <s.icon className="shrink-0" size={18} />
                   {!small && label}
                 </Link>
               );
@@ -230,7 +264,7 @@ function Frame({
                       {ui(s.group)}
                     </p>
                   )}
-                  {small ? <Tooltip label={ui(label)}>{link}</Tooltip> : link}
+                  {small ? <Tooltip label={label}>{link}</Tooltip> : link}
                 </div>
               );
             })}
@@ -288,7 +322,11 @@ function Frame({
             {...swipe}
             aria-label={ui("Pharmacy navigation")}
             onClick={(e) => {
-              if (e.target === e.currentTarget) dialog.current?.close();
+              if (
+                e.target === e.currentTarget ||
+                (e.target instanceof Element && e.target.closest("a"))
+              )
+                dialog.current?.close();
             }}
             className="m-0 h-dvh max-h-none w-72 bg-card text-foreground backdrop:bg-plum-950/40"
           >
@@ -300,7 +338,12 @@ function Frame({
                 className="lg:hidden"
                 variant="ghost"
                 aria-label={ui("Open navigation")}
-                onClick={() => dialog.current?.showModal()}
+                onClick={() => {
+                  dialog.current?.showModal();
+                  dialog.current
+                    ?.querySelector("[aria-current]")
+                    ?.scrollIntoView({ block: "nearest" });
+                }}
               >
                 <Menu size={20} />
               </Button>
@@ -395,6 +438,38 @@ function Frame({
                 <p role="alert">{ui("Access denied.")}</p>
               )}
             </main>
+            {owner && (
+              <nav
+                aria-label={ui("Workspace")}
+                className="sticky bottom-0 z-10 lg:hidden grid grid-cols-4 bg-card border-t pb-[env(safe-area-inset-bottom)] text-xs text-center font-semibold"
+              >
+                {[
+                  ["", "Home"],
+                  ["/inventory", "My Medicines"],
+                  ["/publishing", "My Website"],
+                ].map(([url, label]) => (
+                  <Link
+                    key={url}
+                    href={base + url}
+                    aria-current={path === base + url ? "page" : undefined}
+                    className="grid place-items-center min-h-14 p-1 aria-[current]:bg-primary aria-[current]:text-white"
+                  >
+                    {label}
+                  </Link>
+                ))}
+                <button
+                  onClick={() => {
+                    const el = dialog.current;
+                    el?.showModal();
+                    el?.querySelector("[aria-current]")?.scrollIntoView({
+                      block: "nearest",
+                    });
+                  }}
+                >
+                  {ui("Menu")}
+                </button>
+              </nav>
+            )}
           </div>
         </div>
       </Workspace.Provider>

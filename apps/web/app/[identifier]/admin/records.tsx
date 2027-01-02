@@ -1,4 +1,13 @@
 "use client";
+import { explanation, problemCode, UserError } from "@/app/errors";
+import { Camera, UploadCloud, RotateCw, Trash2, X } from "lucide-react";
+import {
+  dueType,
+  mapCredential,
+  noteLabels,
+  type Hit,
+  type Suggestion,
+} from "./credential-fields";
 import { captureSuccess } from "@/app/burst";
 
 import { Removal } from "./removal";
@@ -10,8 +19,8 @@ import { useCopy, useIndia } from "@/i18n/copy";
 import { Pencil, Save } from "lucide-react";
 import { RecordVisibility } from "./website-preview/display";
 import { useEditor } from "./use-editor";
-import { useState, useRef } from "react";
-import { Button, Card } from "@pharmora/ui";
+import { useState, useRef, useEffect } from "react";
+import { Button, Card, Tooltip } from "@pharmora/ui";
 import { FileBadge, Plus, Search, Star } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import type { Kind, Entry, PageResult } from "@pharmora/types";
@@ -143,7 +152,9 @@ export default function Records({ kind: k }: { kind: Kind }) {
     search: "",
     category: "",
     status: "",
-    dateStatus: "",
+    dateStatus: ["Soon", "Passed"].includes(params.get("dateStatus") ?? "")
+      ? params.get("dateStatus")!
+      : "",
     archived: "false",
     sortBy: "updatedAt",
     sortOrder: "desc",
@@ -151,11 +162,17 @@ export default function Records({ kind: k }: { kind: Kind }) {
   const [page, go] = useState(1),
     [notice, info] = useState("");
   const { licences: x, pharmacists: y } = data.summary;
-  function open(mode: Mode, id = "", notice = "") {
+  const returnY = useRef(0);
+  function open(next: Mode, id = "", notice = "") {
     info(ui(notice));
     identify(id);
-    show(mode);
-    window.scrollTo(0, 0);
+    show(next);
+    if (next === "list")
+      requestAnimationFrame(() => window.scrollTo(0, returnY.current));
+    else {
+      if (mode === "list") returnY.current = window.scrollY;
+      window.scrollTo(0, 0);
+    }
   }
   const update = (key: string, value: string) => {
     go(1);
@@ -438,6 +455,108 @@ function photo(r: Entry) {
   const file = r.files.find((f) => f.slot === "photo");
   return file ? "pharmacists/" + r.id + "/media/" + file.id : undefined;
 }
+function activeReview(ticket: Receipt) {
+  return Date.parse(ticket.expiresAt) > Date.now();
+}
+type Receipt = { intent: string; assetId: string; expiresAt: string };
+const scanErrors = {
+  damaged: "SCAN_DAMAGED",
+  unreadable: "SCAN_UNREADABLE",
+  sensitive: "SCAN_SENSITIVE",
+  initialization: "SCAN_INITIALIZATION",
+  retrieval: "SCAN_RETRIEVAL",
+  processing: "SCAN_PROCESSING",
+} as const;
+function ReadCertificate({
+  row,
+  k,
+  apply,
+  processing,
+}: {
+  row: Entry;
+  k: Kind;
+  apply: (hits: Hit[]) => void;
+  processing: (active: boolean) => void;
+}) {
+  const { request } = useOwner(),
+    { hindi } = useIndia(),
+    ui = useCopy();
+  const t = (en: string, hi: string) => (hindi ? hi : en);
+  const [busy, work] = useState(false),
+    [error, fail] = useState(""),
+    [file, pick] = useState<Blob>();
+  const src = usePreview(file);
+  async function read(id: string) {
+    const path = k + "/" + row.id + "/media/" + id;
+    work(true);
+    fail("");
+    processing(true);
+    pick(undefined);
+    try {
+      const original = await request<Blob>(path, "GET", undefined, {
+        binary: true,
+      });
+      pick(original);
+      apply(await request<Hit[]>(path + "/suggestions", "POST"));
+    } catch (e) {
+      fail(message(e));
+    } finally {
+      work(false);
+      processing(false);
+    }
+  }
+  const files = row.files.filter((f) =>
+    ["certificate", "registration", "qualification", "renewal"].includes(
+      f.slot,
+    ),
+  );
+  if (!files.length) return null;
+  return (
+    <details className="border rounded-2xl p-4 mb-4">
+      <summary className="cursor-pointer font-semibold">
+        {t("Read an attached certificate", "संलग्न प्रमाणपत्र पढ़ें")}
+      </summary>
+      <p>
+        {t(
+          "English labels only. Check each suggestion against the original. Never use a patient document.",
+          "केवल अंग्रेज़ी लेबल। हर सुझाव मूल दस्तावेज़ से मिलाएँ। मरीज़ का दस्तावेज़ न लगाएँ।",
+        )}
+      </p>
+      {files.map((f) => (
+        <Button
+          key={f.id}
+          type="button"
+          disabled={busy}
+          onClick={() => void read(f.id)}
+        >
+          {t("Scan", "स्कैन करें")} · {ui(f.slot)}
+        </Button>
+      ))}
+      {busy && <p role="status">{t("Reading document…", "दस्तावेज़ पढ़ रहे हैं…")}</p>}
+      {error && <p role="alert">{error}</p>}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {src && (
+          <div className="relative overflow-hidden">
+            {file?.type.startsWith("image/") ? (
+              <Zoom src={src} label={ui("Selected preview")} />
+            ) : (
+              <a
+                className="underline"
+                href={src}
+                target="_blank"
+                rel="noreferrer"
+                download="certificate.pdf"
+              >
+                {t("Download original", "मूल दस्तावेज़ डाउनलोड करें")}
+              </a>
+            )}
+            {busy && <div aria-hidden className="certificate-scan" />}
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
 function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
   const ui = useCopy();
 
@@ -448,7 +567,7 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
   const src = usePreview(file),
     tick = useSuccess(),
     { hindi } = useIndia();
-  const { values, change, validate } = useEditor(
+  const { getValues, values, change, validate } = useEditor(
     k,
     row?.fields ?? {
       validity: "UNKNOWN",
@@ -459,9 +578,319 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
   const [dirty, mark] = useState(false),
     [busy, working] = useState(false),
     [error, fail] = useState<unknown>();
+  const scan = useRef<AbortController | null>(null),
+    manual = useRef(new Set<string>()),
+    picker = useRef<HTMLInputElement>(null),
+    camera = useRef<HTMLInputElement>(null);
+  const [certificate, selectCertificate] = useState<File>(),
+    [receipt, stage] = useState<Receipt>(),
+    [phase, report] = useState(""),
+    [filled, highlight] = useState<string[]>(),
+    [pendingHits, suggest] = useState<Suggestion[]>([]),
+    [detected, countDetected] = useState(0),
+    [upload, setUpload] = useState<number>(),
+    [attachedBusy, processing] = useState(false),
+    [problem, warn] = useState(""),
+    [expired, expire] = useState(false),
+    [blocked, block] = useState(false);
+  const original = usePreview(
+    certificate?.type.startsWith("image/") ? certificate : undefined,
+  );
+  const t = (en: string, hi: string) => (hindi ? hi : en);
+  useEffect(() => () => scan.current?.abort(), []);
+  useEffect(() => {
+    if (!receipt) return;
+    const timer = setTimeout(
+      () => expire(true),
+      Math.max(0, Date.parse(receipt.expiresAt) - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [receipt]);
+  const pendingTransfer = useRef<Receipt | undefined>(undefined);
+  const reading = upload !== undefined || attachedBusy;
+  function resetScan(keepValues = false) {
+    pendingTransfer.current = undefined;
+    scan.current?.abort();
+    if (!keepValues)
+      for (const key of filled ?? [])
+        if (!manual.current.has(key))
+          change(key, key === "validity" ? "UNKNOWN" : "");
+    selectCertificate(undefined);
+    stage(undefined);
+    highlight(undefined);
+    suggest([]);
+    countDetected(0);
+    warn("");
+    report("");
+    expire(false);
+    block(false);
+    setUpload(undefined);
+  }
+  const notesLabels = noteLabels(t);
+  const missing = spec(k, values).filter(
+    ([key, title]) => title.endsWith("*") && !values[key]?.trim(),
+  );
+  const reviewKeys = [...new Set(pendingHits.map((h) => h.field))];
+  const note = (hit: Hit) => notesLabels[hit.key] + " – " + hit.value;
+  function populate(hits: Hit[], retain = true) {
+    const current = getValues(),
+      keys = new Set(
+        retain ? filled?.filter((key) => !manual.current.has(key)) : [],
+      );
+    const { patch, pending } = mapCredential(hits, current, manual.current, t);
+    for (const [key, value] of Object.entries(patch)) {
+      change(key, value);
+      keys.add(key);
+    }
+    if (keys.size) mark(true);
+    highlight([...keys]);
+    suggest(pending);
+    countDetected(new Set(hits.map((h) => h.key)).size);
+    report(t("Ready for review", "समीक्षा के लिए तैयार"));
+  }
+  async function accept(hit: (typeof pendingHits)[number]) {
+    const current = getValues(),
+      date = hit.key === "due" || hit.key === "renewal";
+    const key = date ? "due" : hit.field;
+    const replacing =
+      key !== "notes" &&
+      (!!current[key] ||
+        (date &&
+          current.validity !== "UNKNOWN" &&
+          current.validity !== dueType(hit)));
+    if (
+      replacing &&
+      !(await confirmAction(
+        t(
+          "Replace your current entry with the scanned value?",
+          "मौजूदा विवरण को स्कैन किए गए मान से बदलें?",
+        ),
+      ))
+    )
+      return;
+    if (date) {
+      change("validity", dueType(hit));
+      manual.current.add("validity");
+    }
+    change(
+      key,
+      key === "notes"
+        ? [current.notes, note(hit)].filter(Boolean).join("\n")
+        : hit.value,
+    );
+    manual.current.add(key);
+    suggest((list) =>
+      list.filter(
+        (x) =>
+          x.key !== hit.key && !(date && ["due", "renewal"].includes(x.key)),
+      ),
+    );
+    highlight((prev) => prev?.filter((x) => !manual.current.has(x)));
+    mark(true);
+    fail(null);
+  }
+  function reviewField(key: string) {
+    if (!filled) return null;
+    const candidates = pendingHits.filter((h) => h.field === key);
+    return (
+      <>
+        {missing.some(([id]) => id === key) && (
+          <p className="mt-1 text-sm font-medium">
+            {t(
+              "Required. Check the original and enter this detail.",
+              "ज़रूरी है। मूल देखकर यह विवरण भरें।",
+            )}
+          </p>
+        )}
+        {candidates.map((hit) => (
+          <div
+            key={hit.key + ":" + hit.value}
+            className="mt-2 grid gap-1 rounded-xl bg-muted p-3 text-sm break-words"
+          >
+            <p>{hit.reason}</p>
+            <strong>
+              {key === "notes"
+                ? note(hit)
+                : hit.key === "renewal"
+                  ? ui("Retention / renewal") + " · " + hit.value
+                  : hit.key === "due"
+                    ? ui("Fixed expiry") + " · " + hit.value
+                    : hit.value}
+            </strong>
+            <div className="flex gap-2 flex-wrap">
+              <Button
+                type="button"
+                disabled={reading}
+                onClick={() => void accept(hit)}
+              >
+                {key === "notes"
+                  ? t("Add to notes", "टिप्पणी में जोड़ें")
+                  : t("Use this value", "यह मान भरें")}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => suggest((list) => list.filter((x) => x !== hit))}
+              >
+                {t("Dismiss", "छोड़ें")}
+              </Button>
+            </div>
+          </div>
+        ))}
+      </>
+    );
+  }
+  async function readDocument(doc: File, retry = false) {
+    if (busy || reading) return;
+    const reuse =
+      retry && receipt && !expired && activeReview(receipt)
+        ? receipt
+        : undefined;
+    if (!doc.size || doc.size > 10485760) {
+      warn(explanation("FILE_SIZE"));
+      return;
+    }
+    if (
+      !/\.(pdf|jpe?g|png|webp)$/i.test(doc.name) ||
+      (k !== "licences" && /\.webp$/i.test(doc.name))
+    ) {
+      warn(explanation("FILE_TYPE"));
+      return;
+    }
+    if (!retry) resetScan();
+    else {
+      warn("");
+      report("");
+      block(false);
+    }
+    fail(null);
+    mark(true);
+    selectCertificate(doc);
+    const controller = new AbortController();
+    scan.current = controller;
+    const signal = controller.signal,
+      path = k + "/draft/media/read";
+    let ticket = reuse;
+    setUpload(ticket ? 100 : 0);
+    try {
+      if (!ticket) {
+        const body = new FormData();
+        body.append("file", doc);
+        report(t("Uploading", "अपलोड हो रहा है"));
+        const pending = pendingTransfer.current;
+        if (pending && activeReview(pending)) {
+          setUpload(100);
+          report(t("Retrieving private document", "निजी दस्तावेज़ ला रहे हैं"));
+          const { intent, assetId } = pending;
+          const result = await request<{ expiresAt: string }>(
+            path + "/complete",
+            "POST",
+            { intent, assetId },
+            { signal },
+          );
+          ticket = { intent, assetId, expiresAt: result.expiresAt };
+        } else
+          ticket = await request<Receipt>(path, "POST", body, {
+            onTransferred: (data) => {
+              if (!signal.aborted) pendingTransfer.current = data;
+            },
+            signal,
+            onProgress: (n) => {
+              if (!signal.aborted) {
+                setUpload(n);
+                if (n === 100) report(t("Verifying upload", "अपलोड जाँच रहे हैं"));
+              }
+            },
+          });
+        if (signal.aborted) return;
+        pendingTransfer.current = undefined;
+        stage(ticket);
+        expire(false);
+      } else
+        await request(
+          path + "/" + ticket.intent + "/retry",
+          "POST",
+          undefined,
+          { signal },
+        );
+      const stages: Record<string, string> = {
+        queued: t("Queued for reading", "पढ़ने की प्रतीक्षा"),
+        retrieving: t("Retrieving private document", "निजी दस्तावेज़ ला रहे हैं"),
+        preparing: t("Preparing image", "चित्र तैयार हो रहा है"),
+        initializing: t("Starting reader", "रीडर शुरू हो रहा है"),
+        reading: t("Reading text", "पाठ पढ़ रहे हैं"),
+        refining: t(
+          "Checking licence number and form",
+          "लाइसेंस नंबर और फ़ॉर्म की जाँच",
+        ),
+        identifying: t("Identifying details", "विवरण पहचान रहे हैं"),
+      };
+      report(stages.queued);
+      while (!signal.aborted && activeReview(ticket)) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        if (signal.aborted) return;
+        const result = await request<{
+          phase: string;
+          progress?: number;
+          error?: keyof typeof scanErrors;
+          hits: Hit[];
+        }>(path + "/" + ticket.intent, "GET", undefined, {
+          signal,
+          quiet: true,
+        });
+        if (signal.aborted) return;
+        if (result.phase === "failed") {
+          block(result.error === "sensitive");
+          throw new UserError(
+            scanErrors[result.error ?? "processing"] ?? "SCAN_PROCESSING",
+          );
+        }
+        if (result.phase === "done") {
+          populate(result.hits, retry);
+          return;
+        }
+        report(
+          (stages[result.phase] ?? stages.queued) +
+            (result.phase === "reading" && result.progress
+              ? " · " + result.progress + "%"
+              : ""),
+        );
+      }
+      if (!signal.aborted) expire(true);
+    } catch (e) {
+      if (!signal.aborted) {
+        report("");
+        if (problemCode(e) !== "SCAN_RETRIEVAL")
+          pendingTransfer.current = undefined;
+        if (problemCode(e) === "FILE_EXPIRED") expire(true);
+        warn(
+          problemCode(e)
+            ? message(e)
+            : explanation(ticket ? "SCAN_PROCESSING" : "UPLOAD"),
+        );
+      }
+    } finally {
+      if (!signal.aborted) setUpload(undefined);
+    }
+  }
+  function chooseDocument(e: React.ChangeEvent<HTMLInputElement>) {
+    const doc = e.target.files?.[0];
+    e.target.value = "";
+    if (doc) void readDocument(doc);
+  }
   useDirty(dirty);
   async function submit() {
-    if (busy) return;
+    if (busy || reading || blocked || (certificate && !receipt)) return;
+    if (receipt && Date.parse(receipt.expiresAt) <= Date.now()) {
+      expire(true);
+      report(
+        t(
+          "Review expired. Select the document again or remove it before saving.",
+          "समय समाप्त। सहेजने से पहले दस्तावेज़ फिर चुनें या हटाएँ।",
+        ),
+      );
+      return;
+    }
     if (
       row?.primary &&
       values.status !== "ACTIVE" &&
@@ -480,6 +909,24 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
           : values,
       );
       refreshDashboard();
+      if (receipt && !row) {
+        try {
+          await request(k + "/" + result.id + "/media/attach/review", "POST", {
+            intent: receipt.intent,
+            assetId: receipt.assetId,
+          });
+        } catch {
+          open(
+            "view",
+            result.id,
+            t(
+              "Record saved. Check Manage documents and attach any missing files there.",
+              "रिकॉर्ड सहेजा गया। दस्तावेज़ प्रबंधन में छूटी हुई फ़ाइल जोड़ें।",
+            ),
+          );
+          return;
+        }
+      }
       if (file && !row) {
         const body = new FormData();
         body.append("file", file);
@@ -508,7 +955,7 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
         }
       }
       percent(undefined);
-      tick.mark();
+      await tick.complete();
       captureSuccess(document.querySelector('[data-pop="records"]'))();
 
       open("view", result.id, label(k) + " saved.");
@@ -526,22 +973,246 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
               <option key={v}>{v}</option>
             ))}
           </datalist>
+          {!row ? (
+            <section
+              className="credential-scanner"
+              aria-busy={reading}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const doc = e.dataTransfer.files[0];
+                if (doc && !reading) void readDocument(doc);
+              }}
+            >
+              <div className="flex flex-wrap items-center gap-3 scan-row">
+                {original ? (
+                  <div className="scan-thumb">
+                    <Zoom src={original} label={ui("Selected preview")} />
+                    {reading && (
+                      <div aria-hidden className="certificate-scan" />
+                    )}
+                  </div>
+                ) : (
+                  <FileBadge size={28} />
+                )}
+                <div className="flex-1 min-w-32 break-all">
+                  <strong>
+                    {certificate
+                      ? certificate.name
+                      : k === "licences"
+                        ? t("Scan drug licence", "दवा लाइसेंस स्कैन करें")
+                        : t(
+                            "Scan registration certificate",
+                            "पंजीकरण प्रमाणपत्र स्कैन करें",
+                          )}
+                  </strong>
+                  <p className="text-xs text-secondary break-normal">
+                    {certificate
+                      ? Math.ceil(certificate.size / 1024) +
+                        " KB · " +
+                        t("Private document", "निजी दस्तावेज़")
+                      : t("Drop here to autofill", "स्वतः भरने के लिए यहाँ छोड़ें") +
+                        " · PDF, JPG, PNG" +
+                        (k === "licences" ? ", WebP" : "") +
+                        " · 10 MB"}
+                  </p>
+                </div>
+                <input
+                  type="file"
+                  hidden
+                  ref={picker}
+                  accept={
+                    "application/pdf,image/jpeg,image/png" +
+                    (k === "licences" ? ",image/webp" : "")
+                  }
+                  onChange={chooseDocument}
+                />
+                <input
+                  type="file"
+                  hidden
+                  ref={camera}
+                  capture="environment"
+                  accept="image/jpeg,image/png"
+                  onChange={chooseDocument}
+                />
+                <Button
+                  type="button"
+                  disabled={reading}
+                  onClick={() => picker.current?.click()}
+                >
+                  <UploadCloud size={16} />
+                  {certificate
+                    ? t("Replace document", "दस्तावेज़ बदलें")
+                    : t("Choose file", "फ़ाइल चुनें")}
+                </Button>
+                <Button
+                  type="button"
+                  disabled={reading}
+                  variant="ghost"
+                  onClick={() => camera.current?.click()}
+                >
+                  <Camera size={16} />
+                  {t("Camera", "कैमरा")}
+                </Button>
+              </div>
+              <small>
+                {t(
+                  "English print · Up to 5 PDF pages · Review within 15 minutes. Never upload patient records.",
+                  "अंग्रेज़ी प्रिंट · PDF के 5 पृष्ठ तक · 15 मिनट में जाँचें। मरीज़ के रिकॉर्ड अपलोड न करें।",
+                )}
+              </small>
+              {reading && (
+                <progress
+                  aria-label={phase}
+                  className="w-full h-2 accent-primary"
+                  max={100}
+                  value={
+                    upload !== undefined && upload < 100 ? upload : undefined
+                  }
+                />
+              )}
+              {certificate && (
+                <div className="flex flex-wrap gap-2">
+                  {certificate.type === "application/pdf" && receipt && (
+                    <button
+                      className="underline"
+                      type="button"
+                      onClick={() => {
+                        const url = URL.createObjectURL(certificate);
+                        window.open(url, "_blank", "noopener,noreferrer");
+                        setTimeout(() => URL.revokeObjectURL(url), 60000);
+                      }}
+                    >
+                      {t("Preview PDF", "PDF देखें")}
+                    </button>
+                  )}
+                  {!reading && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => void readDocument(certificate, true)}
+                    >
+                      <RotateCw size={15} />
+                      {problem || expired
+                        ? t("Retry scan", "फिर कोशिश करें")
+                        : t("Scan again", "फिर स्कैन करें")}
+                    </Button>
+                  )}
+                  <Tooltip label={ui(reading ? "Cancel" : "Remove")}>
+                    <Button
+                      type="button"
+                      aria-label={ui(reading ? "Cancel" : "Remove")}
+                      variant="ghost"
+                      onClick={() => resetScan()}
+                    >
+                      {reading ? <X size={18} /> : <Trash2 size={18} />}
+                    </Button>
+                  </Tooltip>
+                  {(expired || problem || reading) && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => {
+                        resetScan(true);
+                        document
+                          .getElementById(k === "licences" ? "number" : "name")
+                          ?.focus();
+                      }}
+                    >
+                      {t("Enter manually", "खुद भरें")}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </section>
+          ) : (
+            <ReadCertificate
+              key={row.id}
+              row={row}
+              k={k}
+              apply={populate}
+              processing={processing}
+            />
+          )}
+          {(phase || problem || expired) && (
+            <p
+              className="my-3 text-sm font-semibold"
+              role={problem || expired ? "alert" : "status"}
+            >
+              {expired ? explanation("FILE_EXPIRED") : problem || phase}
+            </p>
+          )}
+          {filled && !reading && (
+            <div className="my-3 grid gap-1 text-sm" role="status">
+              <strong>
+                {t("Details detected", "मिले विवरण")} {detected} ·{" "}
+                {t("Form fields filled", "भरे गए फ़ील्ड")} {filled.length} ·{" "}
+                {t("To review", "जाँचें")} {reviewKeys.length} ·{" "}
+                {t("Required fields missing", "ज़रूरी फ़ील्ड बाकी")}{" "}
+                {missing.length}
+              </strong>
+              <p>
+                {!detected
+                  ? t(
+                      "No clear labels found. Please enter the information from the original.",
+                      "स्पष्ट लेबल नहीं मिले। कृपया मूल देखकर विवरण भरें।",
+                    )
+                  : reviewKeys.length || missing.length
+                    ? t(
+                        "We filled in the details we could read. Please review the highlighted fields before saving.",
+                        "जो विवरण पढ़ सके, वे भर दिए हैं। सहेजने से पहले चिह्नित फ़ील्ड जाँचें।",
+                      )
+                    : t(
+                        "Compare the filled details with your document before saving.",
+                        "सहेजने से पहले भरे हुए विवरण मूल से मिलाएँ।",
+                      )}
+              </p>
+              {missing.length > 0 && (
+                <p>
+                  {t("Still needed", "अभी ज़रूरी")} ·{" "}
+                  {missing
+                    .map(([, title]) => ui(title).replace(/ *\*$/, ""))
+                    .join(", ")}
+                </p>
+              )}
+              <small>
+                {t(
+                  "OCR is not official verification. Extra details are kept in private notes.",
+                  "OCR आधिकारिक सत्यापन नहीं है। अतिरिक्त जानकारी निजी टिप्पणियों में रहती है।",
+                )}
+              </small>
+            </div>
+          )}
           <Fields
+            scanned={filled}
+            uncertain={reviewKeys}
+            reviewField={reviewField}
             spec={spec(k, values)}
             values={values}
             change={(key, v) => {
+              manual.current.add(key);
+
+              if (key === "due") manual.current.add("validity");
+              if (key === "validity") manual.current.add("due");
+              highlight((prev) => prev?.filter((x) => !manual.current.has(x)));
+              suggest((list) =>
+                list.filter(
+                  (x) =>
+                    x.field !== key &&
+                    !(key === "validity" && x.field === "due"),
+                ),
+              );
               change(key, v);
               mark(true);
               fail(null);
             }}
             error={error}
           />
-          {!row && (
+          {!row && k === "pharmacists" && (
             <div className="my-4 grid gap-3">
               <label>
                 {hindi ? "निजी दस्तावेज़" : "Private document"} ·{" "}
-                {ui(k === "licences" ? "Licence image" : "Profile photo")} ·
-                JPEG, PNG, WebP · 5 MB
+                {ui("Profile photo")} · JPEG, PNG, WebP · 5 MB
                 <input
                   className="block my-2 max-w-full"
                   type="file"
@@ -578,13 +1249,16 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
                   {k === "pharmacists" && (
                     <PortraitCrop src={src} apply={pick} />
                   )}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => pick(undefined)}
-                  >
-                    {ui("Remove")}
-                  </Button>
+                  <Tooltip label={ui("Remove")}>
+                    <Button
+                      type="button"
+                      aria-label={ui("Remove")}
+                      variant="ghost"
+                      onClick={() => pick(undefined)}
+                    >
+                      <Trash2 size={18} />
+                    </Button>
+                  </Tooltip>
                 </div>
               )}
             </div>
@@ -598,8 +1272,15 @@ function Editor({ k, open, row }: { k: Kind; open: Open; row?: Entry }) {
             <AnimatedButton
               data-pop="records"
               data-liquid="subtle"
-              disabled={!dirty || busy}
-              busy={busy && !tick.success && progress === undefined}
+              disabled={
+                !dirty ||
+                busy ||
+                reading ||
+                expired ||
+                blocked ||
+                (!!certificate && !receipt)
+              }
+              busy={busy && !tick.success}
               success={tick.success}
             >
               <Save size={16} />
@@ -655,6 +1336,7 @@ function Detail({
     { value: r, pending, reload } = useResource<Entry>(k + "/" + id);
   const [error, fail] = useState(""),
     [busy, working] = useState(false);
+  const primaryTick = useSuccess();
   if (!r) return pending;
   if (edit) return <Editor k={k} open={open} row={r} />;
   const setPrimary = async () => {
@@ -670,6 +1352,7 @@ function Detail({
       await request(k + "/" + id + "/set-primary", "POST", {
         version: r.version,
       });
+      await primaryTick.complete();
       refreshDashboard();
       reload();
     } catch (e) {
@@ -694,9 +1377,13 @@ function Detail({
           !r.primary &&
           !r.archivedAt &&
           r.fields.status === "ACTIVE" && (
-            <Button disabled={busy} onClick={setPrimary}>
+            <AnimatedButton
+              busy={busy && !primaryTick.success}
+              success={primaryTick.success}
+              onClick={setPrimary}
+            >
               {ui("Set primary")}
-            </Button>
+            </AnimatedButton>
           )}
         <Removal
           path={k + "/" + r.id}

@@ -1,4 +1,5 @@
 "use client";
+import { AnimatedButton, useSuccess } from "@/app/action-motion";
 import { useState } from "react";
 import { Button } from "@pharmora/ui";
 import { BadgeCheck, EyeOff } from "lucide-react";
@@ -65,7 +66,9 @@ export function Medicines({ updated }: { updated: () => void }) {
   }
   const show = ui("Show on website"),
     hide = ui("Hide from website");
-  async function change(rows: Row[], visible: boolean) {
+  const tick = useSuccess(),
+    [hiding, target] = useState("");
+  async function change(rows: Row[], visible: boolean, trigger = "selected") {
     const targets = rows.filter((r) => r.visible !== visible);
     if (!targets.length || busy) return;
     let count = 0,
@@ -73,12 +76,14 @@ export function Medicines({ updated }: { updated: () => void }) {
     lock(true);
     tell("");
     if (!visible && targets.length === 1) {
+      target(trigger);
       const { id, version } = targets[0];
       try {
         await request("website/medicines", "PATCH", {
           visible: false,
           rows: [{ id, version }],
         });
+        await tick.complete();
         tell(ui("Display preferences saved."));
         set([]);
         reload();
@@ -88,6 +93,7 @@ export function Medicines({ updated }: { updated: () => void }) {
       } catch (e) {
         tell(message(e));
       } finally {
+        target("");
         lock(false);
       }
       return;
@@ -198,7 +204,9 @@ export function Medicines({ updated }: { updated: () => void }) {
                 <BadgeCheck size={16} />
                 {show}
               </Button>
-              <Button
+              <AnimatedButton
+                busy={hiding === "selected" && !tick.success}
+                success={hiding === "selected" && tick.success}
                 variant="ghost"
                 className="border"
                 disabled={!selected.some((r) => r.visible)}
@@ -206,7 +214,7 @@ export function Medicines({ updated }: { updated: () => void }) {
               >
                 <EyeOff size={16} />
                 {t("Hide selected", "चयनित छिपाएँ")}
-              </Button>
+              </AnimatedButton>
             </div>
             {!value.total && <p>{ui("No eligible records.")}</p>}
             {value.items.map((r) => (
@@ -235,14 +243,16 @@ export function Medicines({ updated }: { updated: () => void }) {
                     {ui(r.status)} · {r.visible ? ui("Public") : ui("Hidden")}
                   </span>
                 </label>
-                <Button
+                <AnimatedButton
+                  busy={hiding === r.id && !tick.success}
+                  success={hiding === r.id && tick.success}
                   variant={r.visible ? "ghost" : "default"}
                   className="border"
-                  onClick={() => change([r], !r.visible)}
+                  onClick={() => change([r], !r.visible, r.id)}
                 >
                   {r.visible ? <EyeOff size={16} /> : <BadgeCheck size={16} />}
                   {r.visible ? hide : show}
-                </Button>
+                </AnimatedButton>
               </div>
             ))}
             <div className="flex gap-2 items-center">

@@ -1,3 +1,4 @@
+import { ticketSchema, masterSchema } from "../platform/assistance-schema";
 import { invitation, preferences, settings } from "../workspace/schema";
 import { ConfigService } from "@nestjs/config";
 import { notification, bucket } from "../activity/schema";
@@ -135,6 +136,16 @@ export class Store {
     staging,
     "inventory_import_staging",
   );
+  readonly tickets = this.connection.model(
+    "Assistance",
+    ticketSchema,
+    "assistance_requests",
+  );
+  readonly master = this.connection.model(
+    "MasterProduct",
+    masterSchema,
+    "master_medicines",
+  );
   readonly medicines = this.connection.model(
     "Medicine",
     medicineSchema,
@@ -224,6 +235,8 @@ export class Store {
             store.imports,
             store.importErrors,
             store.staging,
+            store.master,
+            store.tickets,
             store.medicines,
             store.inventory,
             store.batches,

@@ -3,9 +3,11 @@ import {
   type OnModuleDestroy,
   type OnModuleInit,
 } from "@nestjs/common";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { Store } from "../auth/store";
 import { InputError, audit, parse, type Owner } from "../management/scope";
+import { Logger } from "@nestjs/common";
 import { Cloud } from "./cloud";
 import { imageLimit, documentLimit, type Upload } from "./files";
 
@@ -121,7 +123,7 @@ export class UploadIntents implements OnModuleInit, OnModuleDestroy {
             cleanAt: new Date(Date.now() + 10 * minute),
           },
         },
-        { new: true },
+        { returnDocument: "after" },
       )
       .lean();
     if (!row)
@@ -130,6 +132,22 @@ export class UploadIntents implements OnModuleInit, OnModuleDestroy {
         "Upload intent expired, already used or unavailable. Select the file again.",
         409,
       );
+    let phase = "verification",
+      released = false;
+    const started = Date.now();
+    const record = (errorCategory: string) => {
+      if (purpose.startsWith("read/") || purpose.startsWith("review/"))
+        Logger.log(
+          {
+            event: "credential_upload",
+            stage: phase,
+            durationMs: Date.now() - started,
+            errorCategory,
+            fieldCount: 0,
+          },
+          "CredentialUpload",
+        );
+    };
     try {
       const verified = await this.cloud
         .verifyTemporary(row.key, d.assetId, row.bytes)
@@ -142,23 +160,53 @@ export class UploadIntents implements OnModuleInit, OnModuleDestroy {
           "The uploaded file could not be verified. Choose the file again.",
           403,
         );
+      record("none");
+      phase = "retrieval";
       const buffer = await this.cloud.get(row.key, row.bytes).catch(() => {
         throw unavailable();
       });
+      if (
+        row.credentialHash &&
+        row.credentialHash !== createHash("sha256").update(buffer).digest("hex")
+      )
+        throw unavailable();
+      record("none");
+      phase = "handoff";
       const result = await save(
         { buffer, originalname: row.filename, mimetype: row.mime },
         d.intent,
         row.repeatOf ?? undefined,
       );
       return result;
+    } catch (e) {
+      record(phase);
+      if (phase === "retrieval" && purpose.startsWith("read/")) {
+        // A transient private download failure should not require another transfer.
+        const reset = await this.db.uploadIntents.updateOne(
+          { ...target, state: "CHECKING", expiresAt: { $gt: new Date() } },
+          { $set: { state: "OPEN", cleanAt: row.expiresAt } },
+        );
+        released = reset.modifiedCount === 1;
+        throw new InputError(
+          "file",
+          "Private retrieval failed.",
+          400,
+          "SCAN_RETRIEVAL",
+        );
+      }
+      throw e;
     } finally {
-      // A queued import atomically takes ownership in its staging transaction.
-      await this.db.uploadIntents
-        .updateOne(
-          { ...target, state: "CHECKING" },
-          { $set: { state: "CLEANUP", cleanAt: new Date() } },
-        )
-        .catch(() => undefined);
+      // Imports, reviews and retryable downloads own their cleanup lease.
+      if (!released)
+        await this.db.uploadIntents
+          .updateOne(
+            { ...target, state: "CHECKING" },
+            {
+              $set: { state: "CLEANUP", cleanAt: new Date() },
+              $unset: { suggestions: 1 },
+            },
+          )
+          .catch(() => undefined);
     }
   }
   private timer?: NodeJS.Timeout;
@@ -185,10 +233,11 @@ export class UploadIntents implements OnModuleInit, OnModuleDestroy {
             {
               $set: {
                 state: "CLEANUP",
+                suggestions: [],
                 cleanAt: new Date(Date.now() + 5 * minute),
               },
             },
-            { sort: { cleanAt: 1 }, new: true },
+            { sort: { cleanAt: 1 }, returnDocument: "after" },
           )
           .lean();
         if (!row) break;

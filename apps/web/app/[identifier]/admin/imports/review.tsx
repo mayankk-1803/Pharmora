@@ -2,6 +2,7 @@
 import { importIssue } from "@/app/errors";
 
 import { confirmAction } from "@/app/confirmation";
+import { useLocale } from "next-intl";
 import { useCopy } from "@/i18n/copy";
 
 import { Fragment, useState, useRef } from "react";
@@ -38,7 +39,60 @@ export function Review(props: Props) {
 function Rows({ job, send, busy, data }: Props & { data: Preview }) {
   const ui = useCopy();
 
-  const { request } = useOwner();
+  const { request, profile, base } = useOwner();
+  const hi = useLocale() === "hi";
+  const [source, selectSource] = useState("CSV/XLSX"),
+    [notice, report] = useState("");
+  async function mappingProfile(save: boolean) {
+    try {
+      const digest = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(JSON.stringify(data.headers)),
+      );
+      const key = [
+        "pharmora.mapping.v1",
+        profile.id,
+        base,
+        job.importMode,
+        source,
+        Array.from(new Uint8Array(digest)).join("-"),
+      ].join(":");
+      if (save) {
+        localStorage.setItem(
+          key,
+          JSON.stringify({ mapping, at: new Date().toISOString() }),
+        );
+        report(ui("Saved"));
+        return;
+      }
+      const raw = localStorage.getItem(key);
+      if (!raw) {
+        report(ui("No records found"));
+        return;
+      }
+      const saved = JSON.parse(raw);
+      if (
+        !saved.mapping ||
+        !Object.entries(saved.mapping).every(
+          ([field, n]) =>
+            data.fields.includes(field) &&
+            typeof n === "number" &&
+            Number.isInteger(n) &&
+            n >= 0 &&
+            n < data.headers.length,
+        )
+      )
+        throw Error();
+      map(saved.mapping);
+      report(
+        ui("Validate mapping") +
+          " · " +
+          new Date(saved.at).toLocaleDateString(),
+      );
+    } catch {
+      report(hi ? "मैपिंग उपलब्ध नहीं है" : "Mapping unavailable");
+    }
+  }
   const { description } = useGuide(job.importMode);
   const editor = useRef<HTMLHeadingElement>(null);
   const [mapping, map] = useState(data.mapping),
@@ -78,6 +132,46 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
                 "Match fields to the original columns. Remapping replaces manual edits and exclusions. Each column can be used once.",
               )}
             </p>
+            <fieldset
+              disabled={busy || editing >= 0}
+              className="flex gap-2 flex-wrap mb-3"
+            >
+              <legend>
+                {hi
+                  ? "इस डिवाइस पर फ़ाइल का स्रोत"
+                  : "File source on this device"}
+              </legend>
+              <select
+                className={control}
+                aria-label={hi ? "स्रोत" : "Source"}
+                value={source}
+                onChange={(e) => {
+                  selectSource(e.target.value);
+                  report("");
+                }}
+              >
+                {["CSV/XLSX", "Marg ERP", "GoFrugal", "RetailGraph"].map(
+                  (v) => (
+                    <option key={v}>{v}</option>
+                  ),
+                )}
+              </select>
+              <Button
+                type="button"
+                disabled={changed || !Object.keys(mapping).length}
+                onClick={() => void mappingProfile(true)}
+              >
+                {hi ? "मैपिंग सहेजें" : "Save mapping"}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => void mappingProfile(false)}
+              >
+                {hi ? "मैपिंग लोड करें" : "Load mapping"}
+              </Button>
+              <span role="status">{notice}</span>
+            </fieldset>
             <fieldset
               disabled={busy || editing >= 0}
               className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 min-w-0"
@@ -366,6 +460,7 @@ function Rows({ job, send, busy, data }: Props & { data: Preview }) {
                 ui("Successful rows stay committed if another row fails."),
               ].join("\n"),
               {
+                importJob: job.id,
                 title: ui("Import these medicines?"),
                 label: ui("Import medicines"),
                 error: () => reason,

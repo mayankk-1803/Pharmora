@@ -202,16 +202,9 @@ body:has(.access) .language-bar:not(:has(> :not([data-language-choice]))) {
   margin-top: 6px;
   min-height: 44px;
 }
-.auth-check {
-  color: var(--success);
-  margin-bottom: 20px;
-}
 @media (prefers-reduced-motion: no-preference) {
   .access-form {
     animation: access-in 0.32s ease-out;
-  }
-  .auth-check {
-    animation: check-in 0.46s ease-out;
   }
   .access-form [role="alert"] {
     animation: auth-error 0.31s ease-out;
@@ -220,15 +213,6 @@ body:has(.access) .language-bar:not(:has(> :not([data-language-choice]))) {
     from {
       opacity: 0.7;
       transform: translateY(6px);
-    }
-  }
-  @keyframes check-in {
-    from {
-      opacity: 0;
-      transform: scale(0.68) rotate(-14deg);
-    }
-    70% {
-      transform: scale(1.07);
     }
   }
   @keyframes auth-error {
